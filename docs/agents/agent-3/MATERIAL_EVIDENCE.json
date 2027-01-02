@@ -1,0 +1,803 @@
+{
+  "task": "GPU-002",
+  "evidence_kind": "metadata witnesses and source identities, not runtime DTO or original payload",
+  "date": "2026-12-10",
+  "base": "8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149",
+  "sdk_sources": [
+    {
+      "id": "S-M",
+      "path": "Assets/Game/Sources/Shaders/Standard/StandardDecalable.shader",
+      "commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+      "sha256": "2856924e641f8cfa246ea43a4a2e85d9e80bff44bc79cef6298d09aef7b3abf9",
+      "url": "https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Game/Sources/Shaders/Standard/StandardDecalable.shader"
+    },
+    {
+      "id": "S-S",
+      "path": "Assets/Game/Sources/Shaders/Standard/StandardSpecularDecalable.shader",
+      "commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+      "sha256": "221b6a7495d66e6f0a8da852afd0e7551d8189e490316c1ff56c98a63a6ca5c5",
+      "url": "https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Game/Sources/Shaders/Standard/StandardSpecularDecalable.shader"
+    },
+    {
+      "id": "S-U",
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/StandardShaderUtils.cs",
+      "commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+      "sha256": "a9ba8b0e7f541e827fe9dbde20310398f5b191749ca2257a2a5f58b83c673e40",
+      "url": "https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/StandardShaderUtils.cs"
+    },
+    {
+      "id": "S-L",
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Level/LevelLighting.cs",
+      "commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+      "sha256": "543d3d216464cd00c70af3809d23df5ef48856b6dbd98356061034c51111d889",
+      "url": "https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Level/LevelLighting.cs"
+    },
+    {
+      "id": "S-P",
+      "path": "ProjectSettings/ProjectSettings.asset",
+      "commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+      "sha256": "1147afb9fa3d81715abef4bebdbd38b03d6c9ba031d1cffc4bfe3d76132591b6",
+      "url": "https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/ProjectSettings/ProjectSettings.asset"
+    }
+  ],
+  "native_sources": [
+    {
+      "id": "C-B",
+      "path": "crates/assets/src/bundle.rs",
+      "commit": "8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149",
+      "sha256": "11a1578eccefcc5b3066264691342fd06359c2c1b8b8f7c71e4f39a646dd2f6b"
+    },
+    {
+      "id": "C-P",
+      "path": "crates/assets/src/preview.rs",
+      "commit": "8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149",
+      "sha256": "ea977dbc26108ba8db9f94e15d2cbbf56f6a7c6d3775daa7e734c8bb183a0037"
+    },
+    {
+      "id": "C-A",
+      "path": "crates/assets/src/bundle/audit.rs",
+      "commit": "8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149",
+      "sha256": "f0066cfa7c9721301f3f5590c0a0d8f14ae4c069655bcdfbe0bb385fdcbc186e"
+    },
+    {
+      "id": "C-F",
+      "path": "crates/client/src/scene.wgsl",
+      "commit": "8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149",
+      "sha256": "945d126e3d614845ddf52497b9b60cbb27adc9ccc017f3378e6c7ef6e6ac649f"
+    },
+    {
+      "id": "C-T",
+      "path": "crates/client/src/renderer/textures.rs",
+      "commit": "8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149",
+      "sha256": "e2fb0b89df4cfba640e2489bd6c49795e6144680f14a16507382af895fc75a40"
+    },
+    {
+      "id": "C-V",
+      "path": "crates/client/src/scene.rs",
+      "commit": "8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149",
+      "sha256": "a515833c11fdb15584ef0096917d51a234284fe4ee9a82d378bee98c419b684d"
+    }
+  ],
+  "external_sources": [
+    {
+      "anchors": [
+        "265-270 ColorSpace",
+        "1099-1112 BlendMode",
+        "1156-1175 CompareFunction/CullMode"
+      ],
+      "id": "N-E",
+      "git_blob_sha1": "e95c542e34d7761463b8d08e40e71c1e6d34c47e",
+      "scope": "API enum reference; not installed texture serialization mapping",
+      "url": "https://github.com/Unity-Technologies/UnityCsReference/blob/2022.3/Runtime/Export/Graphics/GraphicsEnums.cs"
+    },
+    {
+      "version": "Khronos Data Format1.3.1",
+      "id": "N-C",
+      "section": "13.3 sRGB transfer functions",
+      "url": "https://registry.khronos.org/DataFormat/specs/1.3/dataformat.1.3.html"
+    },
+    {
+      "id": "N-VK",
+      "section": "Image Reads / Texel Decode; RGB-only sRGB conversion, UNORM alpha",
+      "url": "https://docs.vulkan.org/spec/latest/chapters/images.html#images-reads-decode",
+      "registry_url": "https://registry.khronos.org/vulkan/specs/latest/registry.html",
+      "registry_observed_version": "1.4.370",
+      "registry_observed_commit": "ec77e84a2a1d5c56f4fead970a1db9150ec39d1b"
+    },
+    {
+      "url": "https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Mesh-tangents.html",
+      "id": "N-T",
+      "scope": "generic tangent API, not installed shader TBN formula"
+    },
+    {
+      "url": "https://docs.unity3d.com/2022.3/Documentation/Manual/LinearRendering-LinearTextures.html",
+      "id": "N-D",
+      "scope": "generic data texture encoding, not source channel packing"
+    }
+  ],
+  "audit": {
+    "mesh_witnesses": [
+      {
+        "pointer": "/manifest/nodes/0",
+        "object_sha256": "ca4e971539d54a77aca3329701239a3c5a44b69e6c5698e81de8f7c1373b3efc",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/4",
+        "object_sha256": "2725794ed19c03ce624a183776c821962fe03af5dc8dc0147591c5b14377eaf4",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/7",
+        "object_sha256": "ea6a302e034b902e4c00f2d079efd8a2a5aeaa7b8f23919471cd4994f07a400f",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/13",
+        "object_sha256": "f006f8a76ac329377c1835f895e3c3e3eeefb01bb43209aa926191e313c89831",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/41",
+        "object_sha256": "3e50da243932e4d3848f1fc1e0d7c3b30b351c2f46be0f364003cb4603572249",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/58",
+        "object_sha256": "037cae42e5310e39d7586c6577edec74677dc2d6299e123ef8accd127c50a090",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/60",
+        "object_sha256": "c801ddbbc2a496e30f51a3054d5650e5be894173bc1ce5f6093ec84f459e4b54",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/63",
+        "object_sha256": "26e212eb794a52b98245837a5d152bc58e7674974374cb2ed71c8d5a7b3cf4a2",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/73",
+        "object_sha256": "eeb48475b72b8c293b2d74c66d0b042c4c06162b15145efa052bd4310e8f3656",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/74",
+        "object_sha256": "f67de3eda5106a7493bb41d100469a558a6d23ff313d22152008a559ce63d1ba",
+        "channel_dimensions": {
+          "position": 3,
+          "normal": 3,
+          "tangent": 4,
+          "color": 0,
+          "uv0": 2
+        }
+      }
+    ],
+    "shader_witnesses": [
+      {
+        "pointer": "/manifest/nodes/62",
+        "name": "Standard (Specular setup) (Decalable)",
+        "path_id": "2648795551334219967",
+        "object_sha256": "9a4ab7bb4d73cf790077bdf6f4ec500bd0b27ff231e48503f32ea0ec8b865487",
+        "declared_property_count": 27,
+        "sample_zwrite_pointer": "/manifest/nodes/62/facts/pass_state~1subshader~10~1pass~10~1zWrite",
+        "sample_zwrite": {
+          "name": "_ZWrite",
+          "val": 0.0
+        },
+        "sample_culling": {
+          "name": "<noninit>",
+          "val": 2.0
+        },
+        "sample_ztest": {
+          "name": "<noninit>",
+          "val": 4.0
+        }
+      },
+      {
+        "pointer": "/manifest/nodes/88",
+        "name": "Standard (Decalable)",
+        "path_id": "9145526283680762489",
+        "object_sha256": "20f4886e3e1c10527994e5b5ca5770f27cfaa16e52efd275b9871979d14f0936",
+        "declared_property_count": 27,
+        "sample_zwrite_pointer": "/manifest/nodes/88/facts/pass_state~1subshader~10~1pass~10~1zWrite",
+        "sample_zwrite": {
+          "name": "_ZWrite",
+          "val": 0.0
+        },
+        "sample_culling": {
+          "name": "<noninit>",
+          "val": 2.0
+        },
+        "sample_ztest": {
+          "name": "<noninit>",
+          "val": 4.0
+        }
+      }
+    ],
+    "source_version": "installed-version-unverified",
+    "source_files_rehashed": 19,
+    "material_witnesses": [
+      {
+        "pointer": "/manifest/nodes/8",
+        "object_sha256": "d9a271333ceacbb8b7c2d8053823c2d70a2df2190c3b1456599c4947572b9e79",
+        "path_id": "-2384967666399259493",
+        "shader_path_id": "2648795551334219967",
+        "selected_floats": {
+          "_Mode": 0.0,
+          "_SrcBlend": 1.0,
+          "_DstBlend": 0.0,
+          "_ZWrite": 1.0,
+          "_Glossiness": 0.0,
+          "_SmoothnessTextureChannel": 0.0,
+          "_UVSec": 0.0
+        },
+        "colors": [
+          {
+            "name": "_Color",
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_EmissionColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_SpecColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "nonnull_slots": [
+          "_MainTex"
+        ],
+        "null_slots": [
+          "_BumpMap",
+          "_DetailAlbedoMap",
+          "_DetailMask",
+          "_DetailNormalMap",
+          "_EmissionMap",
+          "_OcclusionMap",
+          "_ParallaxMap",
+          "_SpecGlossMap"
+        ],
+        "queue": -1,
+        "keywords": [
+          [],
+          [],
+          []
+        ]
+      },
+      {
+        "pointer": "/manifest/nodes/17",
+        "object_sha256": "27f258a626b4257d7beec77625100980a812ea571d26b42de7d67f0fcf850049",
+        "path_id": "-3941573492975661870",
+        "shader_path_id": "2648795551334219967",
+        "selected_floats": {
+          "_Mode": 0.0,
+          "_SrcBlend": 1.0,
+          "_DstBlend": 0.0,
+          "_ZWrite": 1.0,
+          "_Glossiness": 0.0,
+          "_SmoothnessTextureChannel": 0.0,
+          "_UVSec": 0.0
+        },
+        "colors": [
+          {
+            "name": "_Color",
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_EmissionColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_SpecColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "nonnull_slots": [
+          "_MainTex"
+        ],
+        "null_slots": [
+          "_BumpMap",
+          "_DetailAlbedoMap",
+          "_DetailMask",
+          "_DetailNormalMap",
+          "_EmissionMap",
+          "_OcclusionMap",
+          "_ParallaxMap",
+          "_SpecGlossMap"
+        ],
+        "queue": -1,
+        "keywords": [
+          [],
+          [],
+          []
+        ]
+      },
+      {
+        "pointer": "/manifest/nodes/30",
+        "object_sha256": "bd5eac5f034caab8c8951516a0e394326c4f7cbdfd6969f2aac11b1ed692f533",
+        "path_id": "-6101099335710789624",
+        "shader_path_id": "2648795551334219967",
+        "selected_floats": {
+          "_Mode": 0.0,
+          "_SrcBlend": 1.0,
+          "_DstBlend": 0.0,
+          "_ZWrite": 1.0,
+          "_Glossiness": 0.0,
+          "_SmoothnessTextureChannel": 0.0,
+          "_UVSec": 0.0
+        },
+        "colors": [
+          {
+            "name": "_Color",
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_EmissionColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_SpecColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "nonnull_slots": [
+          "_MainTex"
+        ],
+        "null_slots": [
+          "_BumpMap",
+          "_DetailAlbedoMap",
+          "_DetailMask",
+          "_DetailNormalMap",
+          "_EmissionMap",
+          "_OcclusionMap",
+          "_ParallaxMap",
+          "_SpecGlossMap"
+        ],
+        "queue": -1,
+        "keywords": [
+          [],
+          [],
+          []
+        ]
+      },
+      {
+        "pointer": "/manifest/nodes/47",
+        "object_sha256": "d3c4cf9abf9b2aaa2205db638671e92e42c07747ae8d96f1e7cb14efbdcee78b",
+        "path_id": "-8368658029199602563",
+        "shader_path_id": "9145526283680762489",
+        "selected_floats": {
+          "_Mode": 0.0,
+          "_SrcBlend": 1.0,
+          "_DstBlend": 0.0,
+          "_ZWrite": 1.0,
+          "_Glossiness": 0.8999999761581421,
+          "_SmoothnessTextureChannel": 0.0,
+          "_UVSec": 0.0
+        },
+        "colors": [
+          {
+            "name": "_Color",
+            "value": [
+              0.75,
+              0.75,
+              0.75,
+              1.0
+            ]
+          },
+          {
+            "name": "_EmissionColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_SpecColor",
+            "value": [
+              0.5,
+              0.5,
+              0.5,
+              1.0
+            ]
+          }
+        ],
+        "nonnull_slots": [],
+        "null_slots": [
+          "_BumpMap",
+          "_DetailAlbedoMap",
+          "_DetailMask",
+          "_DetailNormalMap",
+          "_EmissionMap",
+          "_MainTex",
+          "_MetallicGlossMap",
+          "_OcclusionMap",
+          "_ParallaxMap"
+        ],
+        "queue": -1,
+        "keywords": [
+          [],
+          [],
+          []
+        ]
+      },
+      {
+        "pointer": "/manifest/nodes/68",
+        "object_sha256": "3850cc701098a196188482fa3250ebf5d562c9d77ca8cf5f4f096a1b9ed34f99",
+        "path_id": "3880323934360793883",
+        "shader_path_id": "2648795551334219967",
+        "selected_floats": {
+          "_Mode": 0.0,
+          "_SrcBlend": 1.0,
+          "_DstBlend": 0.0,
+          "_ZWrite": 1.0,
+          "_Glossiness": 0.0,
+          "_SmoothnessTextureChannel": 0.0,
+          "_UVSec": 0.0
+        },
+        "colors": [
+          {
+            "name": "_Color",
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_EmissionColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_SpecColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "nonnull_slots": [
+          "_MainTex"
+        ],
+        "null_slots": [
+          "_BumpMap",
+          "_DetailAlbedoMap",
+          "_DetailMask",
+          "_DetailNormalMap",
+          "_EmissionMap",
+          "_OcclusionMap",
+          "_ParallaxMap",
+          "_SpecGlossMap"
+        ],
+        "queue": -1,
+        "keywords": [
+          [],
+          [],
+          []
+        ]
+      },
+      {
+        "pointer": "/manifest/nodes/71",
+        "object_sha256": "a396f2d9a09804a5390879d1bff57bd35ae0ede7e193b14766913fc744221c40",
+        "path_id": "5171536256635365904",
+        "shader_path_id": "2648795551334219967",
+        "selected_floats": {
+          "_Mode": 0.0,
+          "_SrcBlend": 1.0,
+          "_DstBlend": 0.0,
+          "_ZWrite": 1.0,
+          "_Glossiness": 0.0,
+          "_SmoothnessTextureChannel": 0.0,
+          "_UVSec": 0.0
+        },
+        "colors": [
+          {
+            "name": "_Color",
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_EmissionColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_SpecColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "nonnull_slots": [
+          "_MainTex"
+        ],
+        "null_slots": [
+          "_BumpMap",
+          "_DetailAlbedoMap",
+          "_DetailMask",
+          "_DetailNormalMap",
+          "_EmissionMap",
+          "_OcclusionMap",
+          "_ParallaxMap",
+          "_SpecGlossMap"
+        ],
+        "queue": -1,
+        "keywords": [
+          [],
+          [],
+          []
+        ]
+      },
+      {
+        "pointer": "/manifest/nodes/83",
+        "object_sha256": "bc98a06540116a5ba34d7c54f90812db232827100a98dc83caaefebc47c4def0",
+        "path_id": "761521529922985970",
+        "shader_path_id": "2648795551334219967",
+        "selected_floats": {
+          "_Mode": 0.0,
+          "_SrcBlend": 1.0,
+          "_DstBlend": 0.0,
+          "_ZWrite": 1.0,
+          "_Glossiness": 0.0,
+          "_SmoothnessTextureChannel": 0.0,
+          "_UVSec": 0.0
+        },
+        "colors": [
+          {
+            "name": "_Color",
+            "value": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_EmissionColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          {
+            "name": "_SpecColor",
+            "value": [
+              0.0,
+              0.0,
+              0.0,
+              1.0
+            ]
+          }
+        ],
+        "nonnull_slots": [
+          "_MainTex"
+        ],
+        "null_slots": [
+          "_BumpMap",
+          "_DetailAlbedoMap",
+          "_DetailMask",
+          "_DetailNormalMap",
+          "_EmissionMap",
+          "_OcclusionMap",
+          "_ParallaxMap",
+          "_SpecGlossMap"
+        ],
+        "queue": -1,
+        "keywords": [
+          [],
+          [],
+          []
+        ]
+      }
+    ],
+    "texture_witnesses": [
+      {
+        "pointer": "/manifest/nodes/25",
+        "object_sha256": "cbaad4577eeb73631e5d75c484a10d97d91c73166715c304d849d185adb8d163",
+        "width": 2,
+        "height": 1,
+        "raw_color_space": 1,
+        "raw_format": 3,
+        "filter": 0,
+        "wrap_u": 1,
+        "wrap_v": 1
+      },
+      {
+        "pointer": "/manifest/nodes/39",
+        "object_sha256": "818edc4ca784a681884bb02af745abcdac58666ba80b4701740058d428cfcc97",
+        "width": 32,
+        "height": 32,
+        "raw_color_space": 1,
+        "raw_format": 3,
+        "filter": 2,
+        "wrap_u": 0,
+        "wrap_v": 0
+      },
+      {
+        "pointer": "/manifest/nodes/67",
+        "object_sha256": "344c2f4e0b1c5c8fb9c9feed541e81a6e9f5fd2824537f4129c7502d2f27ffe0",
+        "width": 32,
+        "height": 32,
+        "raw_color_space": 1,
+        "raw_format": 3,
+        "filter": 2,
+        "wrap_u": 0,
+        "wrap_v": 0
+      },
+      {
+        "pointer": "/manifest/nodes/70",
+        "object_sha256": "7fb30897995c10a4718f610aa815fbbd4be9db09c7afa39eaf5b86cbe9240beb",
+        "width": 2,
+        "height": 1,
+        "raw_color_space": 1,
+        "raw_format": 3,
+        "filter": 0,
+        "wrap_u": 1,
+        "wrap_v": 1
+      },
+      {
+        "pointer": "/manifest/nodes/72",
+        "object_sha256": "a8212b882bdc0e9dc52e2898409574185c6c3c47fbbb4fd1b5e8a1ab123ea5e9",
+        "width": 2,
+        "height": 2,
+        "raw_color_space": 1,
+        "raw_format": 3,
+        "filter": 0,
+        "wrap_u": 1,
+        "wrap_v": 1
+      },
+      {
+        "pointer": "/manifest/nodes/87",
+        "object_sha256": "2fba2ad28f39514cffc0e18f4bf523748e64de7f842247847c5f252ac978155e",
+        "width": 16,
+        "height": 8,
+        "raw_color_space": 1,
+        "raw_format": 3,
+        "filter": 0,
+        "wrap_u": 1,
+        "wrap_v": 1
+      }
+    ],
+    "entry": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+    "sha256": "049f5c153d943c717bab1716dcf5408eb4004d73f97eedee68b8a5470222d570",
+    "core_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "bytes": 343885
+  },
+  "scene_sha256_before": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+  "pending": [
+    "SDK wrapper and installed compiled programs byte equivalence",
+    "UnityStandard include BRDF and channel formulas",
+    "Texture2D raw encoding enum mapping",
+    "original runtime reference and rendering parity",
+    "runtime caller applicability of StandardShaderUtils fixup"
+  ],
+  "preservation": {
+    "scene_sha256_after": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "source_files_rehashed_after": 19,
+    "source_files_unchanged": true
+  }
+}

@@ -1,0 +1,191 @@
+{
+  "task": "CONTENT-063",
+  "branch": "codex/agent-2-content",
+  "base": "fb7696c2d0f92509ff26e22ba027ebed9cc2a17426fef333c1d9ea8a1a859f91",
+  "previous_head": "20588d09622518e10d3812a3ff96fe78c695e550a18cf018dfa6fbe5c221146f",
+  "environment_probe": "pass",
+  "scope": "local meal particle data and visibility reference",
+  "comparisons": {
+    "hot_ids": [
+      1931,
+      1938,
+      1978
+    ],
+    "negative_controls": [
+      13,
+      1129,
+      1942,
+      1928,
+      1930
+    ],
+    "linked_prefabs": 415,
+    "ground": 171,
+    "distinct_equipable": 73,
+    "animation_prefabs": 170,
+    "placed": 1,
+    "profile_ids": 170,
+    "independent_fields": 510,
+    "source_mismatches": 0,
+    "materials": 1,
+    "mip_levels": 1,
+    "texture_bytes": 256,
+    "input_bytes": 8344,
+    "role_masks_checked": 3,
+    "recipe_effects": {
+      "27": 108,
+      "32": 9
+    },
+    "explosion_refs": {
+      "1510": "CONTENT-059",
+      "1928": "CONTENT-060"
+    },
+    "vision_ids": 12,
+    "actions_without_animation_events": 360,
+    "invalid_examples_rejected": 55
+  },
+  "local_files": {
+    "archive.json": {
+      "bytes": 166705,
+      "sha256": "20862ef77b0ff8d3fa912e4fd4dce9a6fb38ba53bc911b552c75846f4efc4609"
+    },
+    "coverage.json": {
+      "bytes": 142958,
+      "sha256": "bd7203f19599ca7b47f0cae6ebe8f2a8eceb5844ae698c5a8192135cbbaea546"
+    },
+    "early-1931.json": {
+      "bytes": 1382,
+      "sha256": "7b8e7b0e889f06769cf676ae6015ca4e5662bba0ea2373420b5d7afa321ace85"
+    },
+    "emitters.json": {
+      "bytes": 85882,
+      "sha256": "8cea35d6b4f5150108a79291434c73976c5710a617340b08b7defd5d06232258"
+    },
+    "independent.json": {
+      "bytes": 1126,
+      "sha256": "cbdfa0e507d34a4404c8e78a2b757542750bbdae9da3db74abb037a35cf0415d"
+    },
+    "samples.json": {
+      "bytes": 40253,
+      "sha256": "9e7e47c22bc1b1072ce9fc900d35349821ab9d9cb6f391ca3cc79971616bbdb0"
+    },
+    "states.json": {
+      "bytes": 45269,
+      "sha256": "17a3449e5e5fb82a48d604da0f60039d84b8ab1a21ccae4fcadf6a7c6503589d"
+    },
+    "steam.json": {
+      "bytes": 8088,
+      "sha256": "e85a14b25e8e75913cade300d2d8c24e43fcc71c2f0e56cc1131c1d1161fd48d"
+    },
+    "steam.rgba": {
+      "bytes": 256,
+      "sha256": "671a399da31e15c34dd16be08e02eec0d0099703116a76cf9a5dfea5979e575b"
+    }
+  },
+  "validation": {
+    "files": 9,
+    "total_bytes": 491919,
+    "profiles": 2,
+    "items": 171,
+    "classes": {
+      "Food": 119,
+      "Water": 30,
+      "Medical": 16,
+      "Refill": 4,
+      "Storage": 1,
+      "Supply": 1
+    },
+    "emitters": 6,
+    "assets": 419,
+    "nodes": 1443,
+    "unreferenced": 4,
+    "actions": 360,
+    "enabled": 359,
+    "clips": 80,
+    "sdk_files": 18,
+    "sdk_checks": 103,
+    "particle_samples": 38,
+    "motion_samples": 60,
+    "lod_samples": 150,
+    "state_examples": 357,
+    "transitions": 11,
+    "negative_ticks": [
+      609
+    ],
+    "rejected": [
+      "schema",
+      "models",
+      "id",
+      "guid",
+      "hook",
+      "node",
+      "parent",
+      "instance",
+      "reward",
+      "anchor",
+      "offset_native",
+      "renderer",
+      "particle",
+      "moveWithTransform",
+      "prewarm",
+      "lod0",
+      "lod1",
+      "clip",
+      "steam_loop",
+      "ticks",
+      "parent_binding",
+      "first",
+      "third",
+      "inspect",
+      "ground",
+      "snapshot",
+      "ghost_1129",
+      "ghost_13",
+      "ghost_1942",
+      "ghost_1928",
+      "ghost_1930",
+      "space",
+      "scaling",
+      "limit",
+      "duration",
+      "per_second",
+      "initial_speed",
+      "initial_size",
+      "shape",
+      "radius",
+      "force_world_y",
+      "external_multiplier",
+      "force_randomize_per_frame",
+      "auto_seed",
+      "alpha_time_u16_value",
+      "size_time_value_in_out",
+      "shader",
+      "blend",
+      "z_write",
+      "flip_x",
+      "filter",
+      "mips",
+      "wrap",
+      "truncated",
+      "changed_pixel"
+    ]
+  },
+  "local_tools": {
+    "archive.py": "943567171eb64d2eac5288e3ca1c0a625a434f8a4334e47373772cf452829e5d",
+    "audit.py": "1c50beaabc3d50c996ec7072f0fcf2def139dc3bf692872a8f83f0e581cbc96a",
+    "early.py": "73dae9bf9eff8c2177bd2e647d51ab9920bebea8f32045b12aa92969b890a5d1",
+    "independent.py": "7fdf9efd3f585f5c194f1bc037978394cb898f94598d7f12dd9219c6638f77d1",
+    "normalize.py": "6f0e12cfb57f4a0db510ec7b4852907da997d956728fe3fe80fe2278b9b074e8",
+    "run.ps1": "848d204524e67234f71f2bb35243d82dcae715a358a5dd04e663edfaa99c5d37",
+    "samples.py": "8bc90e4e5bf24593aeb8de35697947adebe7a2226136694655b38d58cbe1468b",
+    "states.py": "b5daecbef2c8f50152957a2f7381db472285d02e3c9aa1a65bed6057caa7ae4e"
+  },
+  "fileset_count": 3,
+  "execution": {
+    "games": false,
+    "gpu": false,
+    "audio_playback": false,
+    "source_writes": false,
+    "client_changes": false,
+    "live_checks": "lead review pending"
+  }
+}

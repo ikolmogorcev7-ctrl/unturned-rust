@@ -1,0 +1,255 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "CHAR-RIG001B2B2C",
+  "status": "ACCEPTED",
+  "target_branch": "codex/native-foundation",
+  "source_commit": "f1e48df3261e720ca14f0b1986dfd62e15848ece27aadbb9b67713ba0cae9ab6",
+  "source_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/f1e48df3261e720ca14f0b1986dfd62e15848ece27aadbb9b67713ba0cae9ab6",
+  "source_tree": "69cd5bf62c51c0ccfc700e643cbea11e74002b9cee2b5acb495c467c84616e73",
+  "source_parent": "4d926a74638d44443a3dbe289b30f03d29294bf82009470e032f5f69ba41fdb8",
+  "contract": "docs/contracts/CHARACTER_CPU_DIAGNOSTIC_V1.md",
+  "result": "Обычный native-client читает ограниченный UPOSCHR1, один раз переводит позиции, матрицы и порядок индексов в native-систему и выполняет последовательную деформацию по явно выбранным системам координат. Одна строка метаданных выдаётся после успешного расчёта всех мешей. Режим завершается до создания мира, окна, аудио и Vulkan.",
+  "source_ci": [
+    {
+      "event": "pull_request",
+      "run": 49052600108,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49052600108",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "Task and path ownership",
+          "id": 150884942508,
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust / MSRV 1.88",
+          "id": 150884988972,
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust / ubuntu-24.04",
+          "id": 150884988991,
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust / windows-latest",
+          "id": 150884989000,
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49052595939,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49052595939",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "Rust / ubuntu-24.04",
+          "id": 150884929686,
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust / windows-latest",
+          "id": 150884929871,
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust / MSRV 1.88",
+          "id": 150884929948,
+          "conclusion": "success"
+        },
+        {
+          "name": "Task and path ownership",
+          "id": 150884930461,
+          "conclusion": "skipped"
+        }
+      ]
+    }
+  ],
+  "local_checks": {
+    "workspace": {
+      "passed_invocations": 1409,
+      "failed": 0,
+      "ignored": 55,
+      "measured": 0,
+      "filtered_out": 0,
+      "result_groups": 38,
+      "unique_passed_test_names": 1263,
+      "repeated_passed_names": 146
+    },
+    "new_synthetic_tests": {
+      "cpu_unit": 15,
+      "cli_integration": 6,
+      "scope": "Синтетические кэши, допуск кадров, смена базиса, матрицы и порядок костей, раздельные рамки мешей, нулевые веса, overflow второго меша без частичного отчёта, повторяемость ревизии, память, границы файла и EOF, конфликты CLI и проверка ключа."
+    },
+    "fmt": "PASS",
+    "clippy_workspace_all_targets_locked_deny_warnings": "PASS",
+    "release_workspace_locked": "PASS",
+    "release_standalone_client_locked": "PASS",
+    "standalone_normal_dependencies": "В отдельном дереве native-client присутствуют native-assets и native-engine. Unity-декодер и lzma отсутствуют.",
+    "log_directory": "D:/UnturnedRust/agents/agent-1/outputs",
+    "logs": [
+      {
+        "name": "b2b2c-final-clippy.log",
+        "bytes": 290,
+        "sha256": "b8977f94d4fe12de322e41f2703e72855749ff88489f63ba731aa7cd9958de2a"
+      },
+      {
+        "name": "b2b2c-final-deps.log",
+        "bytes": 6456,
+        "sha256": "5a907b8b4dabfe2c717cfc83df5b1574d01dda9ef5d3757078e697a213f53413"
+      },
+      {
+        "name": "b2b2c-final-fmt.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "b2b2c-final-release.log",
+        "bytes": 280,
+        "sha256": "9fb828e42cd664c0a58ef5a6e2027925fa73e756eade1231735e31b62c39c813"
+      },
+      {
+        "name": "b2b2c-final-standalone.log",
+        "bytes": 280,
+        "sha256": "724623f0f51feb361239cef5b10d91ec6e28b88ed0fcead6e80e971eaaee2405"
+      },
+      {
+        "name": "b2b2c-final-workspace.log",
+        "bytes": 170111,
+        "sha256": "f3b4387c730aeff8f6248d5e716396f04026310a623f38cb6692ec5681f9b539"
+      }
+    ]
+  },
+  "cache_only_diagnostic": {
+    "origin": "Уже экспортированный кэш B2B2B из оригинального содержимого. Оба запуска заново открывали один файл. Полная проверка исходных Steam-ресурсов относится к B2B2B.",
+    "export_receipt": "docs/reports/2026-12-13-character-export.json",
+    "path": "D:/UnturnedRust/agents/agent-1/cache/character-export-b2b2b-v1.bin",
+    "cache_bytes": 37304,
+    "cache_file_sha256": "aac272d1c4bc62186a4f5e8eaee85837503dcb07835d1fbabd17773fcfb81145",
+    "expected_generation": "434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239",
+    "frame_nodes": [
+      0,
+      0
+    ],
+    "fresh_cache_reads": 2,
+    "stdout_files": [
+      "D:/UnturnedRust/agents/agent-1/outputs/b2b2c-original-a.json",
+      "D:/UnturnedRust/agents/agent-1/outputs/b2b2c-original-b.json"
+    ],
+    "stdout_bytes_each": 2008,
+    "stdout_identical": true,
+    "stdout_sha256_each": "34101234add80d1bc4652993bd961e2ba69926acafc5232a36ea3eb434b0f5cc",
+    "summary": {
+      "node_count": 30,
+      "skin_count": 2,
+      "output_positions": 652,
+      "triangle_indices": 1830,
+      "authored_pairs": 1680,
+      "frame_policy": "CallerSelectedDiagnosticNodeFrame",
+      "pose_policy": "SerializedDefaultsBeforeRuntime",
+      "local_instance_revision": 1,
+      "evidence": {
+        "cache_validated": true,
+        "expected_key_matched": true
+      },
+      "skins": [
+        {
+          "ordinal": 0,
+          "vertices": 464,
+          "triangle_indices": 1464,
+          "source_index_count": 1464,
+          "submeshes": 1,
+          "palette_entries": 16,
+          "influence_dimension": 2,
+          "authored_pairs": 928,
+          "padding_pairs": 928,
+          "output_positions": 464,
+          "frame_node": 0,
+          "renderer_node": 3,
+          "root_bone_node": 9
+        },
+        {
+          "ordinal": 1,
+          "vertices": 188,
+          "triangle_indices": 366,
+          "source_index_count": 366,
+          "submeshes": 1,
+          "palette_entries": 16,
+          "influence_dimension": 4,
+          "authored_pairs": 752,
+          "padding_pairs": 0,
+          "output_positions": 188,
+          "frame_node": 0,
+          "renderer_node": 5,
+          "root_bone_node": 9
+        }
+      ]
+    },
+    "memory": {
+      "bridge_cumulative_requested_bytes": 36008,
+      "bridge_cumulative_capacity_bytes": 36008,
+      "bridge_cumulative_limit_bytes": 8388608,
+      "prepared_skin_logical_bytes": 23472,
+      "output_and_scratch_logical_bytes": 15648,
+      "peak_rss": "не измерялся"
+    }
+  },
+  "parallel_assignments": {
+    "publication_commit": "4d926a74638d44443a3dbe289b30f03d29294bf82009470e032f5f69ba41fdb8",
+    "publication_ci": {
+      "event": "pull_request",
+      "run": 49045778800,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49045778800",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "name": "Task and path ownership",
+          "id": 150862724961,
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust / ubuntu-24.04",
+          "id": 150862779518,
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust / windows-latest",
+          "id": 150862779538,
+          "conclusion": "success"
+        },
+        {
+          "name": "Rust / MSRV 1.88",
+          "id": 150862779555,
+          "conclusion": "success"
+        }
+      ]
+    },
+    "ownership_policy_cases_passed": 758,
+    "delivery": "Переданы в существующие чаты №2 и №3 с этого SHA.",
+    "worker_prs": [
+      {
+        "task": "CONTENT-017",
+        "pr": 34,
+        "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/34"
+      },
+      {
+        "task": "GPU-018",
+        "pr": 35,
+        "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/35"
+      }
+    ],
+    "status_at_checkpoint": "Оба draft PR открыты и находятся на проверке ведущего. В реализацию B2B2C их код не входит."
+  },
+  "remaining": [
+    "Для B2B2C исходные Steam-файлы повторно не читались, Unity не запускалась.",
+    "Текущая поза, renderer frame игры, действующий LOD, одежда и материалы не установлены. Локальный CPU-прогон не рисовал кадр."
+  ],
+  "next": {
+    "owner": "Агент №1",
+    "plan": "D:/UnturnedRust/agents/agent-1/outputs/b2b2c-next-original-frame-plan.md",
+    "objective": "Получить диагностический Vulkan PNG для одного явно выбранного меша кэша (ordinal 0, 464 вершины и 1464 индекса). Проверить видимость относительно независимой CPU-проекции. Идентификация как SDK Model_0/LOD0 требует отдельной связи с этой записью."
+  }
+}

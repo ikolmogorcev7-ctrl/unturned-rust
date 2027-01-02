@@ -1,0 +1,175 @@
+{
+  "task": "GPU-044",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "base": "d171f2696cf359511e5a87dd14ea73260f47885490678c0d0039a1e560e4daa2",
+  "delivery": "Exact head and CI on the draft PR",
+  "scope": "Synthetic CPU body. Native configured cycles. Observe positions and placement before character frame construction.",
+  "event_inputs": {
+    "source": "docs/reports/2026-12-16-ground-stride.json",
+    "cases_in_source_order": 4,
+    "steps": 34,
+    "pace_tick": 61,
+    "landing_tick": 154,
+    "markers_per_schedule": 42,
+    "schedules": 9,
+    "crossings": 378
+  },
+  "schedule": {
+    "tick_ns": 16666667,
+    "rates_hz": [
+      30,
+      60,
+      144
+    ],
+    "last_frame": "floor(264 * hz / 60), starting at zero",
+    "aligned_ns": "round_half_up(f * 60 * tick_ns / hz)",
+    "nominal_ns": "round_half_up(f * 1000000000 / hz)",
+    "stall": "aligned with closed [152T,158T] replaced by endpoints",
+    "edges": "ticks 0..264 inclusive, direct alpha 0, 0.25, 0.5, 0.75, 1"
+  },
+  "positive": {
+    "per_run": 17604,
+    "runs": 2,
+    "identical_positive_trace": true,
+    "samples": {
+      "aligned": 4128,
+      "nominal": 4128,
+      "stall": 4048,
+      "edges": 5300
+    },
+    "active_clip_times": 17740,
+    "endpoint_pairs_equal": 1056,
+    "timeline_regressions": 0,
+    "unbracketed_events": 0,
+    "peak_ticks_in_stall": 6,
+    "skipped_exact_poses_in_stall": [
+      152,
+      153,
+      154,
+      155,
+      156
+    ]
+  },
+  "negative": {
+    "changed_pose_input_ticks": {
+      "-1": 1036,
+      "1": 1036
+    },
+    "phase_only_shift_detected": 2072,
+    "missed": 0,
+    "unchanged_root": true
+  },
+  "abs_tolerance": {
+    "alpha64": 3e-15,
+    "alpha32": 3.1e-08,
+    "weight": 1.5e-07,
+    "clip_ticks": 5e-05,
+    "local": 8e-06,
+    "root": 8e-06,
+    "world": 1e-05,
+    "pose_root_ticks": 0.0001
+  },
+  "max_abs_error": {
+    "alpha64": 1.1102230246251565e-16,
+    "alpha32": 2.9743804974557975e-08,
+    "weight": 2.653488162529527e-08,
+    "clip_ticks": 1.521171873264393e-05,
+    "local": 9.507324207902457e-07,
+    "root": 2.5439648432268314e-06,
+    "world": 2.5439648432268314e-06,
+    "pose_root_ticks": 3.0517578125e-05
+  },
+  "units": "ticks for times, synthetic world units per axis for positions. pose_root_ticks covers both active clip times and local vertex time against placement time.",
+  "summary_columns": [
+    "grid",
+    "hz",
+    "marker",
+    "count",
+    "exact_continuous",
+    "exact_both_f32",
+    "cross_from_kT_ns",
+    "cross_from_batch_ns",
+    "both_f32_from_batch_ns",
+    "within_0.0001_tick_from_batch_ns",
+    "cross_from_batch_frames"
+  ],
+  "summary": [
+    ["aligned", 30, "step", 34, 4, 4, [16666667, 33333334], [0, 33333334], [0, 33333334], [0, 33333334], [0, 1]],
+    ["aligned", 30, "landing", 4, 0, 0, [33333334, 33333334], [33333334, 33333334], [33333334, 33333334], [33333334, 33333334], [1, 1]],
+    ["aligned", 30, "pace", 4, 4, 4, [16666667, 16666667], [0, 0], [0, 0], [0, 0], [0, 0]],
+    ["aligned", 60, "step", 34, 34, 34, [16666667, 16666667], [16666667, 16666667], [16666667, 16666667], [16666667, 16666667], [1, 1]],
+    ["aligned", 60, "landing", 4, 4, 4, [16666667, 16666667], [16666667, 16666667], [16666667, 16666667], [16666667, 16666667], [1, 1]],
+    ["aligned", 60, "pace", 4, 4, 4, [16666667, 16666667], [16666667, 16666667], [16666667, 16666667], [16666667, 16666667], [1, 1]],
+    ["aligned", 144, "step", 34, 6, 6, [16666667, 22222223], [13888889, 20833334], [13888889, 20833334], [13888889, 20833334], [2, 3]],
+    ["aligned", 144, "landing", 4, 4, 4, [16666667, 16666667], [13888889, 13888889], [13888889, 13888889], [13888889, 13888889], [2, 2]],
+    ["aligned", 144, "pace", 4, 0, 0, [18055556, 18055556], [13888889, 13888889], [13888889, 13888889], [13888889, 13888889], [2, 2]],
+    ["nominal", 30, "step", 34, 0, 2, [33333252, 49999933], [0, 33333333], [0, 33333333], [0, 0], [0, 1]],
+    ["nominal", 30, "landing", 4, 0, 0, [33333282, 33333282], [0, 0], [0, 0], [0, 0], [0, 0]],
+    ["nominal", 30, "pace", 4, 0, 4, [49999980, 49999980], [33333334, 33333334], [0, 0], [0, 0], [1, 1]],
+    ["nominal", 60, "step", 34, 0, 27, [33333248, 33333327], [16666666, 16666667], [0, 16666667], [0, 0], [1, 1]],
+    ["nominal", 60, "landing", 4, 0, 4, [33333282, 33333282], [16666667, 16666667], [0, 0], [0, 0], [1, 1]],
+    ["nominal", 60, "pace", 4, 0, 4, [33333313, 33333313], [16666667, 16666667], [0, 0], [0, 0], [1, 1]],
+    ["nominal", 144, "step", 34, 0, 6, [18055480, 23611093], [13888888, 20833334], [13888888, 20833334], [13888888, 20833334], [2, 3]],
+    ["nominal", 144, "landing", 4, 0, 4, [23611060, 23611060], [20833334, 20833334], [13888889, 13888889], [13888889, 13888889], [3, 3]],
+    ["nominal", 144, "pace", 4, 0, 0, [18055535, 18055535], [13888889, 13888889], [13888889, 13888889], [13888889, 13888889], [2, 2]],
+    ["stall", 30, "landing", 4, 0, 0, [66666668, 66666668], [0, 0], [0, 0], [0, 0], [0, 0]],
+    ["stall", 60, "landing", 4, 0, 0, [66666668, 66666668], [0, 0], [0, 0], [0, 0], [0, 0]],
+    ["stall", 144, "landing", 4, 0, 0, [66666668, 66666668], [0, 0], [0, 0], [0, 0], [0, 0]]
+  ],
+  "stall_other_markers_equal_aligned": true,
+  "max_early_near_boundary_nominal_ns": 85,
+  "example_columns": [
+    "case_zero_based",
+    "k",
+    "grid",
+    "hz",
+    "completed_in_request_batch",
+    "sample_in_batch",
+    "previous_sample_before_crossing",
+    "crossing_sample"
+  ],
+  "examples": [
+    [0, 61, "aligned", 30, 62, 61.0, 59.0, 61.0],
+    [0, 61, "aligned", 60, 61, 60.0, 60.0, 61.0],
+    [0, 61, "aligned", 144, 61, 60.25000002, 60.66666666, 61.08333334],
+    [0, 82, "aligned", 30, 82, 81.0, 81.0, 83.0],
+    [0, 82, "aligned", 60, 82, 81.0, 81.0, 82.0],
+    [0, 82, "aligned", 144, 82, 81.08333334, 81.91666668, 82.33333336],
+    [2, 74, "aligned", 30, 74, 73.0, 73.0, 75.0],
+    [2, 74, "aligned", 60, 74, 73.0, 73.0, 74.0],
+    [2, 74, "aligned", 144, 74, 73.16666668, 73.58333332, 74.0],
+    [2, 154, "aligned", 30, 154, 153.0, 153.0, 155.0],
+    [2, 154, "aligned", 60, 154, 153.0, 153.0, 154.0],
+    [2, 154, "aligned", 144, 154, 153.16666668, 153.58333332, 154.0],
+    [2, 172, "aligned", 30, 172, 171.0, 171.0, 173.0],
+    [2, 172, "aligned", 60, 172, 171.0, 171.0, 172.0],
+    [2, 172, "aligned", 144, 172, 171.08333334, 171.91666668, 172.33333336],
+    [3, 201, "aligned", 30, 202, 201.0, 199.0, 201.0],
+    [3, 201, "aligned", 60, 201, 200.0, 200.0, 201.0],
+    [3, 201, "aligned", 144, 201, 200.25000002, 200.66666666, 201.08333334],
+    [0, 154, "stall", 30, 158, 157.0, 151.0, 157.0],
+    [0, 154, "stall", 60, 158, 157.0, 151.0, 157.0],
+    [0, 154, "stall", 144, 158, 157.0, 151.0, 157.0]
+  ],
+  "tests_passed": {
+    "client": [
+      "camera::tests::presentation_stops_at_collision_result_and_never_extrapolates",
+      "camera::tests::movement_at_144_and_240_hz_has_no_fixed_tick_plateaus",
+      "animation_set::tests::rules_choose_pose_and_duration_by_data",
+      "ground_motion::tests::reversal_reuses_the_mixture_on_either_side_of_halfway",
+      "ground_motion::tests::all_ordered_pairs_follow_a_quarter_second_envelope"
+    ],
+    "engine": [
+      "animation_clip::tests::loop_wraps_at_the_seam_and_reduces_large_ticks_before_interpolation",
+      "animation_clip::tests::rounding_does_not_wrap_the_last_fractional_step_early"
+    ]
+  },
+  "local_not_run": [
+    "workspace-wide checks delegated to CI",
+    "window, Vulkan and physical display",
+    "audio, step timer and sole probes",
+    "SDK, Steam, real clips and user profile"
+  ],
+  "follow_up": "P1 for lead before any change to step timing. Correlate by simulation tick and frame batch. Measure physical output separately before claims about perceived sync."
+}

@@ -1,0 +1,53 @@
+{
+  "task": "GPU-008",
+  "date": "2026-12-11",
+  "base": "633777bbb0f7cfc1c2f7e03bb9f77a616d40ce71313b2960cd7699d08f2cde5e",
+  "source_reference_commit": "1f9efa01d145495cc37b52e931df71a5dc4d0b378eaf80541ed030e501364311",
+  "unity_version": "2022.3.62f3",
+  "unity_changeset": "96770f904ca7",
+  "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "source_receipt": "gpu008/source-receipt.json",
+  "observed_metadata": {
+    "shaders": 2,
+    "textures": 6,
+    "bytes": 47344,
+    "materials": 7,
+    "sha256": "2b285d4127c8cdcaf64394f9042449c453107843b555dd396c4d2a3d004b0949",
+    "canonical_encoding": "UTF-8/LF helper output"
+  },
+  "checks": {
+    "numeric_cases": 29,
+    "sdk_blob_hashes": 11,
+    "wrapper_normalized_text": "PASS (documented normalization only)",
+    "wrapper_source_hash_checks": 4,
+    "environment_probe": "PASS",
+    "wrapper_pairs": 2,
+    "clean_start_ff_only_checkpoint": "PASS",
+    "selected_original_source_hashes": 19,
+    "metadata_repeat_byte_equal": "PASS",
+    "source_archive_file_size_sha_checks": 20,
+    "wrong_snapshot_rejection": "PASS",
+    "numeric_tolerance": 1E-10,
+    "independent_review": "PASS, no blockers; 24 relative links checked",
+    "numeric_max_absolute_error": 1.1102230246251565E-16
+  },
+  "not_run": [
+    "Local Cargo fmt/Clippy/test/release",
+    "New Vulkan/GPU/readback validation",
+    "Fresh CONTENT-001 importer run",
+    "Original game/Editor/golden capture",
+    "Performance comparison",
+    "Installed compiled variant equivalence"
+  ],
+  "remaining_inputs": [
+    "Installed program/pass/LOD/platform/BRDF macro manifest",
+    "Exact per-use sampling/color/normal decoder interpretation",
+    "Effective texture defaults preserving authored Null",
+    "Runtime light uniforms/color conversion, time/weather/camera and ambient/SH/probe context",
+    "Reproducible original golden"
+  ],
+  "prohibited_production_changes": 0,
+  "local_cache_deviation": "Sparse SDK Git auto-fetched missing objects to existing SDK .git on D; bytes unknown. Tracked SDK/HEAD unchanged; final helper uses --no-lazy-fetch. Unity ZIP/extraction only Agent3 cache.",
+  "pr_state": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/14 — draft, not merged",
+  "ci": "PR14 exact final head status recorded in PR; not claimed as local GPU proof"
+}

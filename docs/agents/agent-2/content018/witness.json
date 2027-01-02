@@ -1,0 +1,331 @@
+{
+  "task": "CONTENT-018",
+  "base": "951a5abe9312ff9749113a00c759bcb6753633be177b5e88395c7804abf34c4e",
+  "method": "Seven pinned Git metadata reports, exact blob size and LF SHA-256 before structural validation",
+  "inputs": [
+    {
+      "key": "c008",
+      "path": "docs/agents/agent-2/CONTENT-008.json",
+      "git_blob": "253db4122a2a1f071f572e79c1a01d921bad54201db3e2aadc5c3fbe5b6a28a0",
+      "bytes": 43098,
+      "sha256": "d8b7609edf17c4f76f8ac4e0f5542317f95bdf3d743202458d6440df8fe2d93c"
+    },
+    {
+      "key": "c010",
+      "path": "docs/agents/agent-2/content-010-receipt.json",
+      "git_blob": "aa60f9ddc78403ed30d9318090315ccc702a91c689fa3bde37da3a66be02a798",
+      "bytes": 7188,
+      "sha256": "1a1679f4db6b8b18ec7127b2ec999d3f972a27a976e008eff54702b384d50a9f"
+    },
+    {
+      "key": "c012",
+      "path": "docs/agents/agent-2/content-012-receipt.json",
+      "git_blob": "03e82ac931b6fd2a9aae7c2c294ce71bd2662853a6bb2418cfd91cbcf8585884",
+      "bytes": 21412,
+      "sha256": "1c4166b2b511939c42b9313ddc4e6ae872f3deeb015a55e91ee7b276064cca5d"
+    },
+    {
+      "key": "lod",
+      "path": "docs/agents/agent-2/content017/witness.json",
+      "git_blob": "ec6096498b818cae00a38c24bbee85da1d997bca12ce8c5c1409338e6e52cdbf",
+      "bytes": 4888,
+      "sha256": "4db4d5e26a852b2199bf254041cea09344abaafe9f1bfb869ee7ef310ad5abfd"
+    },
+    {
+      "key": "pair",
+      "path": "docs/reports/2026-12-12-source-pair.json",
+      "git_blob": "df1ef9d9b5ca9e0da86e0e08382bd8e3165d275dce8964248717968ade8dbe2e",
+      "bytes": 8231,
+      "sha256": "7cd34d927080432c8e1c8fb31aca769a062a7aa2d190c3c44ff3e84193f1401d"
+    },
+    {
+      "key": "exported",
+      "path": "docs/reports/2026-12-13-character-export.json",
+      "git_blob": "bf1acb8e12882eeef7c29cda92812d26f21fb01aaf14414858625601a8f69278",
+      "bytes": 9675,
+      "sha256": "29610bb25742e6db1988fb7ffa6035e87827f5b3867c69e48d3df9af896b4a68"
+    },
+    {
+      "key": "cpu",
+      "path": "docs/reports/2026-12-13-character-cpu.json",
+      "git_blob": "29e2324acc41c035e6229804fe86ba33c60951eef4d04b513af325964961125b",
+      "bytes": 10048,
+      "sha256": "02f7f2d3f0a11ccbe3388fcf8d66db1101878a93b288a165b0a0bb11c01fb7fc"
+    }
+  ],
+  "result": {
+    "lineage": {
+      "generation": "434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239",
+      "cache": {
+        "bytes": 37304,
+        "sha256": "aac272d1c4bc62186a4f5e8eaee85837503dcb07835d1fbabd17773fcfb81145"
+      },
+      "sourceGraphGeneration": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+      "sourceGeometryGeneration": "dc8294550dc5bfedc519f68276d9662fd5a428ed5a43c41ce524197c69cbe733",
+      "sourceRigContentGeneration": "2c5350c12f9d14d610332745cede9f8b2519395c605d9f98a052cad6a584641d",
+      "sourceFingerprints": [
+        {
+          "bytes": 64059360,
+          "path": "Unturned_Data/resources.assets",
+          "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428"
+        },
+        {
+          "bytes": 910192,
+          "path": "Unturned_Data/globalgamemanagers.assets",
+          "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed"
+        },
+        {
+          "bytes": 348012,
+          "path": "Unturned_Data/globalgamemanagers",
+          "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85"
+        },
+        {
+          "bytes": 117317144,
+          "path": "Bundles/core.masterbundle",
+          "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf"
+        }
+      ],
+      "cacheToSource": "Declared exporter and CPU cache receipt match; rows correspond by renderer_node, rootBone and counts",
+      "sourceIdentity": "Full object keys coincide across C008, C010 and C012"
+    },
+    "installed": [
+      {
+        "ordinal": 0,
+        "renderer_node": 3,
+        "root_bone_node": 9,
+        "frame_node": 0,
+        "identities": {
+          "renderer": {
+            "serialized_file": "resources.assets",
+            "path_id": "3516",
+            "class_id": 137,
+            "object_bytes": 392,
+            "object_sha256": "2c3228168a1cd934ff6fa3c30b044e3b8b3355259b5c046cc6129752a8be5bb6"
+          },
+          "mesh": {
+            "serialized_file": "resources.assets",
+            "path_id": "1815",
+            "class_id": 43,
+            "object_bytes": 36360,
+            "object_sha256": "50498aa46cb0405891c3d509cb990057e27011801d13a449e7a2e2b21b465af4"
+          },
+          "rendererOwner": {
+            "serialized_file": "resources.assets",
+            "path_id": "2323",
+            "class_id": 1,
+            "object_bytes": 47,
+            "object_sha256": "0b8fe4814f06d11bb7d0fedb64a6eea36ac1c984adfa9c2b22d9585be89d142e"
+          },
+          "rendererTransform": {
+            "serialized_file": "resources.assets",
+            "path_id": "2857",
+            "class_id": 4,
+            "object_bytes": 68,
+            "object_sha256": "22f6c1b3bc4859ceb83f1f9c45ca139d225da99de34a1119af27bdd56256e1ce"
+          },
+          "rootBoneOwner": {
+            "serialized_file": "resources.assets",
+            "path_id": "2241",
+            "class_id": 1,
+            "object_bytes": 47,
+            "object_sha256": "1e80f9e5b71d5b88426f788f838e707e74bfee5fbc32a3f5f9b6b6d1c937ac95"
+          },
+          "rootBoneTransform": {
+            "serialized_file": "resources.assets",
+            "path_id": "2805",
+            "class_id": 4,
+            "object_bytes": 152,
+            "object_sha256": "fec968d5ce2c05bacb04ee1c1f5d2bd838c4722ae418e1acd3d50f3cac745ef7"
+          }
+        },
+        "counts": {
+          "vertices": 464,
+          "indices": 1464,
+          "sourceIndices": 1464,
+          "submeshes": 1,
+          "paletteEntries": 16,
+          "dimension": 2,
+          "authoredPairs": 928,
+          "paddingPairs": 928
+        },
+        "sourceGeometryPayloadFingerprint": "12fe2cd4a8a4f295e94c6a061853f0b284be8e7e2648dac01ed1217ff016a28e"
+      },
+      {
+        "ordinal": 1,
+        "renderer_node": 5,
+        "root_bone_node": 9,
+        "frame_node": 0,
+        "identities": {
+          "renderer": {
+            "serialized_file": "resources.assets",
+            "path_id": "3506",
+            "class_id": 137,
+            "object_bytes": 392,
+            "object_sha256": "7564a382ca5114dd41f58a36f91e7d22278dbf63f829932490908bcc7591360f"
+          },
+          "mesh": {
+            "serialized_file": "resources.assets",
+            "path_id": "1818",
+            "class_id": 43,
+            "object_bytes": 18404,
+            "object_sha256": "95be07548f01a4725bc9fe44f9fd0c415668b9056802bb95f6ec72793ac78872"
+          },
+          "rendererOwner": {
+            "serialized_file": "resources.assets",
+            "path_id": "2286",
+            "class_id": 1,
+            "object_bytes": 47,
+            "object_sha256": "e31ce3bc249524c50c218c87319ca66f080c738b9f361b1413e2ca7c2c72f956"
+          },
+          "rendererTransform": {
+            "serialized_file": "resources.assets",
+            "path_id": "2820",
+            "class_id": 4,
+            "object_bytes": 68,
+            "object_sha256": "70a231d430ba0d5469e7cd0dfd848ed313492d2dc9545070ea0b10e46efdd07c"
+          },
+          "rootBoneOwner": {
+            "serialized_file": "resources.assets",
+            "path_id": "2241",
+            "class_id": 1,
+            "object_bytes": 47,
+            "object_sha256": "1e80f9e5b71d5b88426f788f838e707e74bfee5fbc32a3f5f9b6b6d1c937ac95"
+          },
+          "rootBoneTransform": {
+            "serialized_file": "resources.assets",
+            "path_id": "2805",
+            "class_id": 4,
+            "object_bytes": 152,
+            "object_sha256": "fec968d5ce2c05bacb04ee1c1f5d2bd838c4722ae418e1acd3d50f3cac745ef7"
+          }
+        },
+        "counts": {
+          "vertices": 188,
+          "indices": 366,
+          "sourceIndices": 366,
+          "submeshes": 1,
+          "paletteEntries": 16,
+          "dimension": 4,
+          "authoredPairs": 752,
+          "paddingPairs": 0
+        },
+        "sourceGeometryPayloadFingerprint": "d7183d7bf1b8d04e1f3655eff07f7606d9a8e9fb5c4bae784bfbbe16d3aa43d2"
+      }
+    ],
+    "structural": {
+      "method": "StructuralCorrespondenceOnly",
+      "context": {
+        "installed": {
+          "player_node": 0,
+          "third_node": 1,
+          "skeleton_node": 4,
+          "third_children": [
+            3,
+            4,
+            5
+          ]
+        },
+        "authored": {
+          "player_transform": "400000",
+          "third_transform": "400040",
+          "skeleton_transform": "400036",
+          "third_children": [
+            "400082",
+            "400036",
+            "400038"
+          ]
+        }
+      },
+      "matched": [
+        {
+          "ordinal": 0,
+          "installed": {
+            "node": 3,
+            "name": "Model_0",
+            "child_ordinal": 0
+          },
+          "authored": {
+            "lod": 0,
+            "name": "Model_0",
+            "child_ordinal": 0,
+            "group_file_id": "20500000",
+            "game_object_file_id": "100082",
+            "transform_file_id": "400082",
+            "renderer_file_id": "13700004",
+            "mesh": {
+              "fileID": "4300004",
+              "guid": "246679131013f5246a6f32551d4f4b94",
+              "type": "3",
+              "line": 1410
+            },
+            "screen_relative_height": "0.29770532",
+            "fade_transition_width": "NaN"
+          }
+        },
+        {
+          "ordinal": 1,
+          "installed": {
+            "node": 5,
+            "name": "Model_1",
+            "child_ordinal": 2
+          },
+          "authored": {
+            "lod": 1,
+            "name": "Model_1",
+            "child_ordinal": 2,
+            "group_file_id": "20500000",
+            "game_object_file_id": "100038",
+            "transform_file_id": "400038",
+            "renderer_file_id": "13700000",
+            "mesh": {
+              "fileID": "4300004",
+              "guid": "c6470f913a4209046bf90adeda681408",
+              "type": "3",
+              "line": 1170
+            },
+            "screen_relative_height": "0",
+            "fade_transition_width": "NaN"
+          }
+        }
+      ],
+      "limitations": [
+        "No SDK fileID/GUID to installed serialized_file/path_id mapping in the reports.",
+        "C017 has ordered references but lacks records for other Player_Client and Skeleton children.",
+        "SDK geometry, runtime LOD, pose and effective material are unresolved."
+      ]
+    },
+    "report_references": {
+      "c008": {
+        "bytes": 307170,
+        "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e"
+      },
+      "c010": {
+        "bytes": 390961,
+        "sha256": "7450b1d5f2ff90d26cb3bb1666090906e6e9abf28ff1da0c38933dde14777762"
+      },
+      "c012": {
+        "bytes": 41412,
+        "sha256": "e5fd94838273f3811b6e0d4d1814d89a483ce02149e9de72b2705f99d9d99bf5"
+      },
+      "exportBaselineNames": {
+        "c010": "int010-character-root-v1.json",
+        "c012": "int012-character-root-v1.json"
+      },
+      "exportRuntimeMetadata": {
+        "bytes": 1469,
+        "sha256": "e6971188f584cbc8d1170863f035c98c97c1dcb4ee83e31ccd56e51d9f8acbe2"
+      },
+      "cpuStdout": {
+        "bytes": 2008,
+        "sha256": "34101234add80d1bc4652993bd961e2ba69926acafc5232a36ea3eb434b0f5cc"
+      }
+    },
+    "missing_fields": [
+      "CPU summary skin rows lack serialized-file/class/pathID/size/SHA keys for renderer, Mesh and node objects.",
+      "Export receipt has no per-ordinal full object identity table or explicit live-pair graph/geometry generation hashes.",
+      "Export baseline filenames are declared without corresponding byte lengths and SHA-256 values.",
+      "Full C008/C010/C012 audits, export runtime metadata, raw CPU stdout and cache bytes are referenced by metadata.",
+      "The seven reports do not allow recomputing the original cache, claimed original-object hashes or live source generations."
+    ]
+  }
+}

@@ -1,0 +1,319 @@
+{
+  "schema": 1,
+  "task": "GROUND-CONTACT-001",
+  "commit": "820e347180e24d24f808d3a245b9eb1c0370f1186e44d9732d86059aebf31c08",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+  "preview_sha256": "382dd1bab284403c8fc5c739d26839ccdf90f5d87de46f419fff8d352832bf4f",
+  "checks": {
+    "classification_and_indices": 2,
+    "pinned_preview": 1,
+    "clippy": "pass",
+    "all_loops_close": true,
+    "max_min_y_difference_from_independent_evaluator_m": 1.0584613471809057e-07,
+    "walk_run_brackets_matching_fbx": 16
+  },
+  "convention": "One sample per 60 Hz simulation tick. Mesh Y relative to root. Descending intervals give foot 0 left or 1 right, previous tick, current tick, direction of mean sole Z in the native frame. Positive Z means rearward.",
+  "limits": [
+    "Each cycle has unit weight. Samples exclude stance transitions, controller displacement, terrain, camera, audio backend and extra posture corrections.",
+    "An intersection is not a sound event. PlayerMovement.cs 1627 uses a timer. HumanAnimator.cs 50 offsets the skull. Do not lift the full character using the most negative corner."
+  ],
+  "measurements": [
+    {
+      "clip": "Idle_Stand",
+      "measurement": {
+        "below_ticks": 118,
+        "descending_brackets": [],
+        "highest_min_y": -0.015027540735900402,
+        "lowest_tick": 0,
+        "lowest_vertex": 65,
+        "min_y": -0.015027540735900402,
+        "ticks": 118
+      },
+      "mesh": 0,
+      "vertices": 464
+    },
+    {
+      "clip": "Move_Walk",
+      "measurement": {
+        "below_ticks": 45,
+        "descending_brackets": [
+          [
+            1,
+            2,
+            3,
+            "forward"
+          ],
+          [
+            0,
+            6,
+            7,
+            "rearward"
+          ],
+          [
+            0,
+            31,
+            32,
+            "forward"
+          ],
+          [
+            1,
+            34,
+            35,
+            "rearward"
+          ]
+        ],
+        "highest_min_y": 0.007469929754734039,
+        "lowest_tick": 44,
+        "lowest_vertex": 24,
+        "min_y": -0.047131314873695374,
+        "ticks": 58
+      },
+      "mesh": 0,
+      "vertices": 464
+    },
+    {
+      "clip": "Move_Run",
+      "measurement": {
+        "below_ticks": 16,
+        "descending_brackets": [
+          [
+            0,
+            5,
+            6,
+            "rearward"
+          ],
+          [
+            1,
+            6,
+            7,
+            "forward"
+          ],
+          [
+            1,
+            23,
+            24,
+            "rearward"
+          ],
+          [
+            0,
+            24,
+            25,
+            "forward"
+          ]
+        ],
+        "highest_min_y": 0.015184437856078148,
+        "lowest_tick": 9,
+        "lowest_vertex": 24,
+        "min_y": -0.051987797021865845,
+        "ticks": 38
+      },
+      "mesh": 0,
+      "vertices": 464
+    },
+    {
+      "clip": "Idle_Crouch",
+      "measurement": {
+        "below_ticks": 118,
+        "descending_brackets": [],
+        "highest_min_y": -0.06883326172828674,
+        "lowest_tick": 0,
+        "lowest_vertex": 24,
+        "min_y": -0.06883326172828674,
+        "ticks": 118
+      },
+      "mesh": 0,
+      "vertices": 464
+    },
+    {
+      "clip": "Move_Crouch",
+      "measurement": {
+        "below_ticks": 58,
+        "descending_brackets": [],
+        "highest_min_y": -0.1045621931552887,
+        "lowest_tick": 16,
+        "lowest_vertex": 81,
+        "min_y": -0.22408342361450195,
+        "ticks": 58
+      },
+      "mesh": 0,
+      "vertices": 464
+    },
+    {
+      "clip": "Idle_Prone",
+      "measurement": {
+        "below_ticks": 118,
+        "descending_brackets": [],
+        "highest_min_y": -0.05803036689758301,
+        "lowest_tick": 62,
+        "lowest_vertex": 12,
+        "min_y": -0.05803346633911133,
+        "ticks": 118
+      },
+      "mesh": 0,
+      "vertices": 464
+    },
+    {
+      "clip": "Move_Prone",
+      "measurement": {
+        "below_ticks": 58,
+        "descending_brackets": [],
+        "highest_min_y": -0.057930827140808105,
+        "lowest_tick": 4,
+        "lowest_vertex": 12,
+        "min_y": -0.058032333850860596,
+        "ticks": 58
+      },
+      "mesh": 0,
+      "vertices": 464
+    },
+    {
+      "clip": "Idle_Stand",
+      "measurement": {
+        "below_ticks": 118,
+        "descending_brackets": [],
+        "highest_min_y": -0.00892217643558979,
+        "lowest_tick": 0,
+        "lowest_vertex": 25,
+        "min_y": -0.00892217643558979,
+        "ticks": 118
+      },
+      "mesh": 1,
+      "vertices": 188
+    },
+    {
+      "clip": "Move_Walk",
+      "measurement": {
+        "below_ticks": 50,
+        "descending_brackets": [
+          [
+            1,
+            1,
+            2,
+            "forward"
+          ],
+          [
+            0,
+            5,
+            6,
+            "rearward"
+          ],
+          [
+            0,
+            30,
+            31,
+            "forward"
+          ],
+          [
+            1,
+            32,
+            33,
+            "rearward"
+          ]
+        ],
+        "highest_min_y": 0.003610841929912567,
+        "lowest_tick": 43,
+        "lowest_vertex": 24,
+        "min_y": -0.052485719323158264,
+        "ticks": 58
+      },
+      "mesh": 1,
+      "vertices": 188
+    },
+    {
+      "clip": "Move_Run",
+      "measurement": {
+        "below_ticks": 17,
+        "descending_brackets": [
+          [
+            0,
+            5,
+            6,
+            "rearward"
+          ],
+          [
+            1,
+            6,
+            7,
+            "forward"
+          ],
+          [
+            1,
+            23,
+            24,
+            "rearward"
+          ],
+          [
+            0,
+            24,
+            25,
+            "forward"
+          ]
+        ],
+        "highest_min_y": 0.019584016874432564,
+        "lowest_tick": 27,
+        "lowest_vertex": 24,
+        "min_y": -0.056769080460071564,
+        "ticks": 38
+      },
+      "mesh": 1,
+      "vertices": 188
+    },
+    {
+      "clip": "Idle_Crouch",
+      "measurement": {
+        "below_ticks": 118,
+        "descending_brackets": [],
+        "highest_min_y": -0.07475080341100693,
+        "lowest_tick": 0,
+        "lowest_vertex": 24,
+        "min_y": -0.07475080341100693,
+        "ticks": 118
+      },
+      "mesh": 1,
+      "vertices": 188
+    },
+    {
+      "clip": "Move_Crouch",
+      "measurement": {
+        "below_ticks": 58,
+        "descending_brackets": [],
+        "highest_min_y": -0.10330799221992493,
+        "lowest_tick": 41,
+        "lowest_vertex": 3,
+        "min_y": -0.2269560843706131,
+        "ticks": 58
+      },
+      "mesh": 1,
+      "vertices": 188
+    },
+    {
+      "clip": "Idle_Prone",
+      "measurement": {
+        "below_ticks": 118,
+        "descending_brackets": [],
+        "highest_min_y": -0.061238229274749756,
+        "lowest_tick": 62,
+        "lowest_vertex": 13,
+        "min_y": -0.061241328716278076,
+        "ticks": 118
+      },
+      "mesh": 1,
+      "vertices": 188
+    },
+    {
+      "clip": "Move_Prone",
+      "measurement": {
+        "below_ticks": 58,
+        "descending_brackets": [],
+        "highest_min_y": -0.06113356351852417,
+        "lowest_tick": 18,
+        "lowest_vertex": 13,
+        "min_y": -0.06124013662338257,
+        "ticks": 58
+      },
+      "mesh": 1,
+      "vertices": 188
+    }
+  ]
+}

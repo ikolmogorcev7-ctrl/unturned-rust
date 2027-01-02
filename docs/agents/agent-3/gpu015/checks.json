@@ -1,0 +1,66 @@
+{
+  "task": "GPU-015",
+  "source": "3e7a2ae6dc3636cf126d01c8070c4bd293055184b3a114c801f5e23c083eec05",
+  "hardware_source": "28a5d5078d4dcdc845a2350e5349261518f959f77fba5071ba991685d5165c86",
+  "source_equivalence": "crates identical; independent notes/helper only",
+  "GPU_lock": "tools/dev.ps1 -Agent 3 -Gpu",
+  "validation_layer_path": "D:/UnturnedRust/session/work/validation/nightly-16a0af0",
+  "validation_layer_DLL_sha256": "37e3b4db45ec4f4e191ca0c003ae2f068d8d1b75d7ee80d239a997452d047774",
+  "VK_LAYER_VALIDATE_SYNC": "1",
+  "VK_VALIDATION_VALIDATE_SYNC": "1",
+  "implicit_isolation": "Process-only VK_IMPLICIT_LAYER_PATH own emptyD +VK_LOADER_LAYERS_DISABLE=~implicit~; explicit Khronos enabled, callback unfiltered, no system settings",
+  "logs": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-check-first.log",
+      "bytes": 290,
+      "sha256": "d4e752878725ce7ee31bcf28a5306a47aca959fa5c3103ac54ddb529b3e41bcb"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-cpu-third.log",
+      "bytes": 7276,
+      "sha256": "6af8bb51359e5f2a3e08c8ea4ce4c8fb32f2ef20b53cf57a2571a865a0e86969"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-clippy-second.log",
+      "bytes": 289,
+      "sha256": "f7ddb1d3a8a8b8cf6653603fc8cc322a5fc91c1555758707fb63e5e171dd1ecd"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-workspace.log",
+      "bytes": 144479,
+      "sha256": "6b37c096db78d203857ecd421a14f296fdfa0c77b81c2eec126d6c93bb12890d"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-release-final.log",
+      "bytes": 172,
+      "sha256": "4fe196ce18e504dfc0755e0b4e0321966ec3c41b8dc1ab57caa4a85be3fabb07"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-hardware-v1.log",
+      "bytes": 32027,
+      "sha256": "8e17eb61248f2583c0680741fdcd003b265a918e476c4d9d6058ba7450885538"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-hardware-regressions.log",
+      "bytes": 251604,
+      "sha256": "0e422b43e8482a86a4d2e6c63510f8a065883e3fdd1c1d7c30c7af8969c6d492"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-hardware-legacy.log",
+      "bytes": 3066,
+      "sha256": "63682daf838f489fbe3a8a03d312e15465dbb351a62dc2e991b661f5a795aadb"
+    }
+  ],
+  "results": {
+    "CPU_new": 6,
+    "ordinary_invocations": 1201,
+    "ignored": 48,
+    "policy_cases": 257,
+    "hardware_new": "PASS8captureRequests",
+    "hardware_affected": "PASS8imported/G014+1legacy",
+    "Clippy": "PASS4.13s",
+    "release": "PASS36.57s",
+    "software": "CI48928145558 PASS4/4",
+    "exact_upload_totals": "Current exported installation only, no unexported whole-run aggregate claim"
+  }
+}

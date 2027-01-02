@@ -1,0 +1,123 @@
+{
+  "task": "CONTENT-058",
+  "base": "1c78976143ebaeb8f4d108ec1f1b0da6f5835ebd63b852ba896891238315f3bc",
+  "previous_accepted": 107,
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "unity": "2022.3.62f3",
+  "postprocessing": {
+    "version": "3.4.0",
+    "tgz_sha256": "277198219c82e40a84fc5899c1c82ed274a3f6fea0c2a3d0c57101f4c29b7ee2",
+    "verified_separately": true
+  },
+  "inventory": {
+    "definitions": 169,
+    "consumable_055": 165,
+    "refills_excluded": 4,
+    "vision_affected": 12,
+    "affected_with_aid": 0,
+    "dat_disagreements": 0
+  },
+  "evidence": {
+    "resource_variants": 2,
+    "cameras": 8,
+    "volume_masks": {
+      "Base": 256,
+      "Viewmodel": 2048,
+      "Scope": 2147483648,
+      "Inspect": null
+    },
+    "player_camera_reverb_zones": 2,
+    "unique_generic_parameter_sets": 1,
+    "active_preset_coefficients_verified": false,
+    "sdk_mixer_attenuation_nodes": 7,
+    "exported_yaml_files_searched": 12955,
+    "exported_reverb_matches": 0
+  },
+  "local_files": {
+    "sources.json": {
+      "bytes": 12624,
+      "sha256": "372bcb83ea63c598e95c3d491ab8be255900bb2ad17669cd14e290086017c47b"
+    },
+    "vision.json": {
+      "bytes": 195264,
+      "sha256": "8802630814f0a081599236bf6b6f54ad9dfff0200d5884ceee48e5ca4aa8abbd"
+    }
+  },
+  "local_tools": {
+    "audit.py": "66710d9a67054d59c942dfe91ada4f20d66e43f4a6e1b1bf6c7932a0b5d2733c",
+    "run.ps1": "4954d008fc33996c52d54dd9610a217343fde947d9458aadb341ac5ea1d68669",
+    "samples.py": "e52f60486d91996fa10d4dd787f150706c63ae16d3a3317a9c1c0f0b69b79863",
+    "sources.py": "180d886dba01a02af14cba6acb0648ba1ed25019835af3b9428c4549babf7946"
+  },
+  "source_files": 38,
+  "upstream_sha256": {
+    "051": "f0545516c739dc4c7801c731724961ab3b37b774ec796e284951d816c0b336b9",
+    "055": "713b314a60e4da0e29de1f350cb3dc07c0161ae038ad8cf2650ff2e8270f6a8b"
+  },
+  "validation": {
+    "anchor_tests": 38,
+    "cases": 21,
+    "events": {
+      "False": 5,
+      "True": 23
+    },
+    "frames": 3167,
+    "max_intensity_error": 2.5099699096919892e-8,
+    "max_pre_lut_error": 8.909648707700057e-8,
+    "presets": [
+      10,
+      22,
+      24,
+      26
+    ],
+    "rejected": [
+      "mask",
+      "zone",
+      "dose",
+      "omit",
+      "phase",
+      "rng",
+      "wrap",
+      "pause",
+      "death",
+      "expiry",
+      "transfer",
+      "hud",
+      "angle"
+    ],
+    "rows": 90
+  },
+  "unitypy": "1.25.0",
+  "comparisons": {
+    "runs": 2,
+    "files_equal_bytewise": 2,
+    "errors": 0,
+    "absolute_tolerance": {
+      "intensity": 5e-8,
+      "pre_lut": 3e-7
+    },
+    "invalid_examples_rejected": 13,
+    "expected_negative_cases": 13,
+    "repeat": {
+      "id": 273,
+      "at_step": 50,
+      "next_id": 70,
+      "remaining_before": 37,
+      "remaining_after": 37,
+      "remaining_after_12": 37,
+      "remaining_after_13": 36,
+      "phase_seconds": 4,
+      "zone_before": 24,
+      "zone_after": null
+    }
+  },
+  "limits": {
+    "capture": false,
+    "game_started": false,
+    "gpu_used": false,
+    "audio_played": false,
+    "device_verified": false,
+    "private_settings_published": false,
+    "live_owner": "Agent1"
+  }
+}

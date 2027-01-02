@@ -1,0 +1,915 @@
+{
+  "schema": 1,
+  "task": "GPU-008",
+  "scope": "Selected installed metadata; no programs or original payload; not a runtime DTO",
+  "snapshot_sha256": "049f5c153d943c717bab1716dcf5408eb4004d73f97eedee68b8a5470222d570",
+  "selected_sources_rehashed": 19,
+  "sources": [
+    {"path":"Bundles/MasterBundle.dat","bytes":571,"sha256":"e60f7b1280180944951b33f0754c4a5523add5794421ec9dea40a168206bf181"},
+    {"path":"Bundles/Objects/Large/Buildings/Tutorial_0/Tutorial_0.dat","bytes":85,"sha256":"46de93e8fe8398f4008658672237c635508ed969bb0b1495b0ed36f14fd0314f"},
+    {"path":"Bundles/Objects/Large/Utilities/Tank_Fuel_0/Tank_Fuel_0.dat","bytes":167,"sha256":"83a4d76f6e7b6b7de505bbaaa197fc1d8bff8ed0c42e54a1da00d26f1c39afe9"},
+    {"path":"Bundles/Objects/Medium/Furniture/Ladder_Wood_0/Ladder_Wood_0.dat","bytes":86,"sha256":"0a8692882a05a7311fa931a39fcb25da61dfcdaa1937032455e81bc8022b1553"},
+    {"path":"Bundles/Objects/Medium/Furniture/Poster_0/Poster_0.dat","bytes":156,"sha256":"dd5aa78f2c8192c40dd9f2e34f268a56c252121f84c17acd49aefda018277938"},
+    {"path":"Bundles/Objects/Medium/Furniture/Table_Wood_0/Table_Wood_0.dat","bytes":85,"sha256":"8e377b86d7bb6e62223e28769cdb59f085ae0e09fedee807548d90abe41afbbb"},
+    {"path":"Bundles/Objects/Small/Furniture/Camera_0/Camera_0.dat","bytes":174,"sha256":"98a325807687f333550053516b164fad957d1739b152ef29fd6e0625ff69e28a"},
+    {"path":"Bundles/core.masterbundle","bytes":117317144,"sha256":"a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf"},
+    {"path":"Maps/Tutorial/Landscape/Heightmaps/Tile_-1_-1_Source.heightmap","bytes":132098,"sha256":"2aff3281c2021c1b15e14fc36991acd982dc3c6ff2e075481e84ed5df9961312"},
+    {"path":"Maps/Tutorial/Landscape/Heightmaps/Tile_-1_0_Source.heightmap","bytes":132098,"sha256":"c53cab5afa62f57805a1b60b86c8e679747230ba154d128d4eea7ab71224489a"},
+    {"path":"Maps/Tutorial/Landscape/Heightmaps/Tile_0_-1_Source.heightmap","bytes":132098,"sha256":"bc83580ed8d94a611b2e79ae6db210784ca33a329ff377200204e6f28abc85c4"},
+    {"path":"Maps/Tutorial/Landscape/Heightmaps/Tile_0_0_Source.heightmap","bytes":132098,"sha256":"ea9c6e6840d80cbd4dd5f965187b64d1b4fe83e79bbe2fd086c10986484bdc9f"},
+    {"path":"Maps/Tutorial/Landscape/Splatmaps/Tile_-1_-1_Source.splatmap","bytes":524288,"sha256":"8d00dc7daf00f4c2c4f61392484a839656713b685ee0603cddc60d1c93f30ac5"},
+    {"path":"Maps/Tutorial/Landscape/Splatmaps/Tile_-1_0_Source.splatmap","bytes":524288,"sha256":"e10c4cad2a2aed36c3516ac0123e5981ac58584feff24c2d28667465aba40af9"},
+    {"path":"Maps/Tutorial/Landscape/Splatmaps/Tile_0_-1_Source.splatmap","bytes":524288,"sha256":"0c04fd1a8aa9ecb87425456fa975d64ba68396a99c27d536c0e18268e7f665ab"},
+    {"path":"Maps/Tutorial/Landscape/Splatmaps/Tile_0_0_Source.splatmap","bytes":524288,"sha256":"f6db3f40ddef2e1de3eb085e9d4e8784f5601db00b327914c12cb18d0213e62d"},
+    {"path":"Maps/Tutorial/Level.hierarchy","bytes":4172,"sha256":"f2de6740124af8c5bf1248b086f19315dbb6a34772206de4f25fba31c88a7c0a"},
+    {"path":"Maps/Tutorial/Level/Objects.dat","bytes":12649,"sha256":"b17874d85b8722665a5de695f92ab9d9bdcb24dcf6b1f30ab2c1ecacd9ae063b"},
+    {"path":"Maps/Tutorial/Spawns/Players.dat","bytes":16,"sha256":"0ce7dc083f93d30b6e72e00b40fe9d88ae94cd3fd3e4273313f789786417d819"}
+  ],
+  "source_identity": {"origin":"original","container_sha256":"a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf","serialized_file":"CAB-13bab8a01683773dc7e9ece82d58bc7a","entry_name_sha256":"201083da6703bd506959ff779223ffa67621d39f5b3603a571dee1d5a8b99103"},
+  "materials": [
+    {
+      "pointer": "/manifest/nodes/8",
+      "path_id": "-2384967666399259493",
+      "object_sha256": "d9a271333ceacbb8b7c2d8053823c2d70a2df2190c3b1456599c4947572b9e79",
+      "unity_version": "2022.3.62f3",
+      "name": "Material",
+      "references": [
+        {"slot":"shader","target_path_id":"2648795551334219967"},
+        {"slot":"texture/5/_MainTex","target_path_id":"-5590812486399732021"}
+      ],
+      "property_set": 0,
+      "texture_slots": [
+        {"is_null":true,"name":"_BumpMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailAlbedoMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailMask","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailNormalMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_EmissionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":false,"name":"_MainTex","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_OcclusionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_ParallaxMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_SpecGlossMap","offset":[0,0],"scale":[1,1]}
+      ],
+      "reachable_from_definitions": [
+        {"guid":"daa453b1ed27491ea396a67fb2c0503f","name":"Camera_0"}
+      ]
+    },
+    {
+      "pointer": "/manifest/nodes/17",
+      "path_id": "-3941573492975661870",
+      "object_sha256": "27f258a626b4257d7beec77625100980a812ea571d26b42de7d67f0fcf850049",
+      "unity_version": "2022.3.62f3",
+      "name": "Material",
+      "references": [
+        {"slot":"shader","target_path_id":"2648795551334219967"},
+        {"slot":"texture/5/_MainTex","target_path_id":"5090476216738254771"}
+      ],
+      "property_set": 0,
+      "texture_slots": [
+        {"is_null":true,"name":"_BumpMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailAlbedoMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailMask","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailNormalMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_EmissionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":false,"name":"_MainTex","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_OcclusionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_ParallaxMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_SpecGlossMap","offset":[0,0],"scale":[1,1]}
+      ],
+      "reachable_from_definitions": [
+        {"guid":"bd1554d0c8564890a852dd34932d16d3","name":"Ladder_Wood_0"}
+      ]
+    },
+    {
+      "pointer": "/manifest/nodes/30",
+      "path_id": "-6101099335710789624",
+      "object_sha256": "bd5eac5f034caab8c8951516a0e394326c4f7cbdfd6969f2aac11b1ed692f533",
+      "unity_version": "2022.3.62f3",
+      "name": "Material",
+      "references": [
+        {"slot":"shader","target_path_id":"2648795551334219967"},
+        {"slot":"texture/5/_MainTex","target_path_id":"8947046734138787603"}
+      ],
+      "property_set": 0,
+      "texture_slots": [
+        {"is_null":true,"name":"_BumpMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailAlbedoMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailMask","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailNormalMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_EmissionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":false,"name":"_MainTex","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_OcclusionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_ParallaxMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_SpecGlossMap","offset":[0,0],"scale":[1,1]}
+      ],
+      "reachable_from_definitions": [
+        {"guid":"2c7cff9158b445b2a7ac437a3ac38806","name":"Poster_0"}
+      ]
+    },
+    {
+      "pointer": "/manifest/nodes/47",
+      "path_id": "-8368658029199602563",
+      "object_sha256": "d3c4cf9abf9b2aaa2205db638671e92e42c07747ae8d96f1e7cb14efbdcee78b",
+      "unity_version": "2022.3.62f3",
+      "name": "Material",
+      "references": [
+        {"slot":"shader","target_path_id":"9145526283680762489"}
+      ],
+      "property_set": 1,
+      "texture_slots": [
+        {"is_null":true,"name":"_BumpMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailAlbedoMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailMask","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailNormalMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_EmissionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_MainTex","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_MetallicGlossMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_OcclusionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_ParallaxMap","offset":[0,0],"scale":[1,1]}
+      ],
+      "reachable_from_definitions": [
+        {"guid":"e0cb5fc3d4ef44e6a01fec03dcdf45da","name":"Tank_Fuel_0"}
+      ]
+    },
+    {
+      "pointer": "/manifest/nodes/68",
+      "path_id": "3880323934360793883",
+      "object_sha256": "3850cc701098a196188482fa3250ebf5d562c9d77ca8cf5f4f096a1b9ed34f99",
+      "unity_version": "2022.3.62f3",
+      "name": "Material_Orange",
+      "references": [
+        {"slot":"shader","target_path_id":"2648795551334219967"},
+        {"slot":"texture/5/_MainTex","target_path_id":"3613851555227640913"}
+      ],
+      "property_set": 0,
+      "texture_slots": [
+        {"is_null":true,"name":"_BumpMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailAlbedoMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailMask","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailNormalMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_EmissionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":false,"name":"_MainTex","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_OcclusionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_ParallaxMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_SpecGlossMap","offset":[0,0],"scale":[1,1]}
+      ],
+      "reachable_from_definitions": [
+        {"guid":"71cd03bd5f6344e993a6abfe364b2e0e","name":"Tutorial_0"}
+      ]
+    },
+    {
+      "pointer": "/manifest/nodes/71",
+      "path_id": "5171536256635365904",
+      "object_sha256": "a396f2d9a09804a5390879d1bff57bd35ae0ede7e193b14766913fc744221c40",
+      "unity_version": "2022.3.62f3",
+      "name": "Material_Black",
+      "references": [
+        {"slot":"shader","target_path_id":"2648795551334219967"},
+        {"slot":"texture/5/_MainTex","target_path_id":"-7066239200931607735"}
+      ],
+      "property_set": 0,
+      "texture_slots": [
+        {"is_null":true,"name":"_BumpMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailAlbedoMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailMask","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailNormalMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_EmissionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":false,"name":"_MainTex","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_OcclusionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_ParallaxMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_SpecGlossMap","offset":[0,0],"scale":[1,1]}
+      ],
+      "reachable_from_definitions": [
+        {"guid":"71cd03bd5f6344e993a6abfe364b2e0e","name":"Tutorial_0"}
+      ]
+    },
+    {
+      "pointer": "/manifest/nodes/83",
+      "path_id": "761521529922985970",
+      "object_sha256": "bc98a06540116a5ba34d7c54f90812db232827100a98dc83caaefebc47c4def0",
+      "unity_version": "2022.3.62f3",
+      "name": "Material",
+      "references": [
+        {"slot":"shader","target_path_id":"2648795551334219967"},
+        {"slot":"texture/5/_MainTex","target_path_id":"5761292496827938831"}
+      ],
+      "property_set": 0,
+      "texture_slots": [
+        {"is_null":true,"name":"_BumpMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailAlbedoMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailMask","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_DetailNormalMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_EmissionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":false,"name":"_MainTex","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_OcclusionMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_ParallaxMap","offset":[0,0],"scale":[1,1]},
+        {"is_null":true,"name":"_SpecGlossMap","offset":[0,0],"scale":[1,1]}
+      ],
+      "reachable_from_definitions": [
+        {"guid":"87806c2130bc4bd8b4f3276edf2222a6","name":"Table_Wood_0"}
+      ]
+    }
+  ],
+  "saved_property_sets": [
+    {
+      "floats": [
+        {"name":"_BumpScale","value":1},
+        {"name":"_Cutoff","value":0.5},
+        {"name":"_DetailNormalMapScale","value":1},
+        {"name":"_DstBlend","value":0},
+        {"name":"_GlossMapScale","value":1},
+        {"name":"_Glossiness","value":0},
+        {"name":"_GlossyReflections","value":1},
+        {"name":"_Metallic","value":0},
+        {"name":"_Mode","value":0},
+        {"name":"_OcclusionStrength","value":1},
+        {"name":"_Parallax","value":0.019999999552965164},
+        {"name":"_SmoothnessTextureChannel","value":0},
+        {"name":"_SpecularHighlights","value":1},
+        {"name":"_SrcBlend","value":1},
+        {"name":"_UVSec","value":0},
+        {"name":"_ZWrite","value":1}
+      ],
+      "integers": [],
+      "colors": [
+        {"name":"_Color","value":[1,1,1,1]},
+        {"name":"_EmissionColor","value":[0,0,0,1]},
+        {"name":"_SpecColor","value":[0,0,0,1]}
+      ],
+      "keywords": [
+        [],
+        [],
+        []
+      ],
+      "tags": [],
+      "custom_render_queue": -1,
+      "disabled_shader_passes": [],
+      "enable_instancing_variants": false,
+      "lightmap_flags": 4,
+      "unparsed_trailing_bytes": 4
+    },
+    {
+      "floats": [
+        {"name":"_BumpScale","value":1},
+        {"name":"_Cutoff","value":0.5},
+        {"name":"_DetailNormalMapScale","value":1},
+        {"name":"_DstBlend","value":0},
+        {"name":"_GlossMapScale","value":1},
+        {"name":"_Glossiness","value":0.8999999761581421},
+        {"name":"_GlossyReflections","value":1},
+        {"name":"_Metallic","value":0.5},
+        {"name":"_Mode","value":0},
+        {"name":"_OcclusionStrength","value":1},
+        {"name":"_Parallax","value":0.019999999552965164},
+        {"name":"_Shininess","value":0.078125},
+        {"name":"_SmoothnessTextureChannel","value":0},
+        {"name":"_SpecularHighlights","value":1},
+        {"name":"_SrcBlend","value":1},
+        {"name":"_UVSec","value":0},
+        {"name":"_ZWrite","value":1}
+      ],
+      "integers": [],
+      "colors": [
+        {"name":"_Color","value":[0.75,0.75,0.75,1]},
+        {"name":"_EmissionColor","value":[0,0,0,1]},
+        {"name":"_SpecColor","value":[0.5,0.5,0.5,1]}
+      ],
+      "keywords": [
+        [],
+        [],
+        []
+      ],
+      "tags": [],
+      "custom_render_queue": -1,
+      "disabled_shader_passes": [],
+      "enable_instancing_variants": false,
+      "lightmap_flags": 4,
+      "unparsed_trailing_bytes": 4
+    }
+  ],
+  "shaders": [
+    {
+      "pointer": "/manifest/nodes/62",
+      "path_id": "2648795551334219967",
+      "object_sha256": "9a4ab7bb4d73cf790077bdf6f4ec500bd0b27ff231e48503f32ea0ec8b865487",
+      "unity_version": "2022.3.62f3",
+      "name": "Standard (Specular setup) (Decalable)",
+      "declared_properties": [
+        {"name":"_Color","raw_type":0,"raw_flags":0,"raw_default":[1,1,1,1],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_MainTex","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_Cutoff","raw_type":3,"raw_flags":0,"raw_default":[0.5,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_Glossiness","raw_type":3,"raw_flags":0,"raw_default":[0.5,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_GlossMapScale","raw_type":3,"raw_flags":0,"raw_default":[1,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_SmoothnessTextureChannel","raw_type":2,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_SpecColor","raw_type":0,"raw_flags":0,"raw_default":[0.20000000298023224,0.20000000298023224,0.20000000298023224,1],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_SpecGlossMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_SpecularHighlights","raw_type":2,"raw_flags":0,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_GlossyReflections","raw_type":2,"raw_flags":0,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_BumpScale","raw_type":2,"raw_flags":0,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_BumpMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"bump","raw_texture_dimension":2},
+        {"name":"_Parallax","raw_type":3,"raw_flags":0,"raw_default":[0.019999999552965164,0.004999999888241291,0.07999999821186066,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_ParallaxMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"black","raw_texture_dimension":2},
+        {"name":"_OcclusionStrength","raw_type":3,"raw_flags":0,"raw_default":[1,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_OcclusionMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_EmissionColor","raw_type":0,"raw_flags":0,"raw_default":[0,0,0,1],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_EmissionMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_DetailMask","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_DetailAlbedoMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"grey","raw_texture_dimension":2},
+        {"name":"_DetailNormalMapScale","raw_type":2,"raw_flags":0,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_DetailNormalMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"bump","raw_texture_dimension":2},
+        {"name":"_UVSec","raw_type":2,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_Mode","raw_type":2,"raw_flags":1,"raw_default":[0,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_SrcBlend","raw_type":2,"raw_flags":1,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_DstBlend","raw_type":2,"raw_flags":1,"raw_default":[0,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_ZWrite","raw_type":2,"raw_flags":1,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1}
+      ],
+      "passes": [
+        {
+          "subshader_index": 0,
+          "pass_index": 0,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"_ZWrite","val":0}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"_DstBlend","val":0},
+                "destBlendAlpha": {"name":"_DstBlend","val":0},
+                "srcBlend": {"name":"_SrcBlend","val":0},
+                "srcBlendAlpha": {"name":"_SrcBlend","val":0}
+              }
+            },
+            {
+              "render_targets": [1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 0,
+          "pass_index": 1,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":0}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":1},
+                "destBlendAlpha": {"name":"<noninit>","val":1},
+                "srcBlend": {"name":"_SrcBlend","val":0},
+                "srcBlendAlpha": {"name":"_SrcBlend","val":0}
+              }
+            },
+            {
+              "render_targets": [1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 0,
+          "pass_index": 2,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":1}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0,1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 0,
+          "pass_index": 3,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":1}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0,1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 1,
+          "pass_index": 0,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"_ZWrite","val":0}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"_DstBlend","val":0},
+                "destBlendAlpha": {"name":"_DstBlend","val":0},
+                "srcBlend": {"name":"_SrcBlend","val":0},
+                "srcBlendAlpha": {"name":"_SrcBlend","val":0}
+              }
+            },
+            {
+              "render_targets": [1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 1,
+          "pass_index": 1,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":0}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":1},
+                "destBlendAlpha": {"name":"<noninit>","val":1},
+                "srcBlend": {"name":"_SrcBlend","val":0},
+                "srcBlendAlpha": {"name":"_SrcBlend","val":0}
+              }
+            },
+            {
+              "render_targets": [1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 1,
+          "pass_index": 2,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":1}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0,1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "pointer": "/manifest/nodes/88",
+      "path_id": "9145526283680762489",
+      "object_sha256": "20f4886e3e1c10527994e5b5ca5770f27cfaa16e52efd275b9871979d14f0936",
+      "unity_version": "2022.3.62f3",
+      "name": "Standard (Decalable)",
+      "declared_properties": [
+        {"name":"_Color","raw_type":0,"raw_flags":0,"raw_default":[1,1,1,1],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_MainTex","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_Cutoff","raw_type":3,"raw_flags":0,"raw_default":[0.5,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_Glossiness","raw_type":3,"raw_flags":0,"raw_default":[0.5,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_GlossMapScale","raw_type":3,"raw_flags":0,"raw_default":[1,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_SmoothnessTextureChannel","raw_type":2,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_Metallic","raw_type":3,"raw_flags":32,"raw_default":[0,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_MetallicGlossMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_SpecularHighlights","raw_type":2,"raw_flags":0,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_GlossyReflections","raw_type":2,"raw_flags":0,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_BumpScale","raw_type":2,"raw_flags":0,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_BumpMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"bump","raw_texture_dimension":2},
+        {"name":"_Parallax","raw_type":3,"raw_flags":0,"raw_default":[0.019999999552965164,0.004999999888241291,0.07999999821186066,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_ParallaxMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"black","raw_texture_dimension":2},
+        {"name":"_OcclusionStrength","raw_type":3,"raw_flags":0,"raw_default":[1,0,1,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_OcclusionMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_EmissionColor","raw_type":0,"raw_flags":0,"raw_default":[0,0,0,1],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_EmissionMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_DetailMask","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"white","raw_texture_dimension":2},
+        {"name":"_DetailAlbedoMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"grey","raw_texture_dimension":2},
+        {"name":"_DetailNormalMapScale","raw_type":2,"raw_flags":0,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_DetailNormalMap","raw_type":4,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"bump","raw_texture_dimension":2},
+        {"name":"_UVSec","raw_type":2,"raw_flags":0,"raw_default":[0,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_Mode","raw_type":2,"raw_flags":1,"raw_default":[0,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_SrcBlend","raw_type":2,"raw_flags":1,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_DstBlend","raw_type":2,"raw_flags":1,"raw_default":[0,0,0,0],"texture_default_name":"","raw_texture_dimension":1},
+        {"name":"_ZWrite","raw_type":2,"raw_flags":1,"raw_default":[1,0,0,0],"texture_default_name":"","raw_texture_dimension":1}
+      ],
+      "passes": [
+        {
+          "subshader_index": 0,
+          "pass_index": 0,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"_ZWrite","val":0}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"_DstBlend","val":0},
+                "destBlendAlpha": {"name":"_DstBlend","val":0},
+                "srcBlend": {"name":"_SrcBlend","val":0},
+                "srcBlendAlpha": {"name":"_SrcBlend","val":0}
+              }
+            },
+            {
+              "render_targets": [1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 0,
+          "pass_index": 1,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":0}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":1},
+                "destBlendAlpha": {"name":"<noninit>","val":1},
+                "srcBlend": {"name":"_SrcBlend","val":0},
+                "srcBlendAlpha": {"name":"_SrcBlend","val":0}
+              }
+            },
+            {
+              "render_targets": [1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 0,
+          "pass_index": 2,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":1}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0,1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 0,
+          "pass_index": 3,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":1}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0,1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 1,
+          "pass_index": 0,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"_ZWrite","val":0}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"_DstBlend","val":0},
+                "destBlendAlpha": {"name":"_DstBlend","val":0},
+                "srcBlend": {"name":"_SrcBlend","val":0},
+                "srcBlendAlpha": {"name":"_SrcBlend","val":0}
+              }
+            },
+            {
+              "render_targets": [1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 1,
+          "pass_index": 1,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":0}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":1},
+                "destBlendAlpha": {"name":"<noninit>","val":1},
+                "srcBlend": {"name":"_SrcBlend","val":0},
+                "srcBlendAlpha": {"name":"_SrcBlend","val":0}
+              }
+            },
+            {
+              "render_targets": [1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        },
+        {
+          "subshader_index": 1,
+          "pass_index": 2,
+          "raw_states": {
+            "alphaToMask": {"name":"<noninit>","val":0},
+            "conservative": {"name":"<noninit>","val":0},
+            "culling": {"name":"<noninit>","val":2},
+            "offsetFactor": {"name":"<noninit>","val":0},
+            "offsetUnits": {"name":"<noninit>","val":0},
+            "zClip": {"name":"<noninit>","val":1},
+            "zTest": {"name":"<noninit>","val":4},
+            "zWrite": {"name":"<noninit>","val":1}
+          },
+          "recorded_state_count": 64,
+          "rt_blend_groups": [
+            {
+              "render_targets": [0,1,2,3,4,5,6,7],
+              "raw_states": {
+                "blendOp": {"name":"<noninit>","val":0},
+                "blendOpAlpha": {"name":"<noninit>","val":0},
+                "colMask": {"name":"<noninit>","val":15},
+                "destBlend": {"name":"<noninit>","val":0},
+                "destBlendAlpha": {"name":"<noninit>","val":0},
+                "srcBlend": {"name":"<noninit>","val":1},
+                "srcBlendAlpha": {"name":"<noninit>","val":1}
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "pointer": "/manifest/nodes/25",
+      "path_id": "-5590812486399732021",
+      "object_sha256": "cbaad4577eeb73631e5d75c484a10d97d91c73166715c304d849d185adb8d163",
+      "unity_version": "2022.3.62f3",
+      "raw_metadata": {"m_Aniso":16,"m_ColorSpace":1,"m_FilterMode":0,"m_Height":1,"m_IsReadable":false,"m_MipBias":0,"m_MipCount":2,"m_TextureDimension":2,"m_TextureFormat":3,"m_Width":2,"m_WrapU":1,"m_WrapV":1,"m_WrapW":1,"name":"Texture"}
+    },
+    {
+      "pointer": "/manifest/nodes/39",
+      "path_id": "-7066239200931607735",
+      "object_sha256": "818edc4ca784a681884bb02af745abcdac58666ba80b4701740058d428cfcc97",
+      "unity_version": "2022.3.62f3",
+      "raw_metadata": {"m_Aniso":16,"m_ColorSpace":1,"m_FilterMode":2,"m_Height":32,"m_IsReadable":false,"m_MipBias":0,"m_MipCount":6,"m_TextureDimension":2,"m_TextureFormat":3,"m_Width":32,"m_WrapU":0,"m_WrapV":0,"m_WrapW":0,"name":"Texture_Black"}
+    },
+    {
+      "pointer": "/manifest/nodes/67",
+      "path_id": "3613851555227640913",
+      "object_sha256": "344c2f4e0b1c5c8fb9c9feed541e81a6e9f5fd2824537f4129c7502d2f27ffe0",
+      "unity_version": "2022.3.62f3",
+      "raw_metadata": {"m_Aniso":16,"m_ColorSpace":1,"m_FilterMode":2,"m_Height":32,"m_IsReadable":false,"m_MipBias":0,"m_MipCount":6,"m_TextureDimension":2,"m_TextureFormat":3,"m_Width":32,"m_WrapU":0,"m_WrapV":0,"m_WrapW":0,"name":"Texture_Orange"}
+    },
+    {
+      "pointer": "/manifest/nodes/70",
+      "path_id": "5090476216738254771",
+      "object_sha256": "7fb30897995c10a4718f610aa815fbbd4be9db09c7afa39eaf5b86cbe9240beb",
+      "unity_version": "2022.3.62f3",
+      "raw_metadata": {"m_Aniso":16,"m_ColorSpace":1,"m_FilterMode":0,"m_Height":1,"m_IsReadable":false,"m_MipBias":0,"m_MipCount":2,"m_TextureDimension":2,"m_TextureFormat":3,"m_Width":2,"m_WrapU":1,"m_WrapV":1,"m_WrapW":1,"name":"Texture"}
+    },
+    {
+      "pointer": "/manifest/nodes/72",
+      "path_id": "5761292496827938831",
+      "object_sha256": "a8212b882bdc0e9dc52e2898409574185c6c3c47fbbb4fd1b5e8a1ab123ea5e9",
+      "unity_version": "2022.3.62f3",
+      "raw_metadata": {"m_Aniso":16,"m_ColorSpace":1,"m_FilterMode":0,"m_Height":2,"m_IsReadable":false,"m_MipBias":0,"m_MipCount":2,"m_TextureDimension":2,"m_TextureFormat":3,"m_Width":2,"m_WrapU":1,"m_WrapV":1,"m_WrapW":1,"name":"Texture"}
+    },
+    {
+      "pointer": "/manifest/nodes/87",
+      "path_id": "8947046734138787603",
+      "object_sha256": "2fba2ad28f39514cffc0e18f4bf523748e64de7f842247847c5f252ac978155e",
+      "unity_version": "2022.3.62f3",
+      "raw_metadata": {"m_Aniso":16,"m_ColorSpace":1,"m_FilterMode":0,"m_Height":8,"m_IsReadable":false,"m_MipBias":0,"m_MipCount":5,"m_TextureDimension":2,"m_TextureFormat":3,"m_Width":16,"m_WrapU":1,"m_WrapV":1,"m_WrapW":1,"name":"Texture"}
+    }
+  ],
+  "limits": {"snapshot_bytes":8388608,"source_file_bytes":536870912,"hash_buffer_bytes":65536},
+  "missing": ["Compiled program/variant identity and effective platform defines","Runtime selected pass/LOD/render path","Original runtime/golden frame","Normal-map packing witness (all selected normal slots are null)","Installed texture raw-enum semantic mapping and original import settings"]
+}

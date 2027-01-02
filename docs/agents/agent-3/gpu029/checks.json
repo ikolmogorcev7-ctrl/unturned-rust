@@ -1,0 +1,396 @@
+{
+  "task": "GPU-029",
+  "base": "35b01fc8067c48cebeab9e30909fcfb71be6530a0cb1d57703aaf9733aaea77f",
+  "initial_clean_head": "ef2089baed6b1a6127c5bc9f6caedded5fb26a867a2e8a77bf1dc9e14db9e664",
+  "publication_ci": {
+    "pull_request": 49473824133,
+    "push": 49473817533
+  },
+  "head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_gpu_tests::')",
+    "gpu_env": [
+      "foreach($name in 'VK_DRIVER_FILES','VK_ICD_FILENAMES','VK_ADD_DRIVER_FILES'){Remove-Item -LiteralPath \"Env:$name\" -ErrorAction SilentlyContinue}",
+      "$env:VK_IMPLICIT_LAYER_PATH='D:/UnturnedRust/agents/agent-3/outputs/vulkan-no-implicit'",
+      "$env:VK_LOADER_LAYERS_DISABLE='~implicit~'",
+      "$env:VK_LAYER_VALIDATE_SYNC='1';$env:VK_VALIDATION_VALIDATE_SYNC='1'"
+    ],
+    "rtx": "$env:GPU029_BACKEND='rtx'\ntools/dev.ps1 -Agent 3 -Jobs 2 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_gpu_tests::','--','--ignored','--test-threads=1')",
+    "swiftshader": "$env:GPU029_BACKEND='swiftshader'\ntools/dev.ps1 -Agent 3 -Jobs 2 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -VulkanIcdPath D:/UnturnedRust/agents/agent-3/outputs/gpu018/swiftshader-edge-159.0.4402.55/vk_swiftshader_icd.json -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_gpu_tests::','--','--ignored','--test-threads=1')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "ownership": "tools/check-ownership.ps1 -BaseRef 35b01fc8067c48cebeab9e30909fcfb71be6530a0cb1d57703aaf9733aaea77f -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-029'",
+    "whitespace": "git diff --check 35b01fc8067c48cebeab9e30909fcfb71be6530a0cb1d57703aaf9733aaea77f HEAD"
+  },
+  "validation_layer": {
+    "name": "VK_LAYER_KHRONOS_validation",
+    "dll_sha256": "37e3b4db45ec4f4e191ca0c003ae2f068d8d1b75d7ee80d239a997452d047774"
+  },
+  "software_icd": {
+    "manifest_sha256": "32d83ff113fef532a9f97e0d2831f8656628ab1c99e9060f0332b1532839afd9",
+    "dll_sha256": "90970779e4dd88c248218fbc54549c142d3a2115ddca6207beda1b198d8da53f"
+  },
+  "criteria": {
+    "extent": [
+      240,
+      160
+    ],
+    "mesh_count": 1,
+    "vertices": 4,
+    "indices": 6,
+    "one_plan": true,
+    "patch_centers": [
+      [
+        78,
+        58
+      ],
+      [
+        119,
+        58
+      ],
+      [
+        161,
+        58
+      ],
+      [
+        78,
+        101
+      ],
+      [
+        119,
+        101
+      ],
+      [
+        161,
+        101
+      ],
+      [
+        20,
+        80
+      ]
+    ],
+    "patch_size": 3,
+    "control_pixels_per_frame": 63,
+    "tolerance_rgb8": 1,
+    "alpha": 255,
+    "screen_rgb_a": [
+      [
+        220,
+        32,
+        48
+      ],
+      [
+        16,
+        192,
+        64
+      ],
+      [
+        40,
+        72,
+        232
+      ],
+      [
+        248,
+        176,
+        24
+      ],
+      [
+        168,
+        48,
+        208
+      ],
+      [
+        24,
+        200,
+        208
+      ]
+    ],
+    "screen_rgb_b": [
+      [
+        240,
+        96,
+        128
+      ],
+      [
+        88,
+        232,
+        152
+      ],
+      [
+        120,
+        136,
+        248
+      ],
+      [
+        176,
+        120,
+        8
+      ],
+      [
+        112,
+        16,
+        144
+      ],
+      [
+        8,
+        128,
+        136
+      ]
+    ],
+    "tint_rgb": [
+      137,
+      188,
+      99
+    ],
+    "background_rgb": [
+      162,
+      203,
+      230
+    ],
+    "window_timeout_s": 5,
+    "worker_timeout_s": 90
+  },
+  "verified_source": "a68da668391e28ff2972d4087a8e91f8aa875f8b88fa2ec363cbb583aaa3cf82",
+  "cpu": {
+    "passed": 2,
+    "ignored": 1,
+    "scope": [
+      "sRGB tint and background",
+      "f64 ray/quad projection with 54 interior pixels distinguishing mixed stale UV, stale image and stale pair"
+    ]
+  },
+  "local_vulkan": {
+    "os": "Windows",
+    "sequence": [
+      "rtx",
+      "swiftshader"
+    ],
+    "presented_per_run": 8,
+    "draws_per_run": 8,
+    "recreates_per_run": 2,
+    "installations_per_run": 3,
+    "control_pixels_per_run": 504,
+    "full_frame_comparison": "All eight PNG and raw-RGBA SHA-256 values match across runs. Within a run all A frames are identical, both B frames identical.",
+    "expected_rejections": [
+      "Character surface generation mismatch",
+      "Character surface needs one finite native UV pair per vertex",
+      "Expected bounded opaque RGBA8 character pixels"
+    ],
+    "stale_draw_diagnostic": "character handle is stale, foreign or reinstalled",
+    "removed_draw_diagnostic": "No character installed",
+    "images": [
+      {
+        "appearance": "A",
+        "png_sha256": "32bd4d146e6097d401b52471c5c412f063f897e2c0652c68738d2afd6f12ca6a",
+        "rgba_sha256": "23bf72acff474aee3d54f4f4cb3f61e0f59780528725fe1d4db781071a38c4f9"
+      },
+      {
+        "appearance": "B",
+        "png_sha256": "4584647ff925bbb1e44f628f900aab6398fb385a7c47718c66518561ea3050fe",
+        "rgba_sha256": "bf7d7120b16aea41aae95392954fa93da3cebcfcf9b16b2c9a53b9bab80b55d0"
+      },
+      {
+        "appearance": "tint",
+        "png_sha256": "ac8fbd0a6920117dd7f0f2720ec66319d371a27f1de1fa3ef7ca1c724e063186",
+        "rgba_sha256": "fc21f617fb659e59303d858f3fd67f63f63e2ea4dc6ba447d4588f85b46390bc"
+      }
+    ],
+    "stages": [
+      {
+        "phase": "initial",
+        "installations": 1,
+        "swapchain_builds": 1,
+        "pipeline": 1,
+        "completed": 1,
+        "position_uploads": 1,
+        "index_uploads": 1,
+        "uv_uploads": 1,
+        "texture_uploads": 1,
+        "image_bytes_with_mips": 124,
+        "live_character": 4
+      },
+      {
+        "phase": "recreate-a",
+        "installations": 1,
+        "swapchain_builds": 2,
+        "pipeline": 2,
+        "completed": 2,
+        "position_uploads": 2,
+        "index_uploads": 1,
+        "uv_uploads": 1,
+        "texture_uploads": 1,
+        "image_bytes_with_mips": 124,
+        "live_character": 4
+      },
+      {
+        "phase": "reject-generation",
+        "installations": 1,
+        "swapchain_builds": 2,
+        "pipeline": 2,
+        "completed": 3,
+        "position_uploads": 3,
+        "index_uploads": 1,
+        "uv_uploads": 1,
+        "texture_uploads": 1,
+        "image_bytes_with_mips": 124,
+        "live_character": 4
+      },
+      {
+        "phase": "reject-uv",
+        "installations": 1,
+        "swapchain_builds": 2,
+        "pipeline": 2,
+        "completed": 4,
+        "position_uploads": 4,
+        "index_uploads": 1,
+        "uv_uploads": 1,
+        "texture_uploads": 1,
+        "image_bytes_with_mips": 124,
+        "live_character": 4
+      },
+      {
+        "phase": "reject-alpha",
+        "installations": 1,
+        "swapchain_builds": 2,
+        "pipeline": 2,
+        "completed": 5,
+        "position_uploads": 5,
+        "index_uploads": 1,
+        "uv_uploads": 1,
+        "texture_uploads": 1,
+        "image_bytes_with_mips": 124,
+        "live_character": 4
+      },
+      {
+        "phase": "replaced",
+        "installations": 2,
+        "swapchain_builds": 2,
+        "pipeline": 1,
+        "completed": 1,
+        "position_uploads": 1,
+        "index_uploads": 1,
+        "uv_uploads": 1,
+        "texture_uploads": 1,
+        "image_bytes_with_mips": 276,
+        "live_character": 4
+      },
+      {
+        "phase": "recreate-b",
+        "installations": 2,
+        "swapchain_builds": 3,
+        "pipeline": 2,
+        "completed": 2,
+        "position_uploads": 2,
+        "index_uploads": 1,
+        "uv_uploads": 1,
+        "texture_uploads": 1,
+        "image_bytes_with_mips": 276,
+        "live_character": 4
+      },
+      {
+        "phase": "tint",
+        "installations": 3,
+        "swapchain_builds": 3,
+        "pipeline": 1,
+        "completed": 1,
+        "position_uploads": 1,
+        "index_uploads": 1,
+        "uv_uploads": 0,
+        "texture_uploads": 0,
+        "image_bytes_with_mips": 0,
+        "live_character": 2
+      }
+    ],
+    "device_receipts": [
+      {
+        "backend": "rtx",
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "driver_raw": 2605318144,
+        "api_requested": "1.0",
+        "physical_api": 4211045,
+        "format": "B8G8R8A8_SRGB",
+        "local_outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu029-rtx-4j16vq",
+        "receipt_sha256": "43817176514bf10f1d259507da8b906f57f12a4cabde969bb5363dea2d275690",
+        "geometry_allocation_bytes_A_B_tint": [
+          488,
+          488,
+          328
+        ],
+        "image_allocation_bytes_A_B_tint": [
+          1536,
+          2048,
+          0
+        ],
+        "max_rgb_error": 0,
+        "live_after_removal": {
+          "character": 0,
+          "material": 0,
+          "max": 4294967295,
+          "renderer": 4,
+          "total": 4
+        },
+        "validation_after_drop": {
+          "errors": 0,
+          "losses": 0,
+          "warnings": 0
+        },
+        "passed": 1
+      },
+      {
+        "backend": "swiftshader",
+        "device": "SwiftShader Device (Subzero)",
+        "driver_raw": 20971520,
+        "api_requested": "1.0",
+        "physical_api": 4206592,
+        "format": "B8G8R8A8_SRGB",
+        "local_outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu029-swiftshader-VGAOt7",
+        "receipt_sha256": "3a649893aaa6b6da02f619c5e8b8f33e13d03b1c19966fbddf77274a9191f5da",
+        "geometry_allocation_bytes_A_B_tint": [
+          488,
+          488,
+          328
+        ],
+        "image_allocation_bytes_A_B_tint": [
+          144,
+          336,
+          0
+        ],
+        "max_rgb_error": 0,
+        "live_after_removal": {
+          "character": 0,
+          "material": 0,
+          "max": 4096,
+          "renderer": 4,
+          "total": 4
+        },
+        "validation_after_drop": {
+          "errors": 0,
+          "losses": 0,
+          "warnings": 0
+        },
+        "passed": 1
+      }
+    ]
+  },
+  "not_run": [
+    "Steam, external assets, SDK, original appearance and normal user build",
+    "Performance, resize to a different extent, failure inside a driver allocation",
+    "GitHub CI does not select this ignored binary test. Both runs reported above are local."
+  ],
+  "local_suite": {
+    "fmt": "PASS",
+    "clippy_strict": "PASS",
+    "workspace": {
+      "passed": 1624,
+      "failed": 0,
+      "ignored": 71,
+      "filtered": 0,
+      "suites": 39
+    },
+    "release": "PASS"
+  },
+  "logs": "D:/UnturnedRust/agents/agent-3/outputs/gpu029"
+}

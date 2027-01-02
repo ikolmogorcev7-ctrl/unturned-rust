@@ -1,0 +1,730 @@
+{
+  "schema": 1,
+  "task": "CONTENT-005",
+  "kind": "metadata-only-local-validation-receipt",
+  "date": "2026-12-10",
+  "assigned_ff_only_base": "9a5df976b537f85134ccd24a8a04381cdac7034b3989902367ba1b1a18fed46a",
+  "implementation_commit": "2ff9c1be12e89a4716c43a0de1c3d82566aa6f92891df938f60a8c7cfb5389f2",
+  "validated_harness_commit": "eef74d92b1caf49a57a1c4d6523dda77d2062bbc6dd3dea79f14c474eb8fa223",
+  "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "source_version": "installed-version-unverified",
+  "rights_status": "not_assessed-local-audit-only",
+  "container": {
+    "path": "Bundles/core.masterbundle",
+    "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "bytes": 117317144
+  },
+  "sources_verified_unchanged": true,
+  "source_file_count": 28,
+  "sources": [
+    {
+      "path": "Bundles/Assets/Landscapes/Materials/PEI/PEI_Farm_Wheat_00_Material.asset",
+      "sha256": "c9eaa15126e37712744410bae78d7af3243646b62dfcace6638b2da4693559d1",
+      "bytes": 480
+    },
+    {
+      "path": "Bundles/Assets/Landscapes/Materials/PEI/PEI_Grass_00_Material.asset",
+      "sha256": "908ab046c5fd9a14590a7b317d9f9e9f3faa2d7f19c29ed810651df67c92700f",
+      "bytes": 475
+    },
+    {
+      "path": "Bundles/Assets/Landscapes/Materials/Russia/Russia_Gravel_Shore_00_Material.asset",
+      "sha256": "30d2c6ebefd6a53fa3988a76aa2bf6b45da1b6adfc40dabb681de9b51746cad4",
+      "bytes": 414
+    },
+    {
+      "path": "Bundles/Assets/Landscapes/Materials/Russia/Russia_Road_00_Material.asset",
+      "sha256": "60fa869ea2e3cecaf7e44374efcd01a766af78f6e5a94e8f59151b2cf2352ae7",
+      "bytes": 408
+    },
+    {
+      "path": "Bundles/Assets/Landscapes/Materials/Russia/Russia_Stone_00_Material.asset",
+      "sha256": "ea0834c9ff426e0aa9bbf1a221d215804b2fd1e7c6772abdb50471bf34c8b225",
+      "bytes": 407
+    },
+    {
+      "path": "Bundles/Assets/Landscapes/Materials/Yukon/Yukon_Dirt_00_Material.asset",
+      "sha256": "3ce488dc0b953118ff8a008f37eaad9b754cbb882c18804abe9dfa4342c7c4cf",
+      "bytes": 405
+    },
+    {
+      "path": "Bundles/Assets/Landscapes/Materials/Yukon/Yukon_Gravel_00_Material.asset",
+      "sha256": "6534ad85f2ffdf5a9e4a26e43d0676f20e35006ed0b99a667df595f2a284e26c",
+      "bytes": 407
+    },
+    {
+      "path": "Bundles/Assets/Landscapes/Materials/Yukon/Yukon_Snow_00_Material.asset",
+      "sha256": "51c58479e04b46ec4e2945d25931df84764c7584a893e96b88f6214e1af429e6",
+      "bytes": 462
+    },
+    {
+      "path": "Bundles/MasterBundle.dat",
+      "sha256": "e60f7b1280180944951b33f0754c4a5523add5794421ec9dea40a168206bf181",
+      "bytes": 571
+    },
+    {
+      "path": "Bundles/Objects/Large/Buildings/Tutorial_0/Tutorial_0.dat",
+      "sha256": "46de93e8fe8398f4008658672237c635508ed969bb0b1495b0ed36f14fd0314f",
+      "bytes": 85
+    },
+    {
+      "path": "Bundles/Objects/Large/Utilities/Tank_Fuel_0/Tank_Fuel_0.dat",
+      "sha256": "83a4d76f6e7b6b7de505bbaaa197fc1d8bff8ed0c42e54a1da00d26f1c39afe9",
+      "bytes": 167
+    },
+    {
+      "path": "Bundles/Objects/Medium/Furniture/Ladder_Wood_0/Ladder_Wood_0.dat",
+      "sha256": "0a8692882a05a7311fa931a39fcb25da61dfcdaa1937032455e81bc8022b1553",
+      "bytes": 86
+    },
+    {
+      "path": "Bundles/Objects/Medium/Furniture/Poster_0/Poster_0.dat",
+      "sha256": "dd5aa78f2c8192c40dd9f2e34f268a56c252121f84c17acd49aefda018277938",
+      "bytes": 156
+    },
+    {
+      "path": "Bundles/Objects/Medium/Furniture/Table_Wood_0/Table_Wood_0.dat",
+      "sha256": "8e377b86d7bb6e62223e28769cdb59f085ae0e09fedee807548d90abe41afbbb",
+      "bytes": 85
+    },
+    {
+      "path": "Bundles/Objects/Small/Furniture/Camera_0/Camera_0.dat",
+      "sha256": "98a325807687f333550053516b164fad957d1739b152ef29fd6e0625ff69e28a",
+      "bytes": 174
+    },
+    {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    },
+    {
+      "path": "Maps/Tutorial/Landscape/Heightmaps/Tile_-1_-1_Source.heightmap",
+      "sha256": "2aff3281c2021c1b15e14fc36991acd982dc3c6ff2e075481e84ed5df9961312",
+      "bytes": 132098
+    },
+    {
+      "path": "Maps/Tutorial/Landscape/Heightmaps/Tile_-1_0_Source.heightmap",
+      "sha256": "c53cab5afa62f57805a1b60b86c8e679747230ba154d128d4eea7ab71224489a",
+      "bytes": 132098
+    },
+    {
+      "path": "Maps/Tutorial/Landscape/Heightmaps/Tile_0_-1_Source.heightmap",
+      "sha256": "bc83580ed8d94a611b2e79ae6db210784ca33a329ff377200204e6f28abc85c4",
+      "bytes": 132098
+    },
+    {
+      "path": "Maps/Tutorial/Landscape/Heightmaps/Tile_0_0_Source.heightmap",
+      "sha256": "ea9c6e6840d80cbd4dd5f965187b64d1b4fe83e79bbe2fd086c10986484bdc9f",
+      "bytes": 132098
+    },
+    {
+      "path": "Maps/Tutorial/Landscape/Splatmaps/Tile_-1_-1_Source.splatmap",
+      "sha256": "8d00dc7daf00f4c2c4f61392484a839656713b685ee0603cddc60d1c93f30ac5",
+      "bytes": 524288
+    },
+    {
+      "path": "Maps/Tutorial/Landscape/Splatmaps/Tile_-1_0_Source.splatmap",
+      "sha256": "e10c4cad2a2aed36c3516ac0123e5981ac58584feff24c2d28667465aba40af9",
+      "bytes": 524288
+    },
+    {
+      "path": "Maps/Tutorial/Landscape/Splatmaps/Tile_0_-1_Source.splatmap",
+      "sha256": "0c04fd1a8aa9ecb87425456fa975d64ba68396a99c27d536c0e18268e7f665ab",
+      "bytes": 524288
+    },
+    {
+      "path": "Maps/Tutorial/Landscape/Splatmaps/Tile_0_0_Source.splatmap",
+      "sha256": "f6db3f40ddef2e1de3eb085e9d4e8784f5601db00b327914c12cb18d0213e62d",
+      "bytes": 524288
+    },
+    {
+      "path": "Maps/Tutorial/Level.hierarchy",
+      "sha256": "f2de6740124af8c5bf1248b086f19315dbb6a34772206de4f25fba31c88a7c0a",
+      "bytes": 4172
+    },
+    {
+      "path": "Maps/Tutorial/Level/Objects.dat",
+      "sha256": "b17874d85b8722665a5de695f92ab9d9bdcb24dcf6b1f30ab2c1ecacd9ae063b",
+      "bytes": 12649
+    },
+    {
+      "path": "Maps/Tutorial/Spawns/Players.dat",
+      "sha256": "0ce7dc083f93d30b6e72e00b40fe9d88ae94cd3fd3e4273313f789786417d819",
+      "bytes": 16
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers",
+      "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85",
+      "bytes": 348012
+    }
+  ],
+  "reports": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-2\\outputs\\content-005-surfaces-v2.json",
+      "bytes": 3514424,
+      "sha256": "3e47da2561a3a7a211838713d5d02b017f349a31d1f16da54591e755540dc9c1"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-2\\outputs\\content-005-surfaces-v3.json",
+      "bytes": 3514424,
+      "sha256": "3e47da2561a3a7a211838713d5d02b017f349a31d1f16da54591e755540dc9c1"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-2\\outputs\\content-005-surfaces-v4.json",
+      "bytes": 3514424,
+      "sha256": "3e47da2561a3a7a211838713d5d02b017f349a31d1f16da54591e755540dc9c1"
+    }
+  ],
+  "reports_byte_identical": true,
+  "collision_range_space": "ImportedPrefab boxes/triangles before map placement and rotated-box-to-world-triangle conversion",
+  "prefab_count": 6,
+  "instance_count": 47,
+  "accepted_source_collider_count": 7,
+  "prefab_box_count": 3,
+  "prefab_triangle_count": 748,
+  "prefab_surfaces": [
+    {
+      "asset_guid": "2c7cff9158b445b2a7ac437a3ac38806",
+      "asset_name": "Poster_0",
+      "prefab_path": "assets/coremasterbundle/objects/medium/furniture/poster_0/object.prefab",
+      "box_count": 1,
+      "triangle_count": 0,
+      "ladder_query_volumes": 0,
+      "use_placement_scale": true,
+      "import_diagnostics": [
+        "Alive: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ],
+      "collider_surfaces": [
+        {
+          "collider": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "-8400552966891639729",
+            "class_id": 65,
+            "object_bytes": 68,
+            "object_sha256": "2afaaa700276c31fdd4f4e26bfe1c9887f31083bb5b660295edb6ceba1fed60b"
+          },
+          "material": {
+            "raw": {
+              "file_id": 0,
+              "path_id": "-5271046416201451079"
+            },
+            "status": "resolved",
+            "target": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "-5271046416201451079",
+              "class_id": 134,
+              "object_bytes": 40,
+              "object_sha256": "b64d2a610c818833499ab62a96bb547aba1d8736f941095fd9c3e86ab6fc020e"
+            },
+            "name": "Cloth_Dynamic",
+            "diagnostic": null
+          },
+          "collision": {
+            "kind": "box",
+            "ordinal": 0
+          }
+        }
+      ]
+    },
+    {
+      "asset_guid": "71cd03bd5f6344e993a6abfe364b2e0e",
+      "asset_name": "Tutorial_0",
+      "prefab_path": "assets/coremasterbundle/objects/large/buildings/tutorial_0/object.prefab",
+      "box_count": 0,
+      "triangle_count": 596,
+      "ladder_query_volumes": 0,
+      "use_placement_scale": true,
+      "import_diagnostics": [
+        "Object: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ],
+      "collider_surfaces": [
+        {
+          "collider": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "1798057645888226556",
+            "class_id": 64,
+            "object_bytes": 64,
+            "object_sha256": "5f8f90b9f9286c90bbf7173e8fe8da58bf0890c82bb8e2bf5ead3bdd18d8218e"
+          },
+          "material": {
+            "raw": {
+              "file_id": 0,
+              "path_id": "4869149432570575844"
+            },
+            "status": "resolved",
+            "target": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "4869149432570575844",
+              "class_id": 134,
+              "object_bytes": 36,
+              "object_sha256": "b8110997a15bf7c3223cfc3902f205e7c3680c1162d8e8065eaf31367958be93"
+            },
+            "name": "Tile_Static",
+            "diagnostic": null
+          },
+          "collision": {
+            "kind": "mesh",
+            "triangles": [
+              0,
+              596
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "asset_guid": "87806c2130bc4bd8b4f3276edf2222a6",
+      "asset_name": "Table_Wood_0",
+      "prefab_path": "assets/coremasterbundle/objects/medium/furniture/table_wood_0/object.prefab",
+      "box_count": 0,
+      "triangle_count": 52,
+      "ladder_query_volumes": 0,
+      "use_placement_scale": true,
+      "import_diagnostics": [
+        "Object: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ],
+      "collider_surfaces": [
+        {
+          "collider": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "1535480308046806331",
+            "class_id": 64,
+            "object_bytes": 64,
+            "object_sha256": "0e037e443e92a83826075c145bc204e4f58025422644ec56343a0f54c0c83605"
+          },
+          "material": {
+            "raw": {
+              "file_id": 0,
+              "path_id": "8268776019985681110"
+            },
+            "status": "resolved",
+            "target": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "8268776019985681110",
+              "class_id": 134,
+              "object_bytes": 36,
+              "object_sha256": "4dba764e30fae2cf517210b328633fa7cc62edf114aa6b7bdfc80b29e0411d32"
+            },
+            "name": "Wood_Static",
+            "diagnostic": null
+          },
+          "collision": {
+            "kind": "mesh",
+            "triangles": [
+              0,
+              52
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "asset_guid": "bd1554d0c8564890a852dd34932d16d3",
+      "asset_name": "Ladder_Wood_0",
+      "prefab_path": "assets/coremasterbundle/objects/medium/furniture/ladder_wood_0/object.prefab",
+      "box_count": 0,
+      "triangle_count": 24,
+      "ladder_query_volumes": 1,
+      "use_placement_scale": true,
+      "import_diagnostics": [
+        "Model_0: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ],
+      "collider_surfaces": [
+        {
+          "collider": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "7173154596564442079",
+            "class_id": 64,
+            "object_bytes": 64,
+            "object_sha256": "1e61124a93491ff3209e23d8a8472fb4485a970844420c2b9efb7c6108ff772d"
+          },
+          "material": {
+            "raw": {
+              "file_id": 0,
+              "path_id": "8268776019985681110"
+            },
+            "status": "resolved",
+            "target": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "8268776019985681110",
+              "class_id": 134,
+              "object_bytes": 36,
+              "object_sha256": "4dba764e30fae2cf517210b328633fa7cc62edf114aa6b7bdfc80b29e0411d32"
+            },
+            "name": "Wood_Static",
+            "diagnostic": null
+          },
+          "collision": {
+            "kind": "mesh",
+            "triangles": [
+              0,
+              24
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "asset_guid": "daa453b1ed27491ea396a67fb2c0503f",
+      "asset_name": "Camera_0",
+      "prefab_path": "assets/coremasterbundle/objects/small/furniture/camera_0/object.prefab",
+      "box_count": 1,
+      "triangle_count": 0,
+      "ladder_query_volumes": 0,
+      "use_placement_scale": true,
+      "import_diagnostics": [
+        "Alive: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ],
+      "collider_surfaces": [
+        {
+          "collider": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "-9012375879395205023",
+            "class_id": 65,
+            "object_bytes": 68,
+            "object_sha256": "98a8125493f9348c06463e2a6c9a8aacb8f81417ae1fe45b472a767f8868940a"
+          },
+          "material": {
+            "raw": {
+              "file_id": 0,
+              "path_id": "-8633361298498673392"
+            },
+            "status": "resolved",
+            "target": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "-8633361298498673392",
+              "class_id": 134,
+              "object_bytes": 40,
+              "object_sha256": "26d55debb95b55a8e51e7be7af128f2ca79bd11f75193375cac95c68317a8936"
+            },
+            "name": "Metal_Dynamic",
+            "diagnostic": null
+          },
+          "collision": {
+            "kind": "box",
+            "ordinal": 0
+          }
+        }
+      ]
+    },
+    {
+      "asset_guid": "e0cb5fc3d4ef44e6a01fec03dcdf45da",
+      "asset_name": "Tank_Fuel_0",
+      "prefab_path": "assets/coremasterbundle/objects/large/utilities/tank_fuel_0/object.prefab",
+      "box_count": 1,
+      "triangle_count": 76,
+      "ladder_query_volumes": 0,
+      "use_placement_scale": true,
+      "import_diagnostics": [
+        "Model_0: shader \"Standard (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ],
+      "collider_surfaces": [
+        {
+          "collider": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "-6081096633858758545",
+            "class_id": 64,
+            "object_bytes": 64,
+            "object_sha256": "cf0c2f9d868f95575309d3436a16615719727b1247ff92d31c59512a2f117bae"
+          },
+          "material": {
+            "raw": {
+              "file_id": 0,
+              "path_id": "7715031447292456608"
+            },
+            "status": "resolved",
+            "target": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "7715031447292456608",
+              "class_id": 134,
+              "object_bytes": 36,
+              "object_sha256": "3e5eeb456ab938e7e9b2c6d3c58ecb9aab164b4d6a86ff3f3430f0724b7f3991"
+            },
+            "name": "Metal_Static",
+            "diagnostic": null
+          },
+          "collision": {
+            "kind": "mesh",
+            "triangles": [
+              0,
+              76
+            ]
+          }
+        },
+        {
+          "collider": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "-2624841489350687510",
+            "class_id": 65,
+            "object_bytes": 68,
+            "object_sha256": "d945ad085351647b854f86e1fe27080684ff8a1f89fc30e217208736dca46e5a"
+          },
+          "material": {
+            "raw": {
+              "file_id": 0,
+              "path_id": "7715031447292456608"
+            },
+            "status": "resolved",
+            "target": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "7715031447292456608",
+              "class_id": 134,
+              "object_bytes": 36,
+              "object_sha256": "3e5eeb456ab938e7e9b2c6d3c58ecb9aab164b4d6a86ff3f3430f0724b7f3991"
+            },
+            "name": "Metal_Static",
+            "diagnostic": null
+          },
+          "collision": {
+            "kind": "box",
+            "ordinal": 0
+          }
+        }
+      ]
+    }
+  ],
+  "terrain_context": "unredirected_source_layers_runtime_redirect_context_not_applied",
+  "terrain_materials": [
+    {
+      "guid": "22b77c4c51514b0fbb66765eedf1a7f4",
+      "asset_name": "PEI_Farm_Wheat_00_Material",
+      "raw_physics_material": "FOLIAGE_STATIC",
+      "source": {
+        "path": "Bundles/Assets/Landscapes/Materials/PEI/PEI_Farm_Wheat_00_Material.asset",
+        "sha256": "c9eaa15126e37712744410bae78d7af3243646b62dfcace6638b2da4693559d1",
+        "bytes": 480
+      }
+    },
+    {
+      "guid": "3d7717c2bc074401853b2fdacd9db1ba",
+      "asset_name": "PEI_Grass_00_Material",
+      "raw_physics_material": "FOLIAGE_STATIC",
+      "source": {
+        "path": "Bundles/Assets/Landscapes/Materials/PEI/PEI_Grass_00_Material.asset",
+        "sha256": "908ab046c5fd9a14590a7b317d9f9e9f3faa2d7f19c29ed810651df67c92700f",
+        "bytes": 475
+      }
+    },
+    {
+      "guid": "684f4b28200d4ceb9c5362d78d2c9619",
+      "asset_name": "Russia_Gravel_Shore_00_Material",
+      "raw_physics_material": "GRAVEL_STATIC",
+      "source": {
+        "path": "Bundles/Assets/Landscapes/Materials/Russia/Russia_Gravel_Shore_00_Material.asset",
+        "sha256": "30d2c6ebefd6a53fa3988a76aa2bf6b45da1b6adfc40dabb681de9b51746cad4",
+        "bytes": 414
+      }
+    },
+    {
+      "guid": "8729d40d361c4947be4188c70dd7100b",
+      "asset_name": "Russia_Road_00_Material",
+      "raw_physics_material": "CONCRETE_STATIC",
+      "source": {
+        "path": "Bundles/Assets/Landscapes/Materials/Russia/Russia_Road_00_Material.asset",
+        "sha256": "60fa869ea2e3cecaf7e44374efcd01a766af78f6e5a94e8f59151b2cf2352ae7",
+        "bytes": 408
+      }
+    },
+    {
+      "guid": "8a2b6f2215d6460f8b6fece2ccd9c208",
+      "asset_name": "Russia_Stone_00_Material",
+      "raw_physics_material": "GRAVEL_STATIC",
+      "source": {
+        "path": "Bundles/Assets/Landscapes/Materials/Russia/Russia_Stone_00_Material.asset",
+        "sha256": "ea0834c9ff426e0aa9bbf1a221d215804b2fd1e7c6772abdb50471bf34c8b225",
+        "bytes": 407
+      }
+    },
+    {
+      "guid": "a14df8dd9bb44f1d967a53f43bde54e6",
+      "asset_name": "Yukon_Gravel_00_Material",
+      "raw_physics_material": "GRAVEL_STATIC",
+      "source": {
+        "path": "Bundles/Assets/Landscapes/Materials/Yukon/Yukon_Gravel_00_Material.asset",
+        "sha256": "6534ad85f2ffdf5a9e4a26e43d0676f20e35006ed0b99a667df595f2a284e26c",
+        "bytes": 407
+      }
+    },
+    {
+      "guid": "e25f0351181f4ad1a9c0dc31d2fedade",
+      "asset_name": "Yukon_Snow_00_Material",
+      "raw_physics_material": "SNOW_STATIC",
+      "source": {
+        "path": "Bundles/Assets/Landscapes/Materials/Yukon/Yukon_Snow_00_Material.asset",
+        "sha256": "51c58479e04b46ec4e2945d25931df84764c7584a893e96b88f6214e1af429e6",
+        "bytes": 462
+      }
+    },
+    {
+      "guid": "e52b20e26b7c47c89aa5a350938f8f42",
+      "asset_name": "Yukon_Dirt_00_Material",
+      "raw_physics_material": "GRAVEL_STATIC",
+      "source": {
+        "path": "Bundles/Assets/Landscapes/Materials/Yukon/Yukon_Dirt_00_Material.asset",
+        "sha256": "3ce488dc0b953118ff8a008f37eaad9b754cbb882c18804abe9dfa4342c7c4cf",
+        "bytes": 405
+      }
+    }
+  ],
+  "terrain_tiles": [
+    {
+      "context": "unredirected_source_layers_runtime_redirect_context_not_applied",
+      "coord": [
+        -1,
+        -1
+      ],
+      "material_guids": [
+        "e52b20e26b7c47c89aa5a350938f8f42",
+        "22b77c4c51514b0fbb66765eedf1a7f4",
+        "3d7717c2bc074401853b2fdacd9db1ba",
+        "a14df8dd9bb44f1d967a53f43bde54e6",
+        "8729d40d361c4947be4188c70dd7100b",
+        "684f4b28200d4ceb9c5362d78d2c9619",
+        "e25f0351181f4ad1a9c0dc31d2fedade",
+        "8a2b6f2215d6460f8b6fece2ccd9c208"
+      ],
+      "splatmap_present": true,
+      "raw_weight_cells": 65536,
+      "resolution": 256,
+      "layers_per_cell": 8,
+      "raw_weight_layout": "weights[z * 256 + x][layer]; eight u8 weights per cell"
+    },
+    {
+      "context": "unredirected_source_layers_runtime_redirect_context_not_applied",
+      "coord": [
+        -1,
+        0
+      ],
+      "material_guids": [
+        "e52b20e26b7c47c89aa5a350938f8f42",
+        "22b77c4c51514b0fbb66765eedf1a7f4",
+        "3d7717c2bc074401853b2fdacd9db1ba",
+        "a14df8dd9bb44f1d967a53f43bde54e6",
+        "8729d40d361c4947be4188c70dd7100b",
+        "684f4b28200d4ceb9c5362d78d2c9619",
+        "e25f0351181f4ad1a9c0dc31d2fedade",
+        "8a2b6f2215d6460f8b6fece2ccd9c208"
+      ],
+      "splatmap_present": true,
+      "raw_weight_cells": 65536,
+      "resolution": 256,
+      "layers_per_cell": 8,
+      "raw_weight_layout": "weights[z * 256 + x][layer]; eight u8 weights per cell"
+    },
+    {
+      "context": "unredirected_source_layers_runtime_redirect_context_not_applied",
+      "coord": [
+        0,
+        -1
+      ],
+      "material_guids": [
+        "e52b20e26b7c47c89aa5a350938f8f42",
+        "22b77c4c51514b0fbb66765eedf1a7f4",
+        "3d7717c2bc074401853b2fdacd9db1ba",
+        "a14df8dd9bb44f1d967a53f43bde54e6",
+        "8729d40d361c4947be4188c70dd7100b",
+        "684f4b28200d4ceb9c5362d78d2c9619",
+        "e25f0351181f4ad1a9c0dc31d2fedade",
+        "8a2b6f2215d6460f8b6fece2ccd9c208"
+      ],
+      "splatmap_present": true,
+      "raw_weight_cells": 65536,
+      "resolution": 256,
+      "layers_per_cell": 8,
+      "raw_weight_layout": "weights[z * 256 + x][layer]; eight u8 weights per cell"
+    },
+    {
+      "context": "unredirected_source_layers_runtime_redirect_context_not_applied",
+      "coord": [
+        0,
+        0
+      ],
+      "material_guids": [
+        "e52b20e26b7c47c89aa5a350938f8f42",
+        "22b77c4c51514b0fbb66765eedf1a7f4",
+        "3d7717c2bc074401853b2fdacd9db1ba",
+        "a14df8dd9bb44f1d967a53f43bde54e6",
+        "8729d40d361c4947be4188c70dd7100b",
+        "684f4b28200d4ceb9c5362d78d2c9619",
+        "e25f0351181f4ad1a9c0dc31d2fedade",
+        "8a2b6f2215d6460f8b6fece2ccd9c208"
+      ],
+      "splatmap_present": true,
+      "raw_weight_cells": 65536,
+      "resolution": 256,
+      "layers_per_cell": 8,
+      "raw_weight_layout": "weights[z * 256 + x][layer]; eight u8 weights per cell"
+    }
+  ],
+  "terrain_sample_count": 4225,
+  "terrain_sample_status_counts": [
+    {
+      "status": "source_physical_name",
+      "count": 4225
+    }
+  ],
+  "terrain_sample_surface_counts": [
+    {
+      "name": "Foliage",
+      "count": 1756
+    },
+    {
+      "name": "Gravel",
+      "count": 2469
+    }
+  ],
+  "terrain_sample_layer_counts": [
+    {
+      "layer": 2,
+      "count": 1756
+    },
+    {
+      "layer": 3,
+      "count": 28
+    },
+    {
+      "layer": 5,
+      "count": 2441
+    }
+  ],
+  "source_surface_names": [
+    "Cloth_Dynamic",
+    "Foliage",
+    "Gravel",
+    "Metal_Dynamic",
+    "Metal_Static",
+    "Tile_Static",
+    "Wood_Static"
+  ],
+  "blockers": [],
+  "legacy_cache": {
+    "path": "D:\\UnturnedRust\\agents\\agent-2\\cache\\content-005-tutorial.native-scene.json",
+    "bytes": 38789304,
+    "sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "expected_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "byte_identity_passed": true
+  },
+  "checks": {
+    "wrapper": "tools/dev.ps1 -Agent 2",
+    "fmt": "PASS",
+    "clippy_workspace_all_targets_deny_warnings": "PASS",
+    "workspace_tests_passed": 490,
+    "workspace_tests_ignored": 15,
+    "workspace_tests_failed": 0,
+    "workspace_release": "PASS",
+    "assets_no_default_features_lib_tests_passed": 91,
+    "original_integration_v2_with_legacy": "PASS",
+    "original_integration_v3": "PASS",
+    "original_integration_v4_stronger_assertions": "PASS",
+    "original_integration_ordinary_ci": "ignored-requires-explicit-source",
+    "github_final_head_checks": "recorded-in-PR-after-final-push"
+  },
+  "limitations": [
+    "Tutorial preview slice only; no full-map or all-content parity claim",
+    "Prefab-local collision ranges; world placement, rotated box expansion, persisted cache and contact/audio adapters remain with lead",
+    "Unredirected authored terrain layers; holiday/editor/constructor default context not applied",
+    "8 MiB metadata/report budgets bound logical data or serialized work, not process RSS",
+    "Source version unverified; no rights determination or redistribution of raw original content",
+    "No audio playback, GPU test, performance claim or Steam write"
+  ]
+}

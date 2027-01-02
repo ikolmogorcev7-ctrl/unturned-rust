@@ -1,0 +1,494 @@
+{
+  "task": "CONTENT-039",
+  "branch": "codex/agent-2-content",
+  "base": "8b3d5157aaaa58017fc87ff453294e536c1aea44528bd822fabb3e03339419ef",
+  "previous_head": "c60e17b048b87f0eaaa0cc7d72556bab34bba66ed665e60ddaae2a8d8c150dc2",
+  "head_and_ci": "Draft PR for this task",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "validation": "git --no-lazy-fetch ls-tree, Git blob SHA-1 and SHA-256 on original bytes before and after each run",
+    "files": [
+      {
+        "path": "Assets/Resources/Characters/Player_Client.prefab",
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "bytes": 49107,
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx",
+        "git_blob": "5db07a989a433600b4fce252fe21a096869f52ca",
+        "bytes": 646194,
+        "sha256": "b1f2c4bb1a5816a7164e30b0af16470690f8c08ae3644d853df83d0ff856d685"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx.meta",
+        "git_blob": "884fe7b5e2472f1ba5b46a04dbcc8b6d1ea786f3",
+        "bytes": 23025,
+        "sha256": "8214e5476e01cf305b3ee70e0d7cc86eb6fa256626edb4eee29d45e8193f722b"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs",
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "bytes": 58318,
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs",
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "bytes": 4470,
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/UI/Player/PlayerLifeUI.cs",
+        "git_blob": "62a3600712dd85da98c7cec6e71ef0fb26fd9102",
+        "bytes": 76877,
+        "sha256": "387d3a410c83bde0c811dbb8f713feced46b55550d082a22ae14e8b5df182bcc"
+      }
+    ],
+    "third": {
+      "owner": 100040,
+      "animation": 11100000,
+      "guid": "a15425b0cf0adb946ba9171959956cf5",
+      "slot_base": 0,
+      "source_hz": 30,
+      "source_channels_per_take": 153,
+      "source_nodes": 17,
+      "post_import_unity_evaluated": false
+    }
+  },
+  "position_cache": {
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "positions_sha256": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "node_count": 30,
+    "root": 0,
+    "vertices_by_ordinal": [
+      464,
+      188
+    ],
+    "branches": {
+      "13": {
+        "name": "Right_Shoulder",
+        "owner": 100022,
+        "parent": 9,
+        "transform": 400032
+      },
+      "14": {
+        "name": "Skull",
+        "owner": 100020,
+        "parent": 9,
+        "transform": 400028
+      },
+      "24": {
+        "name": "Right_Arm",
+        "owner": 100002,
+        "parent": 13,
+        "transform": 400012
+      },
+      "25": {
+        "name": "Spot",
+        "owner": 100100,
+        "parent": 14,
+        "transform": 400100
+      },
+      "27": {
+        "name": "Right_Hand",
+        "owner": 100030,
+        "parent": 24,
+        "transform": 400020
+      },
+      "29": {
+        "name": "Right_Hook",
+        "owner": 100016,
+        "parent": 27,
+        "transform": 400016
+      }
+    }
+  },
+  "input_cycles": {
+    "walk": {
+      "sha256": "c66e4b91d803ed059945275a28b267773edef1277cf2abe10adbbb5ee5a798ac",
+      "ticks": 58
+    },
+    "run": {
+      "sha256": "ef8fc052e046018745da923aa9952a3964cb18418b39a4bdab6714c9e3c500e7",
+      "ticks": 38
+    }
+  },
+  "wire": {
+    "schema": 3,
+    "playback": "once",
+    "hz": 60,
+    "set_schema": 1,
+    "max_bytes": 65536,
+    "max_tracks": 64,
+    "max_keys_per_track": 1024,
+    "max_keys": 2048,
+    "total_bytes": 75753,
+    "layer": 1
+  },
+  "gestures": [
+    {
+      "id": "point",
+      "filename": "anim_point.json",
+      "sha256": "862393dfb6953eea0d46f7c9abfcfb92b645534a7b3fe67176ef410cd728c7f9",
+      "bytes": 22467,
+      "roots": [
+        13
+      ],
+      "mask": [
+        13,
+        24,
+        27,
+        29
+      ],
+      "nodes_with_tracks_in_mask": [
+        13,
+        24,
+        27,
+        29
+      ],
+      "take": "Gesture_Point",
+      "slot": 18,
+      "file_id": 7400010,
+      "frames": [
+        0,
+        59
+      ],
+      "duration_ticks": 118,
+      "source_scalar_keys": 368,
+      "changing_axes_by_node": {
+        "13": [
+          "RY"
+        ],
+        "24": [
+          "RX",
+          "RY",
+          "RZ"
+        ],
+        "27": [
+          "RZ"
+        ]
+      },
+      "rotation_tracks": 17,
+      "vector_tracks": 34,
+      "rotation_keys": 150,
+      "vector_keys": 68,
+      "keys_total": 218,
+      "max_keys_per_track": 82,
+      "endpoints": {
+        "last_frame_element_error": 5.376735218165507e-8,
+        "matching_endpoint_groups": 51,
+        "max_local_element_on_source_frames": 6.885160753339337e-8,
+        "multi_key_axis_points": 220,
+        "static_axes": 148
+      },
+      "local_samples": 945,
+      "max_local_element": 0.0000018602344591389652,
+      "max_rotation_deg": 0.00012954335393112158,
+      "worst_rotation_node_tick": [
+        24,
+        7
+      ],
+      "invalid_files_rejected": 11,
+      "mesh_groups": [
+        {
+          "all": 464,
+          "inside": 45,
+          "mixed": 12,
+          "outside": 407,
+          "left_mixed": 0,
+          "legs_mixed": 0
+        },
+        {
+          "all": 188,
+          "inside": 12,
+          "mixed": 28,
+          "outside": 148,
+          "left_mixed": 4,
+          "legs_mixed": 8
+        }
+      ],
+      "overlay": {
+        "run": {
+          "samples": 240,
+          "max_source_error_m": [
+            0.0000013750062941572685,
+            0.0000013787803711482817
+          ],
+          "peak_base_difference_tick": [
+            39,
+            39
+          ],
+          "wrong_head_mask_m": [
+            0.050195112295647264,
+            0.05019511229564842
+          ],
+          "all_nodes_foot_error_m": [
+            0.7217783882698864,
+            0.7276720896530694
+          ],
+          "roots_only_right_error_m": [
+            1.2172080461957528,
+            1.2216147779657878
+          ]
+        },
+        "walk": {
+          "samples": 240,
+          "max_source_error_m": [
+            0.0000013750063761998354,
+            0.0000013787804532278461
+          ],
+          "peak_base_difference_tick": [
+            69,
+            69
+          ],
+          "wrong_head_mask_m": [
+            0.02512146747736812,
+            0.025121467477368622
+          ],
+          "all_nodes_foot_error_m": [
+            0.46722407317351433,
+            0.4709504967078497
+          ],
+          "roots_only_right_error_m": [
+            1.3271181704697226,
+            1.3344754182827427
+          ]
+        }
+      }
+    },
+    {
+      "id": "facepalm",
+      "filename": "anim_facepalm.json",
+      "sha256": "e9ba073fe9500afb8705f56699b05bd9af7c84304f19b09f725abb58a00d8940",
+      "bytes": 53286,
+      "roots": [
+        13,
+        14
+      ],
+      "mask": [
+        13,
+        14,
+        24,
+        25,
+        27,
+        29
+      ],
+      "nodes_with_tracks_in_mask": [
+        13,
+        14,
+        24,
+        27,
+        29
+      ],
+      "take": "Gesture_Facepalm",
+      "slot": 24,
+      "file_id": 7400018,
+      "frames": [
+        0,
+        79
+      ],
+      "duration_ticks": 158,
+      "source_scalar_keys": 918,
+      "changing_axes_by_node": {
+        "13": [
+          "RX",
+          "RY",
+          "RZ"
+        ],
+        "14": [
+          "RX",
+          "RY",
+          "RZ"
+        ],
+        "23": [
+          "RZ"
+        ],
+        "24": [
+          "RX",
+          "RY",
+          "RZ"
+        ],
+        "26": [
+          "RZ"
+        ],
+        "27": [
+          "RX",
+          "RY",
+          "RZ"
+        ]
+      },
+      "rotation_tracks": 17,
+      "vector_tracks": 34,
+      "rotation_keys": 364,
+      "vector_keys": 68,
+      "keys_total": 432,
+      "max_keys_per_track": 102,
+      "endpoints": {
+        "last_frame_element_error": 5.376735218165507e-8,
+        "matching_endpoint_groups": 51,
+        "max_local_element_on_source_frames": 9.25501149190433e-8,
+        "multi_key_axis_points": 779,
+        "static_axes": 139
+      },
+      "local_samples": 1265,
+      "max_local_element": 0.0000013171157286773205,
+      "max_rotation_deg": 0.0000769657036338639,
+      "worst_rotation_node_tick": [
+        24,
+        21
+      ],
+      "invalid_files_rejected": 11,
+      "mesh_groups": [
+        {
+          "all": 464,
+          "inside": 150,
+          "mixed": 12,
+          "outside": 302,
+          "left_mixed": 0,
+          "legs_mixed": 0
+        },
+        {
+          "all": 188,
+          "inside": 56,
+          "mixed": 28,
+          "outside": 104,
+          "left_mixed": 4,
+          "legs_mixed": 8
+        }
+      ],
+      "overlay": {
+        "run": {
+          "samples": 320,
+          "max_source_error_m": [
+            0.0000010773485586373796,
+            0.000001070607737917259
+          ],
+          "peak_base_difference_tick": [
+            77,
+            77
+          ],
+          "wrong_head_mask_m": [
+            0.3879552296517463,
+            0.3879552789521443
+          ],
+          "all_nodes_foot_error_m": [
+            0.7217783882698864,
+            0.7276720896530694
+          ],
+          "roots_only_right_error_m": [
+            1.3811547104186097,
+            1.384660801465923
+          ]
+        },
+        "walk": {
+          "samples": 320,
+          "max_source_error_m": [
+            0.0000010773486042736738,
+            0.0000010706077828090846
+          ],
+          "peak_base_difference_tick": [
+            69,
+            69
+          ],
+          "wrong_head_mask_m": [
+            0.3636293727149139,
+            0.3636294215780418
+          ],
+          "all_nodes_foot_error_m": [
+            0.46722407317351433,
+            0.4709504967078497
+          ],
+          "roots_only_right_error_m": [
+            1.5223708130367668,
+            1.5291183000264128
+          ]
+        }
+      }
+    }
+  ],
+  "cpu_checks": {
+    "python": "3.13.14",
+    "byte_identical_repeat": true,
+    "verify_py_sha256": "a1a98f38718c1dfe311977cdce3a5d056a9e672b4c441e94b7d00fce5003318b",
+    "pair_py_sha256": "58e65ab052f27cbfd9b08eb8593dd3016312718fa085c89753244f79e2a44e40",
+    "local_tick_step": 0.125,
+    "mesh_tick_step": 0.5,
+    "base_start_tick": 17,
+    "post_end_offsets_ticks": [
+      0.125,
+      0.5,
+      1
+    ],
+    "post_end_matches_base": true,
+    "outside_vertices_exact": true,
+    "outside_contributions_in_mixed_exact": true,
+    "invalid_branch_lists_rejected": 6,
+    "synthetic_replacement": {
+      "absolute_tick_before": 82.875,
+      "absolute_tick_after": 83,
+      "peak_vertex_m_by_ordinal": {
+        "run": {
+          "facepalm_to_point": {
+            "replace_m": [
+              1.4351688095598942,
+              1.4409827158665867
+            ],
+            "uninterrupted_m": [
+              0.013048476850721445,
+              0.013065831556472425
+            ]
+          },
+          "point_to_facepalm": {
+            "replace_m": [
+              1.3225078118913554,
+              1.330325460138724
+            ],
+            "uninterrupted_m": [
+              0.013048476850721445,
+              0.013065831556472425
+            ]
+          }
+        },
+        "walk": {
+          "facepalm_to_point": {
+            "replace_m": [
+              1.4339380336716105,
+              1.4397327814048666
+            ],
+            "uninterrupted_m": [
+              0.0016208415476769093,
+              0.0016269988249947916
+            ]
+          },
+          "point_to_facepalm": {
+            "replace_m": [
+              1.3207283377142989,
+              1.3285464350614242
+            ],
+            "uninterrupted_m": [
+              0.0016208415476769093,
+              0.0016269988249947916
+            ]
+          }
+        }
+      }
+    }
+  },
+  "rust_synthetic": {
+    "command": "./tools/dev.ps1 -Agent 2 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','animation_set::','character_cpu::bridge::tests::ground::','character_cpu::bridge::tests::vector::','character_cpu::bridge::tests::rotation::','character_capture::world::gestures::tests::','character_capture::gesture_clock::tests::','character_capture::gesture_mask::tests::')",
+    "passed": 50,
+    "failed": 0,
+    "ignored": 0,
+    "filtered": 418,
+    "loaded_new_files": false
+  },
+  "not_run_here": [
+    "menu integration",
+    "GPU",
+    "live input",
+    "network",
+    "Unity",
+    "user build"
+  ]
+}

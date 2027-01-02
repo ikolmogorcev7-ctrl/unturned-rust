@@ -1,0 +1,229 @@
+{
+  "task": "GPU-043",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "base": "47f3ed448e07ea5f7e2f21ac01e75e75288c4e9348ff2e4cf4f2cd2b2f460b9a",
+  "delivery": "Exact head and CI on the draft PR",
+  "scope": "Controlled CPU test. No production code, existing profile, content or display device required.",
+  "sources": {
+    "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_read_only": [
+      "PlayerAnimator.cs:1212-1227",
+      "PlayerLook.cs:1087-1096"
+    ],
+    "client_modules": [
+      "camera/third.rs",
+      "camera/obstruction.rs",
+      "animation_set.rs",
+      "ground_motion.rs",
+      "pose_layer.rs",
+      "gesture_clock.rs",
+      "held_actions.rs",
+      "character_capture/gesture_mask.rs",
+      "character_capture/world/gestures.rs",
+      "character_cpu.rs and bridge modules"
+    ],
+    "world_rs_exact_ranges": [
+      "23-27",
+      "70-145",
+      "254-260",
+      "335-343",
+      "355-378",
+      "399-424",
+      "426-442",
+      "459-470",
+      "506-521"
+    ],
+    "adapters": "Local Rust host around unchanged methods. Profile presence token passes extent, revision and subset size. Recorder at draw_player_view captures zero or one character request. No renderer or viewmodel projection executed."
+  },
+  "local": {
+    "commands": [
+      "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
+      "python -B -I prepare.py",
+      "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('run','--locked','--offline','--manifest-path','<probe>/Cargo.toml','--','<new-run>')",
+      "python -B -I oracle.py <new-run>",
+      "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--offline','--locked','-p','native-client','--bin','native-client','--','--exact',<filters>)"
+    ],
+    "setup": "Local Cargo lock seeded from workspace lock after offline resolution rejected yanked serde_derive. Direct module paths for the CPU bridge fixed the initial private visibility error. No workspace files or configuration changed for this.",
+    "related_tests": {
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 487,
+      "filters": [
+        "animation_set::tests::load_actions_with_shared_and_distinct_hands_without_gestures",
+        "animation_set::tests::variants_share_id_and_memory_budgets_and_require_strict_fields",
+        "camera::third::tests::wall_shortens_the_boom_then_camera_returns_smoothly",
+        "character_capture::world::gestures::tests::actions_and_hand_variants_never_become_menu_entries",
+        "character_capture::world::gestures::tests::binding_selects_by_id_and_detects_conflicts",
+        "character_capture::world::gestures::tests::only_the_current_branches_remain_after_replacement_and_cancellation",
+        "pose_layer::tests::invalid_variants_and_missing_or_unequal_durations_fail_at_load",
+        "pose_layer::tests::one_clock_drives_both_views_even_at_replacement_and_end",
+        "pose_layer::tests::pending_and_active_postures_cannot_be_displaced_by_an_action"
+      ]
+    },
+    "sha256": {
+      "experiment.in": "f25f0cd0e474baec13549a4e1a395373f0de501597e762a06c91086ce8c19f57",
+      "Cargo.toml": "38c05a06ba98bbb23912542c3857c010c9576e97b100616368330d159cf6ce3e",
+      "oracle.py": "ae679ae742c8087c1da01709db88b5f5980b4e0255dbffeebca180d22e69c1a5",
+      "cpulines.rs": "d9bc37abda5b9649009731ce64a29cc5c4e8ff09fda1922db64f9e2820adb7a0",
+      "experiment.rs": "bf85cb2692ccbc951c2182b96211bd2ab0a0e2af8fe9a8d6debcca7ba6ffaa2c",
+      "report.json": "f7b8a853aef028d6d417af2caab8088b0b69e2ef92687537d7d325d814b99126",
+      "criteria.md": "3f8590897f31eb179b1d51545965b24282e6b93c8347550b59132c93ae10d8d5",
+      "prepare.py": "f06a00da8638f0cad66a76a9331726c7a1d3ebf7f9eb41d85d2e0f59b083d41a",
+      "Cargo.lock": "7f55d47df566b9fb6e7017e308a822bc82a0ea2394026aeb0fbada323bc830d5",
+      "runner.rs": "d1ead8fa9f57760fda8b2613e35ec5c72942d2a2ac9d61056cb2ece2c2f404f8"
+    }
+  },
+  "scenario": {
+    "extents": [
+      [1920, 1080],
+      [3440, 1440]
+    ],
+    "starts": [
+      "Left",
+      "Right"
+    ],
+    "profiles": [
+      "presence token",
+      "none"
+    ],
+    "modes": [
+      "fixed wall",
+      "no wall plus H"
+    ],
+    "dt_seconds": "1/60",
+    "tick_inclusive": [0, 44],
+    "alpha_f32_bits_hex": [
+      "00000000",
+      "00000001",
+      "3e800000",
+      "3f000000",
+      "3f600000",
+      "3f7fffff",
+      "3f800000"
+    ],
+    "independent_scripts": 2,
+    "series": 224,
+    "wall": {
+      "min": [-12, -1, 0],
+      "max": [12, 4, 0.2],
+      "stance": "standing, moving intent, grounded, no sprint, pitch=yaw=0",
+      "feet": "(0,0,-gap)",
+      "gap_default": 1.55,
+      "overrides_inclusive": [
+        "3-4=1.15",
+        "5,11,12,17,21,25,31,32,39=0.882",
+        "6,36-38=0.8",
+        "7-10=0.72",
+        "13=1.10",
+        "18-20,26-30=0.76",
+        "22-24=1.2",
+        "40-44=1.4"
+      ],
+      "first_person_half_open": [
+        [6, 13],
+        [18, 22],
+        [26, 33],
+        [36, 40]
+      ],
+      "manual_H_ticks": [6, 13, 18, 22, 26, 33, 36, 40],
+      "expect_constrained_auto": true,
+      "expect_constrained_manual": false
+    },
+    "commands_after_tick": {
+      "chain": [
+        "2:A",
+        "8:B",
+        "18:K",
+        "20:C",
+        "26:A"
+      ],
+      "edges": [
+        "0:B",
+        "6:A",
+        "13:B",
+        "18:A",
+        "18:K",
+        "18:C",
+        "27:A",
+        "30:A",
+        "33:K",
+        "36:C"
+      ],
+      "keys": "F5=A, F6=B, F7=C, K=cancel. No menu gestures."
+    },
+    "synthetic": {
+      "source": "character_cpu/bridge/fixtures.rs fixture, first skin only, identity transforms and binds, parent of node 2 is 3, world root 3. No player profile.",
+      "base_cycles": "Walk 11 ticks, x translations [2,4]. Idle 13 ticks, [0,0]. Linear fade 1 tick. Only B requests idle for hands. Update both tracks before boundary keys.",
+      "actions": "A 14 ticks, B 12, C 4. Each selected track translates along X by offset + elapsed. Unselected track 88 + elapsed.",
+      "physical_slot_node_offset": {
+        "a": [1, 0, 10],
+        "a_hand": [0, 1, 30],
+        "b": [3, 1, 50],
+        "b_hand": [2, 0, 65],
+        "c": [4, 0, 80]
+      },
+      "oracle_xyz": "For node translations p and q expect (1+0.75p+0.25q,2,-3), (p-1,0.5,0), ((p+q)/2,-3,-2).",
+      "phase": "Exact rational sample time and ordered command history. Last key included. Compare physical time as f32 bits, preserve the last open interval.",
+      "tolerance_abs_component": 0.00002
+    }
+  },
+  "observed_per_run": {
+    "trace_sha256": "2ad653521fd37e3c1575609865642729f60e6fe13965ce11af2e5d540876bbf2",
+    "counts": {
+      "rows": 10080,
+      "body": 5152,
+      "reused": 1592,
+      "aspect_pairs": 5040,
+      "shoulder_pairs": 5040,
+      "new_revision": 8488,
+      "with_action": 7616,
+      "hands": 2464,
+      "manual_changes": 896,
+      "changes_during_action": 1456,
+      "shared_c": 416,
+      "end_alias_start": 64,
+      "end_alias_end": 64,
+      "auto_H_pairs": 5040,
+      "band_body": 336,
+      "auto_changes": 896,
+      "band_hidden": 672,
+      "none": 2464,
+      "hidden_running": 2152
+    },
+    "rejected": {
+      "double_ticket": 7616,
+      "next_interval": 1152,
+      "lag_show_body": 1792,
+      "restart": 1376,
+      "body_variant": 1736,
+      "wrong_mask": 1736,
+      "drop_endpoint": 128,
+      "hold_past_end": 64,
+      "previous_interval": 192,
+      "absent_as_body": 2464
+    },
+    "max_abs_xyz": 9.5367431640625e-7,
+    "worst_example": [
+      "chain",
+      "Left",
+      [1920, 1080],
+      true,
+      true,
+      1065353215,
+      40
+    ]
+  },
+  "repeats": 2,
+  "identical_trace": true,
+  "identical_oracle_report": true,
+  "negative_policy": "Faults applied to separate observations. Counts overlap. Zero differences on unmodified rows.",
+  "not_run_locally": [
+    "existing viewmodel profile or projection",
+    "OS input and game",
+    "Vulkan or screenshots",
+    "workspace checks or release",
+    "performance or gameplay events"
+  ]
+}

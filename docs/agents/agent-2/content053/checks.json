@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "task": "CONTENT-053",
+  "base": "7b4c5a92440f468ac9cc97ea179a453679a9b43893709901ff372d2a11ea507a",
+  "scope": {
+    "source": "CONTENT-051",
+    "definitions": 169,
+    "food": 119,
+    "water": 30,
+    "refill": 4,
+    "medical": 16,
+    "pro_included": false,
+    "workshop_included": false,
+    "held_actions_audio": false
+  },
+  "local_files": {
+    "files.json": {
+      "bytes": 56298,
+      "sha256": "14a538831dd883dd0f5865c41d6c43c6e1f8d3c8d9ad8fb64a10fd661e049fb3"
+    },
+    "checks.json": {
+      "bytes": 3908,
+      "sha256": "67c1a83bd127a6be60f1c08896a12ab799efd95e60793b1c58f6c57f41ecbeb6"
+    },
+    "ground.json": {
+      "bytes": 1273521,
+      "sha256": "ea1fcdfc25e73915a7d983934656adde24a5d5f5e495b46ca7c300999c29de90"
+    },
+    "ground.rgba": {
+      "bytes": 1048576,
+      "sha256": "5939eb1b899bed0a5c10e6e58b88662eda82d240fdc52e5d5a49244cc80cd6be"
+    },
+    "icons.json": {
+      "bytes": 126149,
+      "sha256": "fd1821c4057eb659520c8bf3a932287a69adcaa55d1e63342ba3f0e5acc32899"
+    },
+    "index.json": {
+      "bytes": 1185923,
+      "sha256": "ef6e62a4931ea8412e8d1950a362245167bc47746dedbaea15973f1efc8810c8"
+    },
+    "interface.json": {
+      "bytes": 469802,
+      "sha256": "13c5043e154881df90995d8825c92c910bf31b221f7163ed127bd468d84c976c"
+    },
+    "inventory.json": {
+      "bytes": 54894,
+      "sha256": "3907abe321532305d3bbacccc7cfe70f65df2ccc7788b3dd91b2c9109f93e93b"
+    }
+  },
+  "total": {
+    "files_including_manifest": 503,
+    "bytes": 4554088,
+    "png_files": 495,
+    "png_bytes": 335017
+  },
+  "local_tools": {
+    "run.ps1": "10f0113ccbd2978e2aae748b8b8ee3d1e246de71a838a9e3278e27631a131b5a",
+    "source.py": "d658998b46214c5858840f89b68eb53cf0324251d3a2dadb45465aff49a22ead",
+    "make.py": "81f64c7b386ea126d5f07e79545744b69bd43463e33f57b9c117575c2e2e942c"
+  },
+  "geometry": {
+    "lod0_parts": 177,
+    "unique_shapes": 166,
+    "distinct_source_meshes": 98,
+    "material_assets": 116,
+    "source_images": 94,
+    "solid_rgba8": 21,
+    "vertices": 17668,
+    "indices": 32013,
+    "triangles": 10671,
+    "largest_vertices": 700,
+    "largest_indices": 1350,
+    "root_mesh_count": 9,
+    "dual_mesh_count": 8,
+    "particle_effects_excluded": 3,
+    "root_boxes": 169,
+    "mesh_bounds_differ_from_box_above_1e_5_m": 151,
+    "sheet_wh": [
+      512,
+      512
+    ],
+    "sheet_used_rows": 79,
+    "padded_pixels": 24203,
+    "uv_outside_unit_square": 22,
+    "cutoff_0_2": 4,
+    "cutoff_0_5": 33,
+    "alpha_threshold_not_used": 140
+  },
+  "inventory": {
+    "quality_markers": 149,
+    "states": 676,
+    "regions": 507,
+    "by_bounds": 144,
+    "center_and_size_z": 24,
+    "fixed_size_z": 1,
+    "non_ascii": [
+      {
+        "char": "è",
+        "code": "U+00E8",
+        "field": "name",
+        "id": 1975
+      }
+    ],
+    "ttf_glyph": 170,
+    "sdf_glyph_present": false,
+    "decoded_unique_rgba_bytes": {
+      "item": 3400000,
+      "hud": 850000,
+      "preview": 32240000
+    }
+  },
+  "overlap": {
+    "count": 7,
+    "colliders_equal": 7,
+    "compared_corners": 1122,
+    "position_tolerance_m": 1e-7,
+    "max_position_delta_below_m": 5e-8,
+    "uv_offset_tolerance_pixels": 0.00002,
+    "texel_mismatches_at_corners": 0,
+    "complete_source_rectangles_equal": 5,
+    "grid_and_hotbar_alpha_masks_equal": 14,
+    "preview_alpha_masks_equal": 5,
+    "preview_different_pixels": {
+      "13": 668,
+      "14": 160
+    },
+    "max_bbox_edge_delta_pixels": 1,
+    "rgba_images_equal": 0
+  },
+  "merge_estimate": {
+    "catalog_count": 181,
+    "inventory_minimal_bytes": 59574,
+    "indices": 36432,
+    "regions_eager": 582,
+    "branch_limits": {
+      "inventory_bytes": 65536,
+      "inventory_count": 256,
+      "ground_bytes": 4194304,
+      "indices": 65536,
+      "sheets": 4,
+      "regions": 320
+    }
+  },
+  "validation": {
+    "sdk_markers": 55,
+    "negative_rejected": [
+      "missing_box",
+      "trigger",
+      "disabled_box",
+      "nonunit_root",
+      "z_reflected_twice",
+      "zero_box",
+      "duplicate_id",
+      "missing_box_row",
+      "wrong_guid_binding",
+      "index_oob",
+      "nan",
+      "uv_edge",
+      "vertex_oob",
+      "partial_triangle",
+      "winding",
+      "mapping",
+      "translation",
+      "texture_short",
+      "texture_padding_byte",
+      "icon_digest",
+      "region_escape",
+      "icon_dimensions",
+      "alpha_not_source"
+    ],
+    "byte_identical": true,
+    "live_game": false,
+    "gpu": false,
+    "client_changes": false,
+    "source_published": false
+  }
+}

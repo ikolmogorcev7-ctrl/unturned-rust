@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "INT-002",
+  "implementation_commit": "527dba5da3337cdb4813e9072cdae4b587d4b6378eed43ca24b3df5e165a482d",
+  "tree": "74408bb484b8c9e64b8ba879312f0939c783c0317daea2c33135d0ec16245555",
+  "premerge_candidate_matches_github_merge_tree": true,
+  "accepted_prs": [
+    {
+      "task": "GPU-002",
+      "pr": 4,
+      "head": "b06549f6580a8f82a892e7b0356efb504cf483905f40d18d63c8648f7ffd8d90",
+      "merge": "a15bff6b2b90b8d56c88ddac8690f55434b72650b4cf417d39a5a249fa7ad846",
+      "worker_ci": 48484572832,
+      "independent_review": "no blocking findings",
+      "source_blob_hashes_checked": 11,
+      "synthetic_cpu_references_passed": 8,
+      "production_renderer_changed": false
+    },
+    {
+      "task": "CONTENT-002",
+      "pr": 5,
+      "head": "01a8a7c9455add642c0ce512cf0dc38ecbea9ae4a9aa5b1abfad89b00e30c840",
+      "merge": "527dba5da3337cdb4813e9072cdae4b587d4b6378eed43ca24b3df5e165a482d",
+      "worker_ci": 48485890075,
+      "independent_review": "no blocking findings",
+      "capability": "bounded offline local Workshop inventory and typed metadata dependency resolution",
+      "steam_api_queried": false,
+      "runtime_mod_compatibility_verified": false
+    }
+  ],
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "workspace_test_invocations": 309,
+    "repeated_module_tests": 19,
+    "no_default_assets_library_tests": 53,
+    "no_default_workshop_cli_library_tests": 8,
+    "material_reference_tests": 8,
+    "release_workspace": "pass",
+    "next_task_ownership_policy_cases": 21,
+    "local_gpu_repeated": false,
+    "local_gpu_reason": "no production renderer change; inherited Ubuntu Vulkan fixtures passed in exact integrated CI"
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_log_sha256": {
+    "int-002-tests.log": "a8d2d1db1e77cf191366ade7cb35b113bdc04e7c4dcb2e8cacd4a6b22e6dc08d",
+    "int-002-no-default.log": "e6e13589056d41730b73d639ef583104ad79e868fb1b4cc4589636a5741478a1",
+    "int-002-clippy.log": "7517894916a0d22d26c1ba8904aa285222a55e8e476787704536d4bfd2041ce0",
+    "int-002-release.log": "dcb57d6b382a99bc6d28649e7d16432f1f77b831fbbcb8c42e97e3b05f885300",
+    "int-002-material-reference.log": "31023c4d3112791bc646db1c37b9b8919239358845f0bdf8d65a9db26bb02ddb"
+  },
+  "ci": {
+    "run_id": 48489522019,
+    "event": "push",
+    "head_sha": "527dba5da3337cdb4813e9072cdae4b587d4b6378eed43ca24b3df5e165a482d",
+    "status": "success",
+    "jobs": [
+      {
+        "id": 148956689284,
+        "name": "Rust / ubuntu-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 148956689623,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 148956689791,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 148956690840,
+        "name": "Task and path ownership",
+        "conclusion": "skipped"
+      }
+    ],
+    "ownership_job_skip_reason": "PR-only job; local ownership regressions passed"
+  },
+  "workshop_checks": {
+    "synthetic_source_version": "synthetic-content-002-v1",
+    "packages": 6,
+    "source_files": 15,
+    "nodes": 22,
+    "guid_conflicts": 1,
+    "dependency_cycles": 1,
+    "missing_dependency_item": "999",
+    "accepted_worker_counts": [
+      1,
+      2,
+      4
+    ],
+    "lead_repeat_workers": 2,
+    "integrated_report_sha256": "e9b6fa070a851517b3e3c9d2d3bc43b2ca2c7ea0a9beeee6a9590534f8ddacfc",
+    "integrated_report_bytes": 34878,
+    "real_root": "D:\\SteamLibrary\\steamapps\\workshop\\content\\304930",
+    "real_root_status": "not_found",
+    "absent_directory_created": false,
+    "real_installed_mods_tested": false
+  },
+  "preserved": {
+    "scene_schema": 2,
+    "published_release": "D:\\UnturnedRust\\releases\\int-001-1bc11ca",
+    "published_client_sha256": "4fba6ae34c2800a6d4c3e8cf0ac936694e876ef42bddfc254bc6adad4ea9617c",
+    "published_scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "license_sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_notices_sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "cargo_lock_sha256": "33450e4550a2beb17edb7fa1f05cfd2d93ad3637c7364de586aa745eaae41021",
+    "new_dependencies": false,
+    "main_merged": false,
+    "raw_original_payload_committed": false
+  },
+  "remaining_limits": [
+    "DATA-001B full material/channel/vertex contract and scene migration are not implemented",
+    "UnityStandard includes and original runtime golden remain unavailable; synthetic references are not original shader parity",
+    "Local Workshop metadata cannot establish Steam identity, ownership, child dependencies or executable mod compatibility",
+    "No full-game FPS or weak-PC minimum established"
+  ],
+  "next_assignments": {
+    "lead": "DATA-001B shared contract",
+    "agent_2": "CONTENT-003 authored tangent/UV1/color channel preservation",
+    "agent_3": "GPU-003 explicit backend SRGB/linear texture calibration",
+    "following_graphics": "GPU-004 after DATA-001B, CONTENT-003 and GPU-003",
+    "audio": "CONTENT-004/AUDIO-001 next separate wave after current material preparation; first footsteps, jump and landing; no dated ETA"
+  }
+}

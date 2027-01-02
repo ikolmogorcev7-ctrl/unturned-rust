@@ -1,0 +1,749 @@
+{
+  "task": "GPU-027",
+  "base": "f9a845f12bb3244942137a73a7df6a4232dbf36313aeb1e55ba2b0333cfb9e58",
+  "initial_clean_head": "d49a2536f3c5302ddcf6823e5ca8a80e00306a176b464589cae4c270e67e8cce",
+  "verified_source": "83976177d71706533d80a965781a5a9f1658786fbcc459bb1d2e354fd7e82dc6",
+  "delivery_head_location": "draft PR metadata and local delivery receipt",
+  "base_ci": {
+    "pull_request": {
+      "run_id": 49164755016,
+      "success": 4
+    },
+    "push": {
+      "run_id": 49164750025,
+      "success": 3
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "fast_forward": "git merge --ff-only f9a845f12bb3244942137a73a7df6a4232dbf36313aeb1e55ba2b0333cfb9e58",
+    "targeted": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::character_framing::gpu_tests::rotation_skin::','--','--nocapture')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "ownership_cases": "./tools/tests/check-ownership.Tests.ps1",
+    "scope": "./tools/check-ownership.ps1 -BaseRef f9a845f12bb3244942137a73a7df6a4232dbf36313aeb1e55ba2b0333cfb9e58 -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-027'",
+    "whitespace": "git diff --check f9a845f12bb3244942137a73a7df6a4232dbf36313aeb1e55ba2b0333cfb9e58 HEAD"
+  },
+  "source_git_blobs": [
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests.rs",
+      "git_blob": "b6735e9a99323694d4d34f0e5e86b65bcec3fb2760ce1386f588015337b25c71"
+    },
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests/rotation_skin.rs",
+      "git_blob": "62bc349fc54395d56a920ab82c8b40ca8f4c47832796ded77f9ce48f738e0ee0"
+    },
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests/rotation_skin/reference.rs",
+      "git_blob": "31cd879c24d578168a1cb0328136dff9592bb33013b641e569e8a91887e0e6bc"
+    }
+  ],
+  "fixture": {
+    "duration_ticks": 7,
+    "key_ticks": [
+      0,
+      3,
+      7
+    ],
+    "renderer_nodes": [
+      0,
+      0
+    ],
+    "rotation_node": 1,
+    "scalar": {
+      "node": 2,
+      "channel": "Ty",
+      "formula": "t*(7-t)/16"
+    },
+    "parent_rest_rotation_z_degrees": 90,
+    "parent_signed_scale": [
+      1.5,
+      0.75,
+      -1.25
+    ],
+    "model_rotation_y_degrees": 90,
+    "model_offset": [
+      3,
+      -2,
+      4
+    ],
+    "levels": [
+      {
+        "vertices": 5,
+        "palette": [
+          1,
+          2
+        ],
+        "bind_vertex_order": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "vertices": 3,
+        "palette": [
+          2,
+          1
+        ],
+        "bind_vertex_order": [
+          2,
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  "reference": {
+    "precision": "f64",
+    "component_tolerance": 0.00003,
+    "method": "Convert per-tick derivatives to cubic Bezier controls, evaluate by de Casteljau, normalize and project both bind-space meshes",
+    "second_method": "Hermite basis with independently composed inverse-bind and skin matrices",
+    "second_method_samples": [
+      {
+        "time": 0,
+        "raw_norm": 1,
+        "low_detail_first_vertex": [
+          4,
+          -2.5,
+          3.5
+        ]
+      },
+      {
+        "time": 1.5,
+        "raw_norm": 0.8152092083367162,
+        "low_detail_first_vertex": [
+          3.985676316860652,
+          0.12343010504985974,
+          1.919146127473132
+        ]
+      },
+      {
+        "time": 2.25,
+        "raw_norm": 0.904418297292163,
+        "low_detail_first_vertex": [
+          1.7352028290406571,
+          0.7686785786486231,
+          1.5494675691749265
+        ]
+      },
+      {
+        "time": 3,
+        "raw_norm": 1.000000023841858,
+        "low_detail_first_vertex": [
+          0.5,
+          0.2799999637007718,
+          1.9774999754428872
+        ]
+      },
+      {
+        "time": 5,
+        "raw_norm": 0.9504316535902092,
+        "low_detail_first_vertex": [
+          0.6519188919044313,
+          -2.616010791498667,
+          4.0557580952703765
+        ]
+      },
+      {
+        "time": 6.75,
+        "raw_norm": 0.9974675540982576,
+        "low_detail_first_vertex": [
+          3.746413126616499,
+          -2.7086951401665837,
+          3.73562291817135
+        ]
+      },
+      {
+        "time": 7,
+        "raw_norm": 1,
+        "low_detail_first_vertex": [
+          4,
+          -2.5,
+          3.5
+        ]
+      }
+    ],
+    "second_method_exact_cancellation": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "measurement_summary": {
+    "position_error": 7.152557373046875e-7,
+    "independent_model_max_error": 7.152557373046875e-7,
+    "min_raw_quaternion_error": 0.3236913828705219,
+    "min_scale_order_error": 1.865978250784503,
+    "min_stale_low_detail_error": 2.2504732211455
+  },
+  "measurements": {
+    "phases": [
+      {
+        "alpha": 0,
+        "child_y": 0,
+        "errors": [
+          4.76837158203125e-7,
+          4.76837158203125e-7
+        ],
+        "raw_norm": 1,
+        "revision": 1,
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "ticks": 0,
+        "time": 0,
+        "vertices": [
+          [
+            [
+              2.5,
+              -1.75,
+              3
+            ],
+            [
+              3.249999761581421,
+              -0.24999988079071045,
+              4.75
+            ],
+            [
+              3.999999523162842,
+              -2.499999761581421,
+              3.500000238418579
+            ],
+            [
+              1.750000238418579,
+              -0.5,
+              2.500000238418579
+            ],
+            [
+              2.5,
+              0.25,
+              4
+            ]
+          ],
+          [
+            [
+              3.999999523162842,
+              -2.499999761581421,
+              3.500000238418579
+            ],
+            [
+              2.5,
+              -1.75,
+              3
+            ],
+            [
+              3.249999761581421,
+              -0.24999988079071045,
+              4.75
+            ]
+          ]
+        ]
+      },
+      {
+        "alpha": 0.5,
+        "child_y": 0.515625,
+        "errors": [
+          6.48726208751782e-7,
+          6.48726208751782e-7
+        ],
+        "raw_norm": 0.8152092083367162,
+        "revision": 2,
+        "rotation": [
+          0.4111291468143463,
+          0.5481721758842468,
+          0,
+          0.7283406257629395
+        ],
+        "ticks": 2,
+        "time": 1.5,
+        "vertices": [
+          [
+            [
+              2.764310121536255,
+              -1.1747560501098633,
+              2.5685672760009766
+            ],
+            [
+              2.8340089321136475,
+              0.9421753883361816,
+              4.145907878875732
+            ],
+            [
+              3.9856760501861572,
+              0.12343001365661621,
+              1.9191467761993408
+            ],
+            [
+              1.5078576803207397,
+              -1.434875249862671,
+              3.3461761474609375
+            ],
+            [
+              1.8819700479507446,
+              0.16116690635681152,
+              4.259984016418457
+            ]
+          ],
+          [
+            [
+              3.9856760501861572,
+              0.12343001365661621,
+              1.9191467761993408
+            ],
+            [
+              2.764310121536255,
+              -1.1747560501098633,
+              2.5685672760009766
+            ],
+            [
+              2.8340089321136475,
+              0.9421753883361816,
+              4.145907878875732
+            ]
+          ]
+        ]
+      },
+      {
+        "alpha": 0.25,
+        "child_y": 0.66796875,
+        "errors": [
+          7.097099612440871e-7,
+          7.097099612440871e-7
+        ],
+        "raw_norm": 0.904418297292163,
+        "revision": 3,
+        "rotation": [
+          0.5743289589881897,
+          0.7657719254493713,
+          0,
+          0.28937798738479614
+        ],
+        "ticks": 3,
+        "time": 2.25,
+        "vertices": [
+          [
+            [
+              2.318866729736328,
+              -0.9061928987503052,
+              2.36714506149292
+            ],
+            [
+              1.736269474029541,
+              1.0367987155914307,
+              4.160633087158203
+            ],
+            [
+              1.7352030277252197,
+              0.7686781883239746,
+              1.5494682788848877
+            ],
+            [
+              2.2855112552642822,
+              -1.7291617393493652,
+              3.6097378730773926
+            ],
+            [
+              1.8481343984603882,
+              -0.15187740325927734,
+              4.551896572113037
+            ]
+          ],
+          [
+            [
+              1.7352030277252197,
+              0.7686781883239746,
+              1.5494682788848877
+            ],
+            [
+              2.318866729736328,
+              -0.9061928987503052,
+              2.36714506149292
+            ],
+            [
+              1.736269474029541,
+              1.0367987155914307,
+              4.160633087158203
+            ]
+          ]
+        ]
+      },
+      {
+        "alpha": 1,
+        "child_y": 0.75,
+        "errors": [
+          7.152557373046875e-7,
+          7.152557373046875e-7
+        ],
+        "raw_norm": 1.000000023841858,
+        "revision": 4,
+        "rotation": [
+          0.6000000238418579,
+          0.800000011920929,
+          0,
+          0
+        ],
+        "ticks": 3,
+        "time": 3,
+        "vertices": [
+          [
+            [
+              2.000000238418579,
+              -0.9500000476837158,
+              2.4000000953674316
+            ],
+            [
+              1.250000238418579,
+              0.7149996757507324,
+              4.448124885559082
+            ],
+            [
+              0.5000007152557373,
+              0.2799999713897705,
+              1.9775004386901855
+            ],
+            [
+              2.75,
+              -1.5774999856948853,
+              3.5190627574920654
+            ],
+            [
+              2,
+              -0.2799999713897705,
+              4.678750038146973
+            ]
+          ],
+          [
+            [
+              0.5000007152557373,
+              0.2799999713897705,
+              1.9775004386901855
+            ],
+            [
+              2.000000238418579,
+              -0.9500000476837158,
+              2.4000000953674316
+            ],
+            [
+              1.250000238418579,
+              0.7149996757507324,
+              4.448124885559082
+            ]
+          ]
+        ]
+      },
+      {
+        "alpha": 1,
+        "child_y": 0.625,
+        "errors": [
+          6.492767337107352e-7,
+          6.492767337107352e-7
+        ],
+        "raw_norm": 0.9504316535902092,
+        "revision": 5,
+        "rotation": [
+          0.41428545117378235,
+          0.5523806214332581,
+          0,
+          -0.7233555316925049
+        ],
+        "ticks": 5,
+        "time": 5,
+        "vertices": [
+          [
+            [
+              1.7621625661849976,
+              -1.5683784484863281,
+              2.863783836364746
+            ],
+            [
+              1.7361552715301514,
+              -0.6212460994720459,
+              5.379996299743652
+            ],
+            [
+              0.6519191265106201,
+              -2.6160106658935547,
+              4.055757999420166
+            ],
+            [
+              2.920537233352661,
+              -0.6302285194396973,
+              2.7734525203704834
+            ],
+            [
+              2.62060809135437,
+              -0.22391891479492188,
+              4.589813709259033
+            ]
+          ],
+          [
+            [
+              0.6519191265106201,
+              -2.6160106658935547,
+              4.055757999420166
+            ],
+            [
+              1.7621625661849976,
+              -1.5683784484863281,
+              2.863783836364746
+            ],
+            [
+              1.7361552715301514,
+              -0.6212460994720459,
+              5.379996299743652
+            ]
+          ]
+        ]
+      },
+      {
+        "alpha": 0.75,
+        "child_y": 0.10546875,
+        "errors": [
+          3.040266893794552e-7,
+          2.687190843175813e-7
+        ],
+        "raw_norm": 0.9974675540982577,
+        "revision": 6,
+        "rotation": [
+          0.04805871844291687,
+          0.06407829374074936,
+          0,
+          -0.9967870116233826
+        ],
+        "ticks": 7,
+        "time": 6.75,
+        "vertices": [
+          [
+            [
+              2.4169516563415527,
+              -1.7768036127090454,
+              3.0201029777526855
+            ],
+            [
+              3.175596237182617,
+              -0.3737865686416626,
+              4.90216588973999
+            ],
+            [
+              3.746413230895996,
+              -2.7086949348449707,
+              3.7356228828430176
+            ],
+            [
+              1.8813188076019287,
+              -0.4441570043563843,
+              2.487781047821045
+            ],
+            [
+              2.572843551635742,
+              0.21317481994628906,
+              4.067169666290283
+            ]
+          ],
+          [
+            [
+              3.746413230895996,
+              -2.7086949348449707,
+              3.7356228828430176
+            ],
+            [
+              2.4169516563415527,
+              -1.7768036127090454,
+              3.0201029777526855
+            ],
+            [
+              3.175596237182617,
+              -0.3737865686416626,
+              4.90216588973999
+            ]
+          ]
+        ]
+      },
+      {
+        "alpha": 1,
+        "child_y": 0,
+        "errors": [
+          4.76837158203125e-7,
+          4.76837158203125e-7
+        ],
+        "raw_norm": 1,
+        "revision": 7,
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "ticks": 7,
+        "time": 0,
+        "vertices": [
+          [
+            [
+              2.5,
+              -1.75,
+              3
+            ],
+            [
+              3.249999761581421,
+              -0.24999988079071045,
+              4.75
+            ],
+            [
+              3.999999523162842,
+              -2.499999761581421,
+              3.500000238418579
+            ],
+            [
+              1.750000238418579,
+              -0.5,
+              2.500000238418579
+            ],
+            [
+              2.5,
+              0.25,
+              4
+            ]
+          ],
+          [
+            [
+              3.999999523162842,
+              -2.499999761581421,
+              3.500000238418579
+            ],
+            [
+              2.5,
+              -1.75,
+              3
+            ],
+            [
+              3.249999761581421,
+              -0.24999988079071045,
+              4.75
+            ]
+          ]
+        ]
+      }
+    ],
+    "mutants": [
+      {
+        "fresh_high_detail": 7.097099612440871e-7,
+        "only_stale_low_detail": 2.2504732211455,
+        "raw_quaternion": [
+          0.5949895322381327,
+          0.5949895322381327
+        ],
+        "rotation_before_scale": [
+          1.865978250784503,
+          1.865978250784503
+        ],
+        "time": 2.25
+      },
+      {
+        "fresh_high_detail": 6.492767337107352e-7,
+        "only_stale_low_detail": 3.333757158281726,
+        "raw_quaternion": [
+          0.3236913828705219,
+          0.3236913828705219
+        ],
+        "rotation_before_scale": [
+          3.313081075486436,
+          3.313081075486436
+        ],
+        "time": 5
+      }
+    ],
+    "endpoint": {
+      "errors": [
+        4.76837158203125e-7,
+        4.76837158203125e-7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        -1
+      ],
+      "same_vertices_as_start": true,
+      "time": 7
+    },
+    "recovery": {
+      "before_errors": [
+        4.76837158203125e-7,
+        4.76837158203125e-7
+      ],
+      "before_time": 1.25,
+      "failure": "DegenerateRotation(1)",
+      "failure_time": 3.5,
+      "retry_errors": [
+        4.76837158203125e-7,
+        4.76837158203125e-7
+      ],
+      "retry_time": 4.75,
+      "revisions": [
+        1,
+        1,
+        2
+      ]
+    }
+  },
+  "local": {
+    "targeted": {
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ownership_suite": {
+      "passed": 918
+    },
+    "gpu_lock": "not requested",
+    "outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu027",
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "workspace": {
+      "groups": 39,
+      "passed": 1585,
+      "failed": 0,
+      "ignored": 69
+    },
+    "release": "PASS",
+    "logs": [
+      {
+        "name": "fmt.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "clippy.log",
+        "sha256": "2daeda1acc171f6721b20410d33afe5eedf735cae611e333894a38bb2a7d0653"
+      },
+      {
+        "name": "workspace.log",
+        "sha256": "70e901d519e1946aad0c1fc4eabc9cba4e07ca2bbf7881b5beed9b48f085eeaf"
+      },
+      {
+        "name": "release.log",
+        "sha256": "fb9dd032c012c8053acb432e2f6d7c07a486e8ea5bfe40dbd59c426d5c7613e7"
+      },
+      {
+        "name": "targeted.log",
+        "sha256": "46a0429d7cb10e87485312e711b817824895e0162ff833b3cf4abbe151a21816"
+      },
+      {
+        "name": "ownership-cases.log",
+        "sha256": "4fcf0a4ae439dfed71f0d75d0acd51a11417203d1d36cada93e109a1e42aef4a"
+      }
+    ]
+  },
+  "not_run": [
+    "Vulkan, GPU verification or windows locally; assignment is CPU-only",
+    "automatic detail selection, original assets or gameplay"
+  ]
+}

@@ -1,0 +1,16 @@
+[package]
+name = "layout-bench"
+edition = "2024"
+version = "0.1.0"
+rust-version = "1.88"
+publish = false
+
+# Keep hecs out of the game's dependency graph until measurements justify it.
+[workspace]
+[dependencies]
+native-engine = { path = "../../crates/engine" }
+hecs = { version = "0.10.5", default-features = false, features = ["std"] }
+
+[[bin]]
+name = "layout-bench"
+path = "main.rs"

@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "task": "INT029",
+  "date": "2026-12-15",
+  "assigned_base": "39d93af303a26a8c9f48a20d4f8ee9c64e0daa2d3e716740a13bfd93aedb0c49",
+  "base": "fc6c1d549123b17f3c4599d81de4e9514e27d28a955171594093ddad278308df",
+  "base_runs": [
+    49502546259,
+    49502540253
+  ],
+  "merged": [
+    {
+      "pr": 59,
+      "task": "CONTENT-029",
+      "head": "5b55c7fe5df7627bdb0d417d0de7040f673f9bab135012626d24697d3afbc0cd",
+      "ci": 49491846334,
+      "merge": "6384985fe219ec1c9fb76aa47c5dc5a624d9d12a5ddf788edf81ede5606588e2"
+    },
+    {
+      "pr": 58,
+      "task": "GPU-030",
+      "head": "549d0a0f5edcdbe88b748010f319532ff394dcc13677d94a980697f089d0d3c8",
+      "ci": 49491622796,
+      "merge": "092ae820968dad4cfb75944d0d45581379e212eada8fff926d21b246aabf069c"
+    }
+  ],
+  "source_commit": "092ae820968dad4cfb75944d0d45581379e212eada8fff926d21b246aabf069c",
+  "source_runs": [
+    49505566789,
+    49505550014
+  ],
+  "candidate": "9405738393535a1d02f23e9168db866125223cfbec400286f046ae3cc2a11b6c",
+  "shared_tree": "6a3a96671bf40a999f736143032ff5ab0a42cd6697820527a4589e1040c9cae8",
+  "tests": [
+    {
+      "command": "test --locked -p native-assets --lib surface_layers::",
+      "passed": 7
+    },
+    {
+      "command": "test --locked -p native-client --bin native-client -- character_capture::surface_light:: character_capture::world:: character_cpu::bridge::tests::locomotion::",
+      "passed": 20
+    },
+    {
+      "command": "clippy --locked -p native-client --bin native-client --tests -- -D warnings"
+    }
+  ],
+  "shader": {
+    "source": "064ec12aefb7b9938f2d78ccf3212cc44e228b4fe45436ec13a42a7a033cb5b0",
+    "candidate": "c36f7ffadbd28a710ba5b35c3caa6156b244484a61c021b4f8bd4560629837d7",
+    "shared_tree": "afab8b909adf2d77850125a99867bdcb42f5117e25048047f9540de1ed91a3d4",
+    "command": "check --locked -p native-client --bin native-client"
+  },
+  "ownership_cases": 1021,
+  "limits": "Only authored input. Surface layering and CPU light calculations tested together. Naga built both SPIR-V stages. The lit pipeline still needs a Vulkan check. No launcher or production deployment."
+}

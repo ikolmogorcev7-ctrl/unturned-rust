@@ -1,0 +1,86 @@
+{
+  "task": "CONTENT-030",
+  "base": "9e839240b4d6d064d40e38e3f4f2b4143ea4ef98a4a35906d1a09746ae57330c",
+  "tested_code_head": "a27f9a432e5f2ff2a6f43e2d330426c84ef73b95bb47e2b3dabebafcc139c90b",
+  "environment": "Windows x86_64, tools/dev.ps1 -Agent 2, CPython 3.13.14 -B",
+  "source": {
+    "sdk_pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "human_clothes_sha256": "d0916fbff6fcc5f2737de18034f0cb83ee8ef8e90714c76ce54705654354755b",
+    "assignment_lines": [
+      995,
+      1006,
+      1054,
+      1653
+    ],
+    "blend_policy": "native surface_layers on authored RGBA8 only"
+  },
+  "checks": [
+    {
+      "command": "rustfmt --edition 2024 --check crates/assets/examples/compose_surface.rs",
+      "status": "PASS"
+    },
+    {
+      "cargo_args": "test --locked -p native-assets --example compose_surface",
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "cargo_args": "clippy --locked -p native-assets --example compose_surface -- -D warnings",
+      "status": "PASS"
+    },
+    {
+      "cargo_args": "test --locked -p native-assets --lib surface_encoder::tests::qa_surface_fixtures -- --ignored --exact",
+      "passed": 1,
+      "failed": 0,
+      "inputs": [
+        "composed walker",
+        "generated control pair"
+      ]
+    }
+  ],
+  "walker": {
+    "fixture": "tools/qa/preview_fixture.py --rig walker --ordinal 0",
+    "output_prefix": "content030-c0248df7",
+    "generation": "bfd2c6d7d6d77b980a92a78ba6b697a6b1824165ed3f5c2e480aae75cbba0cef",
+    "uv_sha256": "5346374400626ecef6ed577840f02772a113dd8d6a8a01e14b6233ceebb96fd4",
+    "original_files_verified_unchanged": 9,
+    "input_hashes": {
+      "base.raw": "2120244fe477390400fb679dca3ccb97ae140f5a17b43f87a96b93b5d88a789d",
+      "lower.raw": "df79a21d30c7137fbb949445ec7411d772f1b065dc8d4fdbadfb93cf03829411",
+      "positions.bin": "75585cdc56764183350106181e7e8e32acd8b785b91025e51c6661e68101a60b",
+      "upper.raw": "5b437db0d8838e5dffe96c661485b41ff573beb6704ec6fb9d98cc2b151e2f87"
+    },
+    "plain": {
+      "colour_sha256": "734ce93107f46858fbd430f54bfd3a389af3e8e225f13a789ab73def4d6e2abb",
+      "image_sha256": "c9920044dd088d8e09fde86446062ff6dcf2b6c16c326669e7e12c5341b4c57f",
+      "width": 8,
+      "height": 4,
+      "layers": 0
+    },
+    "two_layers": {
+      "colour_sha256": "4f3393cc804ad52130f479d52b9cfc39c08cfd8908608facdd7da06dbeeefc37",
+      "image_sha256": "9797989aaa80c970e2cf32de56618c7bb71d9294e55213e4be8e88ec0c44d54d",
+      "width": 8,
+      "height": 4,
+      "layers": 2
+    },
+    "file_bytes": 248,
+    "plain_matches_generated_colour": true,
+    "two_layer_runs_byte_identical": 2,
+    "decoded_validated_reencoded_byte_identical": true,
+    "existing_file_rejected": "AlreadyExists",
+    "two_mesh_input_rejected": true
+  },
+  "limits": {
+    "max_overlays": 4,
+    "max_total_raw_bytes": 33554432,
+    "mesh_count": 1
+  },
+  "not_run_locally": [
+    "Unix-only symlink test",
+    "workspace checks (GitHub CI)",
+    "client preview and GPU",
+    "original game assets or shader comparison"
+  ]
+}

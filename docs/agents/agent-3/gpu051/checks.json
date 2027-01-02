@@ -1,0 +1,105 @@
+{
+  "task": "GPU-051",
+  "date": "2026-12-18",
+  "foundation": "a27c17283b677ba630167a6fa81b0d9e473094a0b1828f1fc4ab30089ba5642d",
+  "profile": "Windows test, native-client integration test held_parts only",
+  "index_sha256": "f17ac8456f938e6ca10358fcc1a65a5e0179a2e8f7dd0d0ef9c517ac5b677b3b",
+  "static": {
+    "vertices": 47452,
+    "indices": 105294,
+    "instances": 481,
+    "bytes": 3370932,
+    "sha256": "b56090fcedda148eed61b79a48c765c3b5e0c6c474a44f5c1a60135f259db85a",
+    "tool_sha256": "8fe1c4893faf7a38226d36fc543676c388d3995108dfe5bf42e722532ce20f9c"
+  },
+  "oracle": {
+    "frames": 65431,
+    "points": 23135154,
+    "keys": 21992,
+    "midpoints": 21635,
+    "fractional": 21635,
+    "rest": 169,
+    "all_actions": 357,
+    "can_points": 124254,
+    "left_points": 5048187,
+    "bytes": 556225171,
+    "sha256": "ff6918ebe844266c340bd3cf02c90512b54f89331ca697662cc0f91c4c0f3abf",
+    "generator": "74238699a6ca5649b79f43103c801ec9e6fac4e71868cc510bbfcc5a84addcc9"
+  },
+  "verified": {
+    "items": 169,
+    "selective_loads": 169,
+    "clip_slots": 358,
+    "active": 357,
+    "bound": 908,
+    "unbound": 60,
+    "affected_ids": 24,
+    "left_hook": 16,
+    "unique_models": 168,
+    "meshes": 291,
+    "materials": 140,
+    "textures": 119,
+    "unique_clips": 78,
+    "files": 657,
+    "input_bytes": 13332272,
+    "selectors_matching_at_fraction": 357
+  },
+  "error_m": {
+    "tolerance": 2e-05,
+    "max_abs": 1.8948865321277708e-07,
+    "id": 81,
+    "action": "Use",
+    "tick60": 141.0,
+    "vertex": 505,
+    "component": "X",
+    "can_13": 1.1803644617280895e-07,
+    "left": 1.8676479796031487e-07
+  },
+  "budget": {
+    "retained_limit": 33554432,
+    "full_charge": 7239112,
+    "max_one_charge": 761759,
+    "max_one_id": 79,
+    "file_limit": 1048576,
+    "declared_package_limit": 67108864,
+    "pose_matrix_stack": 4096,
+    "retained_excludes": [
+      "parser and loader scratch",
+      "allocator metadata",
+      "caller output",
+      "reference fixture"
+    ]
+  },
+  "measurements": {
+    "full_load_ms": [
+      6268.713,
+      746.0885
+    ],
+    "conditions": "Two debug test runs. No cache control, no performance claim."
+  },
+  "commands": [
+    "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
+    "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs fmt --all -- --check",
+    "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs clippy --locked -p native-client --test held_parts -- -D warnings",
+    "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs test --locked -p native-client --test held_parts",
+    "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs test --locked -p native-client --test held_parts -- --ignored --exact held_parts::tests::local_reference --nocapture"
+  ],
+  "local_results": {
+    "fmt": "pass",
+    "clippy": "pass",
+    "ordinary_pass": 9,
+    "ignored_in_ordinary": 1,
+    "explicit_reference_pass": 1
+  },
+  "local_not_run": [
+    "Unix symlink test",
+    "workspace tests",
+    "release build",
+    "client",
+    "original game",
+    "GPU",
+    "audio",
+    "frame allocation instrumentation",
+    "live visual parity"
+  ]
+}

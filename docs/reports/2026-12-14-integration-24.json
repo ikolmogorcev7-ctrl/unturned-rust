@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "task": "INT024",
+  "date": "2026-12-14",
+  "assigned_base": "ac86f990013703830d58724de6a8b633368d27adb3d526249bb99baeacd985f4",
+  "source_commit": "09ad2216d2f8830eb63d917eab9ada696843d028ac4c9583cd4b7705ca271f4b",
+  "tree": "cc7e5bcb52e55108f1e4f7f78c906238aa162352d153dcb9ea5d8b38a1bec1c3",
+  "candidate": "7538e6d6398bc7015477ef7b1b0f41f7b1f008a624cb5edb4df2843624b61355",
+  "integrations": [
+    {
+      "pr": 49,
+      "task": "CONTENT-024",
+      "base": "ac86f990013703830d58724de6a8b633368d27adb3d526249bb99baeacd985f4",
+      "head": "62f638358ab9c375b22120c00550e742e0baa37a2ed6cfaa36ebaaa428281afe",
+      "merge": "6f8d8495331a1dc2cf34329888eecaeed4797aed9464e4d8dcfb7b970a5dd836",
+      "tree": "55acb45a5b8ba871b2dc23717008544a60ede97b58c9172c7323ec7b7491413f",
+      "worker_ci": 49133706655,
+      "ready_ci": 49151001064,
+      "runs": [
+        49151715574,
+        49151710415
+      ]
+    },
+    {
+      "pr": 48,
+      "task": "GPU-025",
+      "base": "6f8d8495331a1dc2cf34329888eecaeed4797aed9464e4d8dcfb7b970a5dd836",
+      "head": "5e42541d27e877e2ae824323b47eb92dea02b18b02d9c847956c62de0fb36bba",
+      "merge": "09ad2216d2f8830eb63d917eab9ada696843d028ac4c9583cd4b7705ca271f4b",
+      "tree": "cc7e5bcb52e55108f1e4f7f78c906238aa162352d153dcb9ea5d8b38a1bec1c3",
+      "worker_ci": 49132083711,
+      "ready_ci": 49152467928,
+      "runs": [
+        49153028422,
+        49153020877
+      ]
+    }
+  ],
+  "run_order": [
+    "pull_request",
+    "push"
+  ],
+  "local": {
+    "rotation_keys": 11,
+    "lod_pose": 3,
+    "scope_files_per_worker": 6,
+    "commands": [
+      "tools/dev.ps1 -Agent 1 -Jobs 3 -CargoArgs @('test','--locked','-p','native-assets','--no-default-features','--lib','rotation_keys::')",
+      "tools/dev.ps1 -Agent 1 -Jobs 3 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::character_framing::gpu_tests::lod_pose::')"
+    ]
+  },
+  "limits": [
+    "CPU only. Test meshes, explicit swap, no distance selection.",
+    "Rotation key validation and hemisphere alignment only. No source runtime pose verified."
+  ]
+}

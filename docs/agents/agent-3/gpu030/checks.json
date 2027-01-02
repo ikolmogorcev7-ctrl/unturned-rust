@@ -1,0 +1,203 @@
+{
+  "task": "GPU-030",
+  "base": "39d93af303a26a8c9f48a20d4f8ee9c64e0daa2d3e716740a13bfd93aedb0c49",
+  "initial_clean_head": "d9ec5a64c5dba09bbf538a2be85413d9c04ae52aba3f6f7f39ec686ceac5e7b5",
+  "verified_source": "6507ab6e23018d041da1264369d8ef352ba1f8931ca8968d6b8ed354b0f0bca8",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "published_base_ci": {
+    "pull_request": 49486636013,
+    "push": 49486627732
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "focused": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_light::')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "ownership": "tools/check-ownership.ps1 -BaseRef 39d93af303a26a8c9f48a20d4f8ee9c64e0daa2d3e716740a13bfd93aedb0c49 -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-030'",
+    "whitespace": "git diff --check 39d93af303a26a8c9f48a20d4f8ee9c64e0daa2d3e716740a13bfd93aedb0c49 HEAD"
+  },
+  "local_outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu030",
+  "shader": {
+    "path": "crates/client/src/renderer/character_surface_lit.wgsl",
+    "utf8_lf_sha256": "482d84afe685c60c65f7e554c4619f675315950ccf4da0c3d13e6419b678ba95",
+    "source_declarations": "PASS",
+    "push_bytes": 80,
+    "offset64": "direction toward light, transformed by Ry(+yaw), then ambient at byte 76",
+    "orientation": "cross(dpdy(local_position), dpdx(local_position)), RH projection, Naga clip-Y inversion, positive-height viewport",
+    "naga": "NOT RUN. Naga 27.0.3 is only a build dependency. Registration in build.rs and validation assigned to lead.",
+    "vulkan": "NOT RUN. No renderer path selects this shader before integration."
+  },
+  "cpu": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0,
+    "lighting_variants": 11,
+    "orders_per_triangle": 6,
+    "controls_per_order": 9,
+    "total_comparisons": 594,
+    "normal_distance_below": 0.00003,
+    "gain_absolute_error_below": 0.00003,
+    "rounded_rgb_max_error": 0,
+    "screen_barycentrics_above": 0.1,
+    "invalid_inputs": [
+      "zero direction",
+      "NaN and either infinity in each direction component, ambient and yaw",
+      "ambient below 0 or above 1"
+    ],
+    "degenerate_reference": [
+      "zero derivative",
+      "parallel derivatives",
+      "subnormal or overflowing squared length",
+      "NaN derivative"
+    ]
+  },
+  "future_capture": {
+    "extent": [320,240],
+    "vertical_fov_degrees": 65,
+    "target_and_feet": [0,0,0],
+    "up": [0,1,0],
+    "eye": [0,0,5],
+    "pixels_x_inclusive": [159,161],
+    "pixels_y_inclusive": [119,121],
+    "texture_rgba8_srgb": [200,112,8,255],
+    "constant_uv": [0.5,0.5],
+    "proposed_gpu_rgb_tolerance": 1,
+    "alpha": 255,
+    "triangles": {
+      "F": [
+        [-1,-0.75,0],
+        [1,-0.75,0],
+        [0,0.75,0]
+      ],
+      "S": [
+        [-1,-0.75,0.75],
+        [1,-0.75,-0.75],
+        [0,0.75,0]
+      ],
+      "B": [
+        [-1,-0.75,0.75],
+        [1,-0.75,-0.75],
+        [0,0.75,2.5]
+      ]
+    },
+    "turn_radians": 0.6435011087932844,
+    "L": [0.6,0,0.8],
+    "columns": ["triangle","yaw_multiple_of_atan_0.75","eye_z","direction","ambient","gain","expected_srgb8"],
+    "rows": [
+      [
+        "F",
+        0,
+        5,
+        "L",
+        0.25,
+        0.85,
+        [186,104,7]
+      ],
+      [
+        "F",
+        1,
+        5,
+        "L",
+        0.25,
+        0.46,
+        [141,77,4]
+      ],
+      [
+        "F",
+        -1,
+        5,
+        "L",
+        0.25,
+        1,
+        [200,112,8]
+      ],
+      [
+        "S",
+        0,
+        5,
+        "L",
+        0.25,
+        1,
+        [200,112,8]
+      ],
+      [
+        "B",
+        0,
+        5,
+        "L",
+        0.25,
+        0.7,
+        [170,95,6]
+      ],
+      [
+        "B",
+        0,
+        5,
+        "-Y",
+        0.25,
+        0.85,
+        [186,104,7]
+      ],
+      [
+        "F",
+        0,
+        -5,
+        "+Z",
+        0.25,
+        0.25,
+        [106,57,2]
+      ],
+      [
+        "F",
+        0,
+        5,
+        "-Z",
+        0,
+        0,
+        [0,0,0]
+      ],
+      [
+        "F",
+        0,
+        5,
+        "-Z",
+        0.25,
+        0.25,
+        [106,57,2]
+      ],
+      [
+        "F",
+        0,
+        5,
+        "-Z",
+        1,
+        1,
+        [200,112,8]
+      ],
+      [
+        "F",
+        0,
+        5,
+        "+X",
+        0.25,
+        0.25,
+        [106,57,2]
+      ]
+    ]
+  },
+  "other_not_run": ["Steam, SDK and game assets","user build","performance and original appearance"],
+  "local_suite": {
+    "fmt": "PASS",
+    "clippy_strict": "PASS",
+    "workspace": {
+      "passed": 1640,
+      "failed": 0,
+      "ignored": 72,
+      "filtered": 0,
+      "suites": 39
+    },
+    "release": "PASS"
+  }
+}

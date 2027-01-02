@@ -1,0 +1,224 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "CHAR-RIG001B2B2B",
+  "status": "ACCEPTED",
+  "source_commit": "d154d6bc4602df6094305469465558c98600a036e3d88c1a82168ca4906bd540",
+  "source_tree": "d8a2a8bfff849d4ae6cd64a42fab4307992cc46dd57e04ab3dbf795136cfe714",
+  "base": "2bfd7115928bcb8abc51dfd7fcd8b3fb62b74d282a3ac33a2c3c4d58c91b3289",
+  "result": "Feature-gated from_live_pair and offline write_original_position_cache use SAME privately admitted pair. Complete borrowed preflight precedes any target numeric reservation. UPOSCHR1 source bits remain unchanged; safe bounded stream create-new publication preserves JSON pretty+LF.",
+  "changes": [
+    "rig_source position_cache producer/view/preflight/payload/budget and private fixtures/tests",
+    "position_cache_io offline wrapper",
+    "source_io save_new_with factoring plus original-spelling output check before platform normalization",
+    "original_position_cache explicit D-owned opt-in/path guards",
+    "LIVE_POSITION_CACHE_EXPORT_V1 contract"
+  ],
+  "checks": {
+    "ordinary_passes": 1291,
+    "unique_names": 1153,
+    "reused_names": 138,
+    "ignored": 49,
+    "new_unique_tests": 49,
+    "new_exporter": 38,
+    "new_source_IO": 4,
+    "new_wrapper": 2,
+    "new_original_guard": 5,
+    "no_default_lib": 194,
+    "fmt": "PASS",
+    "clippy": "PASS workspace/all-targets/locked/-Dwarnings 25.79s",
+    "release": "PASS",
+    "standalone_no_default_check": "PASS",
+    "normal_dependency_tree": "PASS no engine/unity/lzma/glam",
+    "GPU_gameplay_audio": "NOT RUN, unchanged paths",
+    "runs": [
+      {
+        "name": "fmt-final",
+        "exit_code": 0,
+        "wall_seconds": 1.9110211,
+        "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-fmt-final.log",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "workspace",
+        "exit_code": 0,
+        "wall_seconds": 281.6673481,
+        "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-workspace.log",
+        "bytes": 154545,
+        "sha256": "8429f751efe58f798e67f61c4cb9cd17a9f14c9f33e9451d27f477f8491d1606"
+      },
+      {
+        "name": "no-default",
+        "exit_code": 0,
+        "wall_seconds": 28.7753369,
+        "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-no-default.log",
+        "bytes": 20488,
+        "sha256": "814c1ddd624a4edf916beab3b82aa8dac221ce16065fb5b1bf4f2fde7d50056f"
+      },
+      {
+        "name": "no-default-check",
+        "exit_code": 0,
+        "wall_seconds": 3.6225737,
+        "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-no-default-check.log",
+        "bytes": 145,
+        "sha256": "1d5bf14b817c796974f17c81c00e29bae7bae5ff42e9528ca655b30c8833b10c"
+      },
+      {
+        "name": "dependency-tree",
+        "exit_code": 0,
+        "wall_seconds": 0.1889987,
+        "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-dependency-tree.log",
+        "bytes": 1453,
+        "sha256": "dc77e9cb4107d62086e525b52097894b15fdfa305b3d893eb9b9bc2f3cd66cad"
+      },
+      {
+        "name": "release",
+        "exit_code": 0,
+        "wall_seconds": 139.0150672,
+        "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-release.log",
+        "bytes": 208,
+        "sha256": "b62bfa42a168b35e499413836d65e77a147d8824f328395bef58c8cfbd8fdd86"
+      }
+    ],
+    "clippy_log": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-clippy-first.log",
+      "bytes": 218,
+      "sha256": "9ed8b0767ede39d18b07654df5b9f53aa709413821e245bda1c2c1d9ff7446f7"
+    }
+  },
+  "original": {
+    "test_seconds": 157.65,
+    "wall_seconds": 165.4044532,
+    "metadata": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-original-v1.json",
+      "bytes": 1469,
+      "sha256": "e6971188f584cbc8d1170863f035c98c97c1dcb4ee83e31ccd56e51d9f8acbe2"
+    },
+    "log": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-original-v1.log",
+      "bytes": 578,
+      "sha256": "9709057fff1c5dff6d63061a385927980d79fc7744744b30d4030a7e956f2cf3"
+    },
+    "result": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-original-v1-result.json",
+      "bytes": 56,
+      "sha256": "cc0007cbbea923e38469a53942ba5360074b830e82c7fa7ce26c796b7c0cf1f7"
+    },
+    "two_independent_imports": true,
+    "source_and_projection": {
+      "C010_unchanged": true,
+      "C012_unchanged": true,
+      "authored_pairs": 1680,
+      "cache_file_bytes": 37304,
+      "cache_file_sha256": "aac272d1c4bc62186a4f5e8eaee85837503dcb07835d1fbabd17773fcfb81145",
+      "cache_load": "CacheValidated + ExpectedKeyMatched; not persisted source authority",
+      "generation": "434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239",
+      "generation_label": "Canonical UPOSCHR1 content generation; not persisted source authority",
+      "indices": 1830,
+      "native_GPU_client_pose_appearance": "NOT RUN",
+      "nodes": 30,
+      "repeat_equal": true,
+      "roundtrip_equal": true,
+      "skins": 2,
+      "source_admission": "FreshSourceAdmitted during the two live imports only",
+      "source_unchanged": true,
+      "sources": [
+        {
+          "bytes": 64059360,
+          "path": "Unturned_Data/resources.assets",
+          "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428"
+        },
+        {
+          "bytes": 910192,
+          "path": "Unturned_Data/globalgamemanagers.assets",
+          "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed"
+        },
+        {
+          "bytes": 348012,
+          "path": "Unturned_Data/globalgamemanagers",
+          "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85"
+        },
+        {
+          "bytes": 117317144,
+          "path": "Bundles/core.masterbundle",
+          "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf"
+        }
+      ],
+      "task": "CHAR-RIG001B2B2B",
+      "vertices": 652
+    },
+    "cache_path": "D:/UnturnedRust/agents/agent-1/cache/character-export-b2b2b-v1.bin",
+    "numeric_arrays": "In RAM/local D binary only, never committed",
+    "cache_file_bytes": 37304,
+    "cache_file_sha256": "aac272d1c4bc62186a4f5e8eaee85837503dcb07835d1fbabd17773fcfb81145",
+    "generation": "434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239",
+    "C010_baseline": "int010-character-root-v1.json",
+    "C012_baseline": "int012-character-root-v1.json",
+    "all_live_graph_manifest_geometry_submesh_bits": "Checked against actual pair before deterministic repeat/reload",
+    "source_count": 4,
+    "source_bytes": 182634708
+  },
+  "budgets": {
+    "file_bytes": 8388608,
+    "numeric_bytes": 8388608,
+    "retained_explicit_capacity_bytes": 10485760,
+    "aggregate_string_capacity_bytes": 65536,
+    "individual_string_bytes": 1024,
+    "numeric_formula": "44G + sum(68P+12V+8VN+4I+36S)",
+    "file_formula": "160+44Sources+112G+153Skins+strings+numeric",
+    "copy_policy": "Both skins/full preflight before target Ledger; fallible exact reserves/request-before-reserve/actual capacity recheck; final DTO moved into unchanged cache try_new",
+    "source_vs_target": "Live source buffers coexist separately; no RSS/allocator/total process peak claim"
+  },
+  "review": {
+    "verdict": "No open P1/P2",
+    "file": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\B2B2B-exporter-independent-review.md",
+      "bytes": 23825,
+      "sha256": "1b43f74d24e5e21cf53b5fb4b4ac056371fe9a6aac70d1004be4758588907f1c"
+    },
+    "fixed_before_original": [
+      "Original test receipt formerly allowed arbitrary D path; all mutable test paths now canonical Agent1 runtime/outside source, new distinct outputs, raw spelling and final parent checks",
+      "New source_io test caught Windows ambiguous filename normalization; original spelling now checked before absolute normalization"
+    ],
+    "lint_fix": "chunks_exact(2) changed to as_chunks::<2>().0 after exact64hex admission; no waivers"
+  },
+  "CI": {
+    "PR_run": 48984271836,
+    "PR_jobs": [
+      150664022111,
+      150664062944,
+      150664062981,
+      150664063001
+    ],
+    "PR_status": "SUCCESS4/4 exact head",
+    "push_run": 48984267346,
+    "push_jobs": [
+      150664008443,
+      150664008676,
+      150664008814
+    ],
+    "push_status": "Rust3 SUCCESS; ownership150664010142 skipped"
+  },
+  "evidence": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-export-local-checks.json",
+      "bytes": 1898,
+      "sha256": "bcc71b6ccb931548d6d598f6e3ea9c8a911c7cecd9e8bf40405f1f1c88811513"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\B2B2B-live-export-plan.md",
+      "bytes": 16359,
+      "sha256": "cb15cff717fc60cedde131e2515244f2787c56435d6b24b4583c0fd8d540aa6d"
+    }
+  ],
+  "boundaries": [
+    "Cache integrity is not source authority; FreshSourceAdmitted refers only to the actual live producer",
+    "C012 omitted normal/tangent/color/UV/curves remain provenance-only",
+    "Source Z+/raw winding/N2 preserved; no native conversion or fixed4 padding",
+    "Serialized defaults before runtime; no original renderer frame/pose/evaluator/effective clothing/material/normal parity",
+    "Normal client bridge and first original diagnostic draw not implemented",
+    "No GPU/FPS/VRAM claim; Desktop/main/PR1 unchanged"
+  ],
+  "next": "B2B2C used early normal-client CPU bridge before window/audio/Vulkan; source-space conversion exactly once; private both-SkinOutputs one-shot success boundary"
+}

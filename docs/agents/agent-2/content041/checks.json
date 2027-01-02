@@ -1,0 +1,377 @@
+{
+  "task": "CONTENT-041",
+  "branch": "codex/agent-2-content",
+  "base": "2bc85482c90e5f8a9c2c3e37f2cdb175db93a148342a2bcdd92d48e2b278af77",
+  "analysis_base": "b25ddf7b85fd26a3c866091b58adb395820e8879e8f9a22ddd04f7c88925a896",
+  "pre_sync_head": "4ca057e177c05988bf6a69408b876341bcdc7b9015a5be03435e5efd74c4cb77",
+  "scope": "SDK metadata and CPU measurements, no profile export",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "files": {
+      "Assets/Game/Sources/Models/Characters/Viewmodel/Model_0.fbx": {
+        "bytes": 54124,
+        "git_blob": "1f6d131633f4ab81c15ef36067e962530273dae9",
+        "sha256": "3e7aeee2c526a97d9f030ce707cb4392e4c7b3ef970b6114500417ff12b9fbb0"
+      },
+      "Assets/Game/Sources/Models/Characters/Viewmodel/Model_0.fbx.meta": {
+        "bytes": 7435,
+        "git_blob": "0889d1039decf7c5326a99953dbcbf67f9a728ec",
+        "sha256": "0620ca97f31f122bba2e994454df419fa1a37c133de73d12f4b19efd711b5684"
+      },
+      "Assets/Resources/Characters/Player_Server.prefab": {
+        "bytes": 93304,
+        "git_blob": "84b1e07350adb1120d2e1d15d92ae113731ee9fa",
+        "sha256": "406204c13dc40e947653114b4a7694a87f400addf17804cd28082808db2410aa"
+      },
+      "Assets/Game/Sources/Models/Characters/Human/Model_0.fbx": {
+        "bytes": 61420,
+        "git_blob": "59e3454438fc4ffe6be1fc4833de2ede48041e3b",
+        "sha256": "f192dcad4d89effddea5aa9313bbd3097fc56d62a1cb6dc2d3c18fecea1b3be7"
+      },
+      "Assets/Resources/Characters/Player_Client.prefab": {
+        "bytes": 49107,
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Idle/Animation.fbx": {
+        "bytes": 657539,
+        "git_blob": "e0ed979bd05e221a720ee383ece84728890e21ed",
+        "sha256": "b67ca62e0e4e150bfee522e05d3de46b7c70df38c4b95a0b082d294c00d89da6"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Idle/Animation.fbx.meta": {
+        "bytes": 25385,
+        "git_blob": "1e6e326085bea06c7c62d6a56c2fdaaa18f21edc",
+        "sha256": "e6f2b5cf21722acc492f4e5b9ed7842cf5aff688866c8277fef57c8b5270be5e"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx": {
+        "bytes": 481249,
+        "git_blob": "be0f26446aa8b5354b2f49646f081834936fa63d",
+        "sha256": "59148393ff1c40e45389d7d7c2bf640f1a6fbcc6edf88148849d7bf58ba312b4"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx.meta": {
+        "bytes": 16828,
+        "git_blob": "1435d3b507bfb287c50ac91b9cd77d4dcd194db2",
+        "sha256": "ed4ab1a4c6f34f1325b721fe1c13bf1d7975df399f5eadb5f9768c8b299ff011"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx": {
+        "bytes": 646194,
+        "git_blob": "5db07a989a433600b4fce252fe21a096869f52ca",
+        "sha256": "b1f2c4bb1a5816a7164e30b0af16470690f8c08ae3644d853df83d0ff856d685"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx.meta": {
+        "bytes": 23025,
+        "git_blob": "884fe7b5e2472f1ba5b46a04dbcc8b6d1ea786f3",
+        "sha256": "8214e5476e01cf305b3ee70e0d7cc86eb6fa256626edb4eee29d45e8193f722b"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs": {
+        "bytes": 58318,
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs": {
+        "bytes": 4470,
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerClothing.cs": {
+        "bytes": 63702,
+        "git_blob": "97f4d6aa393d0df40ccf2737a977db082a6e441d",
+        "sha256": "b0666f657353e341c19b70132e1cd591da80ccd3b34fbdd6654640b2458e12ff"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Characters/HumanClothes.cs": {
+        "bytes": 43350,
+        "git_blob": "5ceae647b70a7151a0455972decd9dcf30ea398e",
+        "sha256": "d0916fbff6fcc5f2737de18034f0cb83ee8ef8e90714c76ce54705654354755b"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs": {
+        "bytes": 65584,
+        "git_blob": "f89eded9f5d63d5675399fdf2e7b9d95762fc6d1",
+        "sha256": "6838fa258990bc277c2bd9a7d28cff199472e546d9109fd711729b09033de7b5"
+      }
+    }
+  },
+  "third_generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+  "viewmodel": {
+    "renderer": 13700002,
+    "owner": 100076,
+    "mesh_file_id": 4300006,
+    "mesh_guid": "aab4b21c264ea814ab5ae2dd5ff7bcd5",
+    "fbx_geometry_id": 419533638,
+    "root_bone": 400070,
+    "skull": 400056,
+    "viewmodel_camera": 400004,
+    "animation": 11100002,
+    "matched_animation_references": 28,
+    "matched_animation_targets": 17,
+    "matched_extra_hook": 1,
+    "clusters": 16,
+    "nonempty_clusters": 5,
+    "max_influences": 2,
+    "control_points": 82,
+    "split_vertices": 138,
+    "oriented_quads": 72,
+    "triangle_indices": 432,
+    "uv_degenerate_triangles": 0,
+    "per_side": {
+      "points": 41,
+      "vertices": 69,
+      "quads": 36,
+      "open_edges": 8,
+      "by_weight": {
+        "spine": 8,
+        "spine_arm": 8,
+        "arm_hand": 8,
+        "hand": 17
+      },
+      "hand_end_points": 9
+    },
+    "third_skin_ordinal": 0,
+    "third_vertices_matched": 138,
+    "third_index_min": 10,
+    "third_index_max": 410,
+    "third_indices_strictly_increasing": true,
+    "bind_max_abs": 7.942062082294532e-8,
+    "neutral_max_abs": 2.2863625715819139e-7,
+    "sha256": {
+      "point_uv_pairs": "f87d2aee0cb72d39e3ebb290a77137cd193e2849887473788eae24c038826635",
+      "xyz_unity": "3b28e7f1ae9afbe8b2f383da65a04bdb8fb5daf4ef2dbcb8d284e5cb12573e66",
+      "uv_top": "f383d91996ef416b5563b42fcfb66c54fb18308b47cd5d4a13fabc3647d55757",
+      "triangle_indices": "d105450896f0f0ad8a1a1fbb9ec32e6570f6acd6cd572969d829c0fa0baf178b",
+      "third_indices": "b84f87a3e1e9847c7ed8a5bf591256992ed652938c913593daf8ad3c1e83b150"
+    }
+  },
+  "measurement": {
+    "space": "Skull local, Unity, metres",
+    "sides": [
+      "Left",
+      "Right"
+    ],
+    "rate_hz": 60,
+    "step_ticks": 0.5,
+    "samples": 1302,
+    "comparison_limit_m": 0.00001,
+    "gesture_base": "Idle_Stand",
+    "weight": 1,
+    "phase": "from zero, base wraps, last sample is curve endpoint",
+    "local_repeats": 2,
+    "receipt_sha256": "6bbf513a807a40c3068c6c3f02eae0bc6c85bb840d2c2f32804c0d0d7d80c088",
+    "local_script_sha256": {
+      "inspect_vm.py": "53ba755a5d59c55e79159cc07924a739b9a8dda823bf8a4dd4848b024066995a",
+      "rig.py": "b24bd4aa5172f58f2fb9d5d15d6afc7736469135e3e77b7a21e8a848c6963151",
+      "motions_vm.py": "2dcc468a52560ead0989dff4334c5421c5803cdd1b24f58c0998633fbdcf27fc",
+      "measure_vm.py": "14f37c134d8e1e4494bd0c20e92bd744d19bf7c721aa6d5984d22906224ecdf0"
+    }
+  },
+  "clips": [
+    {
+      "take": "Idle_Stand",
+      "slot": 0,
+      "file_id": 7400008,
+      "clip_sha256": "0087b53281829f773aac2cbb89fb39efb780b266b0402cd828dfa64636d1c680",
+      "duration_ticks": 118,
+      "gesture_roots_third": [],
+      "animated_nodes_in_mask": 17,
+      "samples": 237,
+      "max_vertex_delta_m": 7.483899449617819e-8,
+      "max_hand_hook_delta_m": 7.716606968662636e-8,
+      "mid_tick": 59,
+      "mid_hand_distance_m": [
+        0.645604,
+        0.639582
+      ],
+      "mid_end_distance_m": [
+        0.926164,
+        0.928133
+      ],
+      "reference_sha256": "ac51f96266803874000e9e216db7140630b67c6470ef5c964d71d429f3710fb0"
+    },
+    {
+      "take": "Gesture_Wave",
+      "slot": 19,
+      "file_id": 7400008,
+      "clip_sha256": "058f34d441408bd1e0311471a03f7755bcfd929b3e188aa0121ca266054eb4c2",
+      "duration_ticks": 78,
+      "gesture_roots_third": [
+        12,
+        13,
+        14
+      ],
+      "animated_nodes_in_mask": 9,
+      "samples": 157,
+      "max_vertex_delta_m": 0.0000049488832644874645,
+      "max_hand_hook_delta_m": 0.000005064871361287637,
+      "mid_tick": 39,
+      "mid_hand_distance_m": [
+        0.640566,
+        0.543604
+      ],
+      "mid_end_distance_m": [
+        0.945846,
+        0.81658
+      ],
+      "reference_sha256": "99680132a004d00dfca9445f78aaaf03390cf9b46fd801b261ab9e962fead33f",
+      "omit_root_mid_max_vertex_delta_m": {
+        "12": [
+          0.0413582284203448,
+          0
+        ],
+        "13": [
+          0,
+          1.5716188282042476
+        ],
+        "14": [
+          0.3469279321608579,
+          0.29570954938546523
+        ]
+      },
+      "alternate_base_mid_end_delta_m": {
+        "climb_idle": [
+          0,
+          0
+        ],
+        "climb_move": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "take": "Gesture_Point",
+      "slot": 18,
+      "file_id": 7400010,
+      "clip_sha256": "862393dfb6953eea0d46f7c9abfcfb92b645534a7b3fe67176ef410cd728c7f9",
+      "duration_ticks": 118,
+      "gesture_roots_third": [
+        13
+      ],
+      "animated_nodes_in_mask": 4,
+      "samples": 237,
+      "max_vertex_delta_m": 0.0000013749917041501221,
+      "max_hand_hook_delta_m": 0.000001405624239277217,
+      "mid_tick": 59,
+      "mid_hand_distance_m": [
+        0.645604,
+        0.517844
+      ],
+      "mid_end_distance_m": [
+        0.926164,
+        0.826913
+      ],
+      "reference_sha256": "464ed2af3191a09a654ba50a79c8d1cea712485664c8bcc9211733946a8b7df7",
+      "omit_root_mid_max_vertex_delta_m": {
+        "13": [
+          0,
+          1.308167462321973
+        ]
+      },
+      "alternate_base_mid_end_delta_m": {
+        "climb_idle": [
+          1.3320916482717675,
+          0
+        ],
+        "climb_move": [
+          1.2901158138163418,
+          0
+        ]
+      }
+    },
+    {
+      "take": "Gesture_Facepalm",
+      "slot": 24,
+      "file_id": 7400018,
+      "clip_sha256": "e9ba073fe9500afb8705f56699b05bd9af7c84304f19b09f725abb58a00d8940",
+      "duration_ticks": 158,
+      "gesture_roots_third": [
+        13,
+        14
+      ],
+      "animated_nodes_in_mask": 5,
+      "samples": 317,
+      "max_vertex_delta_m": 0.0000010743983153430212,
+      "max_hand_hook_delta_m": 0.000001103157308229171,
+      "mid_tick": 79,
+      "mid_hand_distance_m": [
+        0.644813,
+        0.39934
+      ],
+      "mid_end_distance_m": [
+        0.922769,
+        0.637057
+      ],
+      "reference_sha256": "612a3072aeb13648bfde83bccd820950c1da93580fc4bad69211cc79ed05ed15",
+      "omit_root_mid_max_vertex_delta_m": {
+        "13": [
+          0,
+          1.4365887177291143
+        ],
+        "14": [
+          0.2513988174343323,
+          0.3493628127036186
+        ]
+      },
+      "alternate_base_mid_end_delta_m": {
+        "climb_idle": [
+          1.3322445933407832,
+          0
+        ],
+        "climb_move": [
+          1.5711756946866766,
+          0
+        ]
+      }
+    },
+    {
+      "take": "Idle_Climb",
+      "slot": 11,
+      "file_id": 7400000,
+      "clip_sha256": "68a7283179b2997600e20369d7c8e04e5c1c0d26e55bb5c12b69f19b00babff1",
+      "duration_ticks": 118,
+      "gesture_roots_third": [],
+      "animated_nodes_in_mask": 17,
+      "samples": 237,
+      "max_vertex_delta_m": 8.241830441464813e-8,
+      "max_hand_hook_delta_m": 8.936034259279695e-8,
+      "mid_tick": 59,
+      "mid_hand_distance_m": [
+        0.473032,
+        0.473032
+      ],
+      "mid_end_distance_m": [
+        0.724248,
+        0.724248
+      ],
+      "reference_sha256": "eed4f88d23c83203701d07eb7b247f859631b0be8b83c0eb84a04a6b1675bd57"
+    },
+    {
+      "take": "Move_Climb",
+      "slot": 13,
+      "file_id": 7400016,
+      "clip_sha256": "048b9e0503754e1d5d586e075c7efc3022618f828d086f5a7e5497ada8b6024e",
+      "duration_ticks": 58,
+      "gesture_roots_third": [],
+      "animated_nodes_in_mask": 17,
+      "samples": 117,
+      "max_vertex_delta_m": 2.0328158494309435e-7,
+      "max_hand_hook_delta_m": 1.712783184829568e-7,
+      "mid_tick": 29,
+      "mid_hand_distance_m": [
+        0.654727,
+        0.434104
+      ],
+      "mid_end_distance_m": [
+        0.98624,
+        0.669101
+      ],
+      "reference_sha256": "c465c2663260fd1d27b23effbd5724c435abb6071c75caa736113fa6c4ebe05d"
+    }
+  ],
+  "not_run": [
+    "Unity",
+    "GPU",
+    "client launch",
+    "outfit overrides",
+    "network",
+    "timing and memory benchmarks",
+    "new motion export"
+  ]
+}

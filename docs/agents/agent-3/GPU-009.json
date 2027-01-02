@@ -1,0 +1,78 @@
+{
+  "task": "GPU-009",
+  "date": "2026-12-11",
+  "base": "58f7bf7b5e1a3b274475b69a9151ce8644723edadd54b9a315d7e4e78ef031a7",
+  "implementation_head": "0950b42aa0a4d9560a6ae77b3be0eb10caafd2eb4095029ec96181b2a0c0dea6",
+  "scope": "test-only Rust BRDF1 + thin cfg(test) renderer export, no production pipeline change",
+  "source_manifest": "gpu009/SOURCE_MANIFEST.md",
+  "source_brdf_sha256": "abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054",
+  "source_utils_sha256": "933ebc67abe331d2120397b50323af034a2c8324db91505bbba140d4245f1dcc",
+  "source_version": "2022.3.62f3",
+  "source_changeset": "96770f904ca7",
+  "fixture_git_lf": {
+    "sha256": "b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87",
+    "bytes": 32978
+  },
+  "fixture_generated_crlf": {
+    "sha256": "6fc6e993069885940c90e18fb05eb8ec80d43d131c2a5aa1c860ba3e8559ad00",
+    "bytes": 33969
+  },
+  "numeric": {
+    "source_decimal_inv_pi": "0.31830988618",
+    "independent_cases": 28,
+    "trace_fields": 20,
+    "trace_components": 952,
+    "unique_test_functions": 8,
+    "max_tolerance_fraction": 4.178153824462475E-05,
+    "largest_absolute_path": "grazing-both/visibility",
+    "valid_boundaries": 26,
+    "tolerance_formula": "abs(actual-expected)<=absolute+relative*abs(expected)",
+    "unit_length_squared_tolerance": 1E-12,
+    "nonfinite_rejections": 66,
+    "range_rejections": 38,
+    "oracle_test_invocations": 16,
+    "invalid_unit_rejections": 15,
+    "relative_tolerance": 2E-10,
+    "max_absolute_error": 4.547473508864641E-13,
+    "source_decimal_pi": "3.14159265359",
+    "gpu008_projection_cases": 9,
+    "absolute_tolerance": 2E-10
+  },
+  "checks": {
+    "ff_only": "PASS",
+    "independent_decimal_recalculation": "PASS28/952/sourcehash5",
+    "independent_review": "APPROVE, no blockers",
+    "clippy_workspace_all_targets": "PASS",
+    "ownership_implementation_paths": 9,
+    "environment_probe": "PASS",
+    "workspace_lib_passed": 449,
+    "workspace_lib_ignored": 3,
+    "input_expected_tamper": "rejected PASS",
+    "combined_unit_passed": 585,
+    "source_include_hashes": 8,
+    "client_bin_unit_passed": 136,
+    "fmt": "PASS",
+    "release_workspace": "PASS",
+    "ownership_policy_cases": 40,
+    "client_bin_unit_ignored": 4
+  },
+  "not_run": [
+    "Unfiltered local workspace integration/CLI tests",
+    "Local ignored GPU/Vulkan/readback/frozen Tutorial",
+    "Original Unity/game/golden",
+    "Performance",
+    "Half/f32/FMA emulation",
+    "Future Standard shader execution"
+  ],
+  "remaining_inputs": [
+    "Root-owned controlled GPU branch/input/readback/tolerance contract",
+    "Installed exact pass/LOD/platform/BRDF manifest for original mapping",
+    "Verified texture payload/default/sampling/color rules",
+    "World basis/light uniform conversion and ambient/SH source inputs",
+    "Reproducible original lighting/golden witness"
+  ],
+  "gpu005_closed": false,
+  "ci": "Draft PR16 created; final exact-head CI result in PR, not local GPU proof",
+  "pr_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/16",
+  "pr_base_at_creation": "d4dad7efc5658cc28c75d5e60b3ff98052e1dc95565ca42a891c43f63c259da7"
+}

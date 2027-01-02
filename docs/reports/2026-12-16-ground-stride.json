@@ -1,0 +1,415 @@
+{
+  "schema": 1,
+  "task": "GROUND-STRIDE-001",
+  "date": "2026-12-16",
+  "commit": "a01eae22411ae103694d3e91dd11d690341e2a84a4d65322fd993374fb474df8",
+  "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+  "preview_sha256": "00ed3c516fea26bcd1e0807d23dfd686af9861e656e066a50ac404c1c146cf28",
+  "checks": {
+    "workspace_passed": 1824,
+    "workspace_ignored": 81,
+    "workspace_failed": 0,
+    "fmt": true,
+    "clippy_all_targets": true,
+    "controller_audio_cases": 8,
+    "measured_cases_per_mesh": 4,
+    "meshes": 2,
+    "ticks_per_case": 260,
+    "pose_samples": 2080,
+    "matching_ground_contact_foot_and_phase": 16,
+    "matched_traces": 3,
+    "trace_sha256": "4c207c70fb453a336867326591ddcdb9a96b4a2b0ed880255fb0f8a15709fe28"
+  },
+  "method": [
+    "The unignored test varies walk/run after a change of pace, release/hold after jump and unresolved/resolved sound sink. The opt-in CPU measurement uses a resolved sink. No audio device or rendering.",
+    "Player::step on the flat floor, no obstacles or sound contact bank, fixed 60 Hz simulation, yaw zero, movement along -Z. Start moving, change pace at tick 61 and jump at 121. In release cases drop motion and sprint on 122 and resume at 201.",
+    "Animation set controller on the same motion snapshot at alpha=1. For each foot use unique physical points along the bottom of the sole in the idle pose, excluding UV duplicates. Foot order is left then right. Each mesh uses its cache ordinal.",
+    "low_mm is the minimum Y relative to the floor. forward_mps is signed forward speed of the mean sole point over the preceding tick, including actual root displacement. Takeoff distance starts after the jump tick and includes the landing tick.",
+    "Recheck the 16 descending foot and phase pairs in 2026-12-16-ground-contact.json in steady windows. Digest covers only stride_probe lines of measure_stride, joined by LF without trailing LF. Use UNTURNED_GROUND_PREVIEW, UNTURNED_GROUND_SHA256 and the arrays below as UNTURNED_SOLES_JSON."
+  ],
+  "sole_indices": [
+    [
+      [
+        2,
+        3,
+        75,
+        76,
+        77,
+        78,
+        81,
+        89,
+        90
+      ],
+      [
+        24,
+        25,
+        59,
+        62,
+        65,
+        66,
+        69,
+        73,
+        74
+      ]
+    ],
+    [
+      [
+        2,
+        3,
+        65,
+        66
+      ],
+      [
+        24,
+        25,
+        48,
+        51
+      ]
+    ]
+  ],
+  "results": {
+    "airborne_inclusive": [
+      121,
+      153
+    ],
+    "airborne_step_requests": 0,
+    "land_requests_per_case": 1,
+    "land_tick": 154,
+    "cases": [
+      {
+        "transition": "run_to_walk",
+        "release": false,
+        "steps": [
+          18,
+          36,
+          54,
+          82,
+          110,
+          182,
+          210,
+          238
+        ],
+        "after_landing": 182,
+        "forward_m_from_takeoff_to_landing": 2.475,
+        "soles_by_mesh": [
+          {
+            "change": {
+              "low_mm": [
+                31.5,
+                2.5
+              ],
+              "forward_mps": [
+                8.515,
+                -0.623
+              ]
+            },
+            "land": {
+              "low_mm": [
+                -31.9,
+                -26.4
+              ],
+              "forward_mps": [
+                5.838,
+                3.048
+              ]
+            },
+            "next_step": {
+              "low_mm": [
+                -13.8,
+                -26.7
+              ],
+              "forward_mps": [
+                3.184,
+                5.692
+              ]
+            }
+          },
+          {
+            "change": {
+              "low_mm": [
+                29.2,
+                -3.7
+              ],
+              "forward_mps": [
+                8.503,
+                -0.624
+              ]
+            },
+            "land": {
+              "low_mm": [
+                -36.6,
+                -32.5
+              ],
+              "forward_mps": [
+                5.837,
+                3.048
+              ]
+            },
+            "next_step": {
+              "low_mm": [
+                -19.9,
+                -31.2
+              ],
+              "forward_mps": [
+                3.184,
+                5.691
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "transition": "run_to_walk",
+        "release": true,
+        "steps": [
+          18,
+          36,
+          54,
+          82,
+          110,
+          210,
+          238
+        ],
+        "after_landing": 210,
+        "forward_m_from_takeoff_to_landing": 2.163,
+        "soles_by_mesh": [
+          {
+            "change": {
+              "low_mm": [
+                31.5,
+                2.5
+              ],
+              "forward_mps": [
+                8.515,
+                -0.623
+              ]
+            },
+            "land": {
+              "low_mm": [
+                -12.0,
+                -15.0
+              ],
+              "forward_mps": [
+                3.4,
+                3.4
+              ]
+            },
+            "next_step": {
+              "low_mm": [
+                -35.4,
+                -11.8
+              ],
+              "forward_mps": [
+                3.812,
+                3.976
+              ]
+            }
+          },
+          {
+            "change": {
+              "low_mm": [
+                29.2,
+                -3.7
+              ],
+              "forward_mps": [
+                8.503,
+                -0.624
+              ]
+            },
+            "land": {
+              "low_mm": [
+                -5.9,
+                -8.9
+              ],
+              "forward_mps": [
+                3.4,
+                3.4
+              ]
+            },
+            "next_step": {
+              "low_mm": [
+                -40.7,
+                -18.0
+              ],
+              "forward_mps": [
+                3.813,
+                3.976
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "transition": "walk_to_run",
+        "release": false,
+        "steps": [
+          28,
+          56,
+          74,
+          92,
+          110,
+          172,
+          190,
+          208,
+          226,
+          244
+        ],
+        "after_landing": 172,
+        "forward_m_from_takeoff_to_landing": 3.85,
+        "soles_by_mesh": [
+          {
+            "change": {
+              "low_mm": [
+                -1.6,
+                -13.3
+              ],
+              "forward_mps": [
+                3.774,
+                9.398
+              ]
+            },
+            "land": {
+              "low_mm": [
+                12.3,
+                118.8
+              ],
+              "forward_mps": [
+                6.304,
+                7.434
+              ]
+            },
+            "next_step": {
+              "low_mm": [
+                123.0,
+                9.5
+              ],
+              "forward_mps": [
+                7.348,
+                6.438
+              ]
+            }
+          },
+          {
+            "change": {
+              "low_mm": [
+                -7.8,
+                -17.5
+              ],
+              "forward_mps": [
+                3.773,
+                9.395
+              ]
+            },
+            "land": {
+              "low_mm": [
+                18.1,
+                117.8
+              ],
+              "forward_mps": [
+                6.304,
+                7.432
+              ]
+            },
+            "next_step": {
+              "low_mm": [
+                122.1,
+                15.3
+              ],
+              "forward_mps": [
+                7.347,
+                6.437
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "transition": "walk_to_run",
+        "release": true,
+        "steps": [
+          28,
+          56,
+          74,
+          92,
+          110,
+          201,
+          219,
+          237,
+          255
+        ],
+        "after_landing": 201,
+        "forward_m_from_takeoff_to_landing": 3.538,
+        "soles_by_mesh": [
+          {
+            "change": {
+              "low_mm": [
+                -1.6,
+                -13.3
+              ],
+              "forward_mps": [
+                3.774,
+                9.398
+              ]
+            },
+            "land": {
+              "low_mm": [
+                -12.0,
+                -15.0
+              ],
+              "forward_mps": [
+                5.9,
+                5.9
+              ]
+            },
+            "next_step": {
+              "low_mm": [
+                -9.1,
+                -11.7
+              ],
+              "forward_mps": [
+                5.443,
+                6.812
+              ]
+            }
+          },
+          {
+            "change": {
+              "low_mm": [
+                -7.8,
+                -17.5
+              ],
+              "forward_mps": [
+                3.773,
+                9.395
+              ]
+            },
+            "land": {
+              "low_mm": [
+                -5.9,
+                -8.9
+              ],
+              "forward_mps": [
+                5.9,
+                5.9
+              ]
+            },
+            "next_step": {
+              "low_mm": [
+                -15.4,
+                -12.4
+              ],
+              "forward_mps": [
+                5.443,
+                6.812
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "limits": [
+    "Positions are not authoritative contact markers. Example at tick 154 with sustained run: both soles are above the floor on both meshes, yet the controller has landed.",
+    "Backend buffering, audible latency, irregular terrain, the material contact bank, overlays and the original runtime are outside this check. Production movement, timing, rendering and the desktop profile are unchanged."
+  ]
+}

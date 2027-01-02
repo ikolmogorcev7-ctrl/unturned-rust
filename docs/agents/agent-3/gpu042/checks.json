@@ -1,0 +1,170 @@
+{
+  "task": "GPU-042",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "base": "2bc85482c90e5f8a9c2c3e37f2cdb175db93a148342a2bcdd92d48e2b278af77",
+  "head_and_ci": "Exact commit and run on the draft PR",
+  "scope": "Local CPU reference only. The client integration is separate.",
+  "inputs": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_git_blobs_verified_against_pinned_tree": {
+      "Player_Server.prefab": "84b1e07350adb1120d2e1d15d92ae113731ee9fa",
+      "PlayerAnimator.cs": "7e933318d86569161aa85a39849de65288724abf",
+      "PlayerLook.cs": "f89eded9f5d63d5675399fdf2e7b9d95762fc6d1",
+      "PlayerMovement.cs": "e359666da5b4d6ecff9a43d2ec9dba62643e10d3",
+      "PlayerStance.cs": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+      "CharacterAnimator.cs": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+      "PreferenceData.cs": "af75b9f66ce4d64a9733249dfa104007b5c557e8",
+      "GameMode.cs": "46d75cbd0b026ea9dfe5ac261852b8baed1b68c6"
+    },
+    "installed_static_camera": {
+      "local_variants": 2,
+      "camera_fields_match": true,
+      "remote_viewmodel_camera_absent": true,
+      "sdk_transforms_per_variant": 23,
+      "abs_limit": 0.000001,
+      "max_abs": 2.2070312466482278e-8,
+      "identical_ordered_animation_references_per_list": 28,
+      "lists": 4,
+      "required_clip_names_checked": 10,
+      "effective_variant": "unknown",
+      "vertical_axis_source": "SDK prefab"
+    }
+  },
+  "local": {
+    "os": "Windows",
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "environment": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1"
+    },
+    "commands": [
+      "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
+      "git -C <pinned-sdk> rev-parse --verify <pin>:<relative-file>",
+      "git -C <pinned-sdk> hash-object --no-filters -- <sdk-file>",
+      "python -B -I project.py <game-data> <sdk>",
+      "python -B -I ladder_return.py <game-data> <sdk>"
+    ],
+    "evidence_sha256": {
+      "criteria.md": "d7a86bfc98c4a2620e646943f39c5ba5799f5339bb0481746ed6987f5aaeeca5",
+      "read_camera.py": "f2d48a2c7105b663fb0b3b8980dfa1da3bfc893825e0811a9a5eac77609209f5",
+      "project.py": "a1242ff7f563b490266628cd24bb729fec0d1b853ae52777ffc5a2ff33e39fc7",
+      "ladder_return.py": "c46e217faef07bda64b03c47913139b2241542cbe1ec7e9177e418bede67d809"
+    },
+    "repeated_json_sha256_utf8_crlf": {
+      "project": "fa93c0d48d92eba455a79d62182d45e2f7993b5ddb2a115d8100c463a336ba16",
+      "ladder_return": "993a3314214de4305e4856a17eaa9727b92343b8e71ae4e3e56ce44efd8beb01"
+    },
+    "runs_per_series": 2,
+    "repeat_identical": true
+  },
+  "synthetic_test": {
+    "coordinate_space": "Skull, before Z reflection",
+    "upper_left_origin": true,
+    "resolutions_px": [
+      [1920, 1080],
+      [3440, 1440]
+    ],
+    "points": {
+      "center": [-0.45, 0, 1],
+      "lower_right": [-0.2, 0.25, 1],
+      "upper_left": [-0.65, -0.25, 1],
+      "wide_right": [-0.45, 1.2, 1],
+      "wide_left": [-0.45, -1.2, 1],
+      "beyond_top": [-1.1, 0, 1],
+      "beyond_bottom": [0.2, 0, 1],
+      "beyond_left": [-0.45, -1.5, 1],
+      "beyond_right": [-0.45, 1.5, 1],
+      "hand_a": [-0.31, -0.1625, 0.55],
+      "hand_b": [-0.31, 0.1625, 0.55]
+    },
+    "oracle": "Independent f64 scalar projection. Signed depth, eyespace, units and conventions in GPU-042.md.",
+    "comparison": "f32 transforms, inverse and clip, then f64 divide and viewport. No rasterization.",
+    "tolerances": {
+      "max_abs_per_screen_axis_px": 0.03,
+      "max_abs_z01": 0.000003
+    },
+    "primary": {
+      "frames": [
+        "static",
+        "parent R_x(35) R_y(65) times Viewmodel",
+        "Skull postmultiply T(0.07,-0.04,0.03) R_y(19) R_x(-12), common parent T(1.25,2,-0.75) R_z(-13) R_y(42)"
+      ],
+      "degrees": true,
+      "states": [
+        "prefab",
+        "neutral",
+        "product of pitch {45,90,100}, world FOV {75,100}, dt seconds {1/60,1/8} starting at neutral"
+      ],
+      "comparisons": 924,
+      "visibility_mismatches": 0,
+      "depth_below_0_4_included": 12,
+      "min_depth": 0.3626694115852749,
+      "worst_screen_px": 0.0029436337285915215,
+      "worst_screen_case": "3440/turned_view/climb_45_75_0.1250/beyond_bottom/y",
+      "worst_z01": 9.325724315001338e-7,
+      "worst_depth_case": "3440/animated_skull/climb_45_100_0.1250/hand_a",
+      "status": "PASS"
+    },
+    "depth": {
+      "positions_on_axis": [-1, 0.005, 0.02, 128, 300],
+      "expected_in_frame": [
+        false,
+        false,
+        true,
+        true,
+        false
+      ],
+      "states": [
+        "prefab",
+        "neutral"
+      ],
+      "comparisons": 20,
+      "scalar_near_far_checks": 4,
+      "status": "PASS"
+    },
+    "negative": {
+      "per_resolution": [
+        "inverted_up",
+        "wrong_roll",
+        "missing_translation",
+        "double_reflection",
+        "world_fov",
+        "stale_head",
+        "instant_climb",
+        "wrong_fov_denominator",
+        "wrong_aspect",
+        "world_near",
+        "world_far"
+      ],
+      "detection": "Different visibility or more than 1 px in at least one component. Depth substitutions use 0.02 and 280.",
+      "rejected": 22,
+      "total": 22,
+      "status": "PASS"
+    },
+    "ladder_return": {
+      "start": "neutral",
+      "rates_hz": [30, 60, 144],
+      "sequence": "4 steps pitch 45 world FOV 100, 5 steps 100/75, 4 steps 90/100, 1 final step 90/100 at dt 0.15 s. Stay in CLIMB.",
+      "scalar_step": "theta += 2 atan2(t sin(delta/2), 1-t+t cos(delta/2)), delta=target-theta in radians, t=clamp(8 dt,0,1)",
+      "matrix_step": "normalised linear interpolation of XYZW quaternions on the same hemisphere",
+      "steps": 42,
+      "comparisons": 924,
+      "final_neutral_subset": 66,
+      "visibility_mismatches": 0,
+      "worst_screen_px": 0.0015927338615178144,
+      "worst_screen_case": "3440/30/7/beyond_top/y",
+      "worst_z01": 1.7992018985779623e-7,
+      "worst_depth_case": "3440/144/11/hand_b",
+      "status": "PASS"
+    }
+  },
+  "not_run_locally": [
+    "Cargo builds or workspace tests",
+    "game, client and Vulkan",
+    "material export",
+    "original frame parity",
+    "performance profiling"
+  ]
+}

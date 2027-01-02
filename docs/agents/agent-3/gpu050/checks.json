@@ -1,0 +1,181 @@
+{
+  "task": "GPU-050",
+  "foundation": "7b4c5a92440f468ac9cc97ea179a453679a9b43893709901ff372d2a11ea507a",
+  "date": "2026-12-18",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "runtime": {
+    "python": "3.12.16",
+    "pillow": "13.0.0",
+    "numpy": "2.3.5"
+  },
+  "source": {
+    "catalog_sha256": "f0545516c739dc4c7801c731724961ab3b37b774ec796e284951d816c0b336b9",
+    "previous_049_sha256": "5752975ae713f5268c55441b03ae891b7f204e808aeadd64a00bf0a6ad056354"
+  },
+  "bundle": {
+    "index": {
+      "sha256": "f17ac8456f938e6ca10358fcc1a65a5e0179a2e8f7dd0d0ef9c517ac5b677b3b",
+      "bytes": 322308
+    },
+    "files": 657,
+    "bytes": 13332272,
+    "inventory_sha256": "a51b3d5f49d94e1fde62d2c1aca89098d5e43d0e3592ab9d407e2826224a5e51",
+    "byte_equal_second_build": true,
+    "selective_reads": 169,
+    "max_extra_bytes": 1006463,
+    "max_extra_id": 79,
+    "max_extra_files": 16
+  },
+  "totals": {
+    "items": 169,
+    "kinds": {
+      "Equipable": 74,
+      "Item": 95
+    },
+    "hooks": {
+      "RightHook": 153,
+      "LeftHook": 16
+    },
+    "instance_overrides": 48,
+    "models": 168,
+    "model_nodes": 955,
+    "lod0_instances": 475,
+    "lod1_instances": 123,
+    "meshes": 291,
+    "vertices": 23993,
+    "indices": 51507,
+    "max_vertices": 588,
+    "max_indices": 1488,
+    "materials": 140,
+    "color_only": 20,
+    "textures": 119,
+    "texture_bytes": 95224,
+    "clips": {
+      "Equip": 36,
+      "Use": 36,
+      "Aid": 5,
+      "Refill": 1
+    },
+    "clips_without_parts": 28,
+    "tracks": 336,
+    "slots": {
+      "Equip": 169,
+      "Use": 169,
+      "Aid": 16,
+      "Refill": 4
+    },
+    "enabled": {
+      "Equip": 169,
+      "Use": 169,
+      "Aid": 15,
+      "Refill": 4
+    },
+    "bound": 908,
+    "unbound": 60,
+    "affected_ids": [
+      77,
+      78,
+      87,
+      461,
+      466,
+      467,
+      468,
+      573,
+      1398,
+      1399,
+      1400,
+      1401,
+      1402,
+      1403,
+      1404,
+      1405,
+      1406,
+      1407,
+      1967,
+      1968,
+      1969,
+      1970,
+      1972,
+      1973
+    ],
+    "max_tick_error": 8.000000002539309e-05,
+    "reset_checks": 357,
+    "distinct_at_fraction": 146
+  },
+  "rejected_cases": 39,
+  "can_049": {
+    "sha256_equal_section": "ba27e7aac6f480340f4baee2a4187d72fbcbac90566f543aa9a6cb70d2940e33",
+    "nodes": 12,
+    "mesh_instances": 7,
+    "meshes": 6,
+    "textures": 2,
+    "actions": 2
+  },
+  "limits": {
+    "component_abs_m": 2e-05,
+    "curve_abs": 1e-06,
+    "time_tick_abs": 0.0001
+  },
+  "comparison": {
+    "stats": {
+      "minimum_s": -0.046889525408578034,
+      "rest_matrix": 3.5762815775441936e-07,
+      "rest_position": 1.1920928932873665e-07,
+      "rest_points": 52877,
+      "sparse_rig_clips": 26,
+      "knots": 5884,
+      "mids": 5806,
+      "additional": 44646,
+      "slots": 358,
+      "matrix": 6.807559806976116e-07,
+      "max_abs_local": 0.754891574382782,
+      "position": 2.251429632171842e-07,
+      "positions": 101969550,
+      "positions_lod1": 12961032,
+      "positions_Item": 1794095,
+      "bounds": 2.251429632171842e-07,
+      "max_abs_animated": 0.8075799281566514,
+      "positions_lod0": 89008518,
+      "active": 357,
+      "scalars": 1012170,
+      "stationary": 86448,
+      "curve_t": 5.7983549517359734e-08,
+      "curve_r": 7.922861411380211e-08,
+      "curve_s": 1.064237515890909e-07,
+      "edge_tracks": 336,
+      "positions_Equipable": 100175455,
+      "negative_extrema": 396,
+      "zero_crossings": 792,
+      "disabled": 1
+    },
+    "worst": {
+      "id": 79,
+      "action": "Use",
+      "node": 9,
+      "lod": 0,
+      "vertex": 22,
+      "component": "x",
+      "phase_tick60": 259.3333333333333,
+      "source": -0.11454068286848812,
+      "new": -0.1145404577255249
+    }
+  },
+  "tool_sha256": {
+    "src50.py": "38e31098572c1af9c5a61daa28c008848d4c9847454660d5667c99a2bee4a957",
+    "publish.py": "35ad0c9c78c32d659b861982a29ddeada58ce89d0dd0b9033e6c2f829c0b5ac6",
+    "audit.py": "13ab701d6150fb54b4cdea55ecc14b76fc02a91d53cd94b63de54ed2fe9ed188",
+    "sources.py": "6287c52f74817d843a2dfdff24789df919833be6f6ac18dad5098b814adbb77d",
+    "motion.py": "be284d3f801921f292b1ae6caef1fd46d8dd14336c3684e8a3db8d5aee645729",
+    "receipt.py": "26e27fc36b83bd93742c3858937e0d971ad064a35aa880b3ff88ab4adc4aacee",
+    "repeat.py": "e91f755c166298b268cd2f2c9c169bb3954eec9690bdbb9de224d43279a70620"
+  },
+  "scope": "Default held geometry in hook-local space. Separate LOD instances, no hand or hook channels. Bounds at sampled times only. No fallback aliases.",
+  "not_run": [
+    "game",
+    "client",
+    "Rust builds",
+    "GPU",
+    "audio",
+    "live visual parity"
+  ]
+}

@@ -1,0 +1,370 @@
+{
+  "task": "GPU-018",
+  "branch": "codex/agent-3-renderer",
+  "base": "4d926a74638d44443a3dbe289b30f03d29294bf82009470e032f5f69ba41fdb8",
+  "prior_clean_head": "dca5854f9972668699850f2027d4be79d4bc79be738d6a45e6b993a4d515c0a0",
+  "criteria_commit": "bb272a2261ed21357f69fa6460c673c85a5da3c5d1884c409cdb85bd66f2c61f",
+  "first_capture_source": "4c3b98279a6be4b810f28fca5e1ee01fedf09b0e448fe53b489085535dbb4bcd",
+  "verified_source_head": "b59d931fb6d6de81ebbfa614a59266a0b91e179e79f5312d9263c5fe3053457f",
+  "delivery_head_location": "PR head (documentation-only commits follow the tested source)",
+  "local_outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu018/readmission",
+  "environment_probe": "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
+  "gpu_env": {
+    "VK_IMPLICIT_LAYER_PATH": "D:/UnturnedRust/agents/agent-3/outputs/vulkan-no-implicit",
+    "VK_LOADER_LAYERS_DISABLE": "~implicit~",
+    "VK_LAYER_VALIDATE_SYNC": "1",
+    "VK_VALIDATION_VALIDATE_SYNC": "1",
+    "GPU018_OUTPUT_DIR": "<local_outputs>/<run>",
+    "GPU018_BACKEND": "hardware or software"
+  },
+  "validation_layer": {
+    "name": "VK_LAYER_KHRONOS_validation",
+    "version": "1.4.370",
+    "commit": "16a0af0451783ff0443a4477339585e63eb97fa5",
+    "dll_sha256": "37e3b4db45ec4f4e191ca0c003ae2f068d8d1b75d7ee80d239a997452d047774"
+  },
+  "software_icd": {
+    "source": "Local installed Microsoft Edge 159.0.4402.55, copied into Agent3 runtime and hash-checked",
+    "manifest_sha256": "32d83ff113fef532a9f97e0d2831f8656628ab1c99e9060f0332b1532839afd9",
+    "dll_sha256": "90970779e4dd88c248218fbc54549c142d3a2115ddca6207beda1b198d8da53f"
+  },
+  "commands": {
+    "cpu": "tools/dev.ps1 -Agent 3 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::character_framing','--','--nocapture')",
+    "discovery": "tools/dev.ps1 -Agent 3 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--list')",
+    "hardware": "tools/dev.ps1 -Agent 3 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--ignored','--exact','camera::character_framing::gpu_tests::captures_two_meshes','--nocapture','--test-threads=1')",
+    "software": "tools/dev.ps1 -Agent 3 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -VulkanIcdPath D:/UnturnedRust/agents/agent-3/outputs/gpu018/swiftshader-edge-159.0.4402.55/vk_swiftshader_icd.json -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--ignored','--exact','camera::character_framing::gpu_tests::captures_two_meshes','--nocapture','--test-threads=1')",
+    "fmt": "tools/dev.ps1 -Agent 3 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace_test": "tools/dev.ps1 -Agent 3 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -CargoArgs @('build','--release','--workspace','--locked')",
+    "ownership_cases": "./tools/tests/check-ownership.Tests.ps1",
+    "ownership_diff": "./tools/check-ownership.ps1 -BaseRef 4d926a74638d44443a3dbe289b30f03d29294bf82009470e032f5f69ba41fdb8 -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-018'",
+    "whitespace": "git diff --check 4d926a74638d44443a3dbe289b30f03d29294bf82009470e032f5f69ba41fdb8 HEAD"
+  },
+  "cpu": {
+    "passed": 15,
+    "ignored_vulkan": 1,
+    "feasible_depth": 299.8125,
+    "returned_distance": 150.024993896484,
+    "cancellation_witness": {
+      "ordered": 0.909367561,
+      "reassociated": 0.875,
+      "limit": 0.9
+    }
+  },
+  "gpu_test": "camera::character_framing::gpu_tests::captures_two_meshes",
+  "gpu_runs": [
+    {
+      "run": "hardware",
+      "result": "1 passed",
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "driver_raw": 2605318144,
+      "format": "B8G8R8A8_SRGB",
+      "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu018/readmission/hardware/gpu018-qUghg4/two-meshes-attempt-1.png",
+      "bytes": 738,
+      "sha256": "a39dca8005f4df5a4245ccbd702ffe1efc7806f3150ea976c2af8f2fda1327e8",
+      "eye": [
+        100,
+        20.125,
+        13.119653701782227
+      ],
+      "target": [
+        100,
+        20.125,
+        9.75
+      ],
+      "size": [
+        160,
+        120
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "dimensions": [
+            160,
+            120
+          ],
+          "needs_recreate": false,
+          "presented": true
+        }
+      ],
+      "validation_after_drop": {
+        "errors": 0,
+        "warnings": 0,
+        "character_cleanup_losses": 0
+      },
+      "controls": [
+        {
+          "center": [
+            30,
+            71
+          ],
+          "rgba": [
+            225,
+            99,
+            137,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 2,
+          "rgb_max_error": 0,
+          "edge_distance_px": 12.634798653726106
+        },
+        {
+          "center": [
+            125,
+            71
+          ],
+          "rgba": [
+            99,
+            188,
+            225,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 2,
+          "rgb_max_error": 0,
+          "edge_distance_px": 8.799607993702649
+        },
+        {
+          "center": [
+            2,
+            2
+          ],
+          "rgba": [
+            162,
+            203,
+            230,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 1,
+          "rgb_max_error": 0,
+          "edge_distance_px": 30.061478366781504
+        },
+        {
+          "center": [
+            157,
+            2
+          ],
+          "rgba": [
+            162,
+            203,
+            230,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 1,
+          "rgb_max_error": 0,
+          "edge_distance_px": 39.65739966936619
+        },
+        {
+          "center": [
+            2,
+            117
+          ],
+          "rgba": [
+            162,
+            203,
+            230,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 1,
+          "rgb_max_error": 0,
+          "edge_distance_px": 24.1123405922886
+        },
+        {
+          "center": [
+            157,
+            117
+          ],
+          "rgba": [
+            162,
+            203,
+            230,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 1,
+          "rgb_max_error": 0,
+          "edge_distance_px": 33.98542979406918
+        }
+      ]
+    },
+    {
+      "run": "software",
+      "result": "1 passed",
+      "device": "SwiftShader Device (Subzero)",
+      "driver_raw": 20971520,
+      "format": "B8G8R8A8_SRGB",
+      "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu018/readmission/software/gpu018-f5u0Lr/two-meshes-attempt-1.png",
+      "bytes": 738,
+      "sha256": "a39dca8005f4df5a4245ccbd702ffe1efc7806f3150ea976c2af8f2fda1327e8",
+      "eye": [
+        100,
+        20.125,
+        13.119653701782227
+      ],
+      "target": [
+        100,
+        20.125,
+        9.75
+      ],
+      "size": [
+        160,
+        120
+      ],
+      "attempts": [
+        {
+          "attempt": 1,
+          "dimensions": [
+            160,
+            120
+          ],
+          "needs_recreate": false,
+          "presented": true
+        }
+      ],
+      "validation_after_drop": {
+        "errors": 0,
+        "warnings": 0,
+        "character_cleanup_losses": 0
+      },
+      "controls": [
+        {
+          "center": [
+            30,
+            71
+          ],
+          "rgba": [
+            225,
+            99,
+            137,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 2,
+          "rgb_max_error": 0,
+          "edge_distance_px": 12.634798653726106
+        },
+        {
+          "center": [
+            125,
+            71
+          ],
+          "rgba": [
+            99,
+            188,
+            225,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 2,
+          "rgb_max_error": 0,
+          "edge_distance_px": 8.799607993702649
+        },
+        {
+          "center": [
+            2,
+            2
+          ],
+          "rgba": [
+            162,
+            203,
+            230,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 1,
+          "rgb_max_error": 0,
+          "edge_distance_px": 30.061478366781504
+        },
+        {
+          "center": [
+            157,
+            2
+          ],
+          "rgba": [
+            162,
+            203,
+            230,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 1,
+          "rgb_max_error": 0,
+          "edge_distance_px": 39.65739966936619
+        },
+        {
+          "center": [
+            2,
+            117
+          ],
+          "rgba": [
+            162,
+            203,
+            230,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 1,
+          "rgb_max_error": 0,
+          "edge_distance_px": 24.1123405922886
+        },
+        {
+          "center": [
+            157,
+            117
+          ],
+          "rgba": [
+            162,
+            203,
+            230,
+            255
+          ],
+          "gated_pixels": 9,
+          "rgb_gate": 1,
+          "rgb_max_error": 0,
+          "edge_distance_px": 33.98542979406918
+        }
+      ]
+    }
+  ],
+  "independent_whole_image_argb_counts": {
+    "ffe16389": 1553,
+    "ff63bce1": 990,
+    "ffa2cbe6": 16657
+  },
+  "not_run": [
+    "Linux/Xvfb exact ignored camera test (separate Windows software run completed)",
+    "Original character frame, source mesh/LOD choice, pose/material parity, FPS and ordinary client hookup",
+    "Lead integration candidate and post-merge verification"
+  ],
+  "source_git_blobs": {
+    "crates/client/src/camera.rs": "11d0a4fb9c9e43c03cd91df060f5bc7d7b357997f277b904ee6bd3945d3ee5be",
+    "crates/client/src/camera/character_framing.rs": "8447ca6171435af1b9f7dcd6a69cad033fc5b6ae451dc1bdd192abdc9c317cc9",
+    "crates/client/src/camera/character_framing/gpu_tests.rs": "5fe4fc62f4e400168e7862131d7c62fe01968293113bab840fc11aa40ded7a1f",
+    "crates/client/src/camera/character_framing/tests.rs": "a7ed92febc65cf58440a70d4a788b26ac4af7b945460e82be090920ec6bb77cf"
+  },
+  "local_results": {
+    "output_root_checks": {
+      "active_roots_tested": 2,
+      "default_and_nested_unique_paths": "PASS",
+      "sibling_parent_traversal_relative_path": "refused",
+      "windows_junction_to_agent3_temp": "refused before capture; target remained empty",
+      "junction_expected_exit": 101,
+      "junction_log": "junction.log"
+    },
+    "release_workspace_locked": "PASS",
+    "fmt": "PASS",
+    "clippy_all_targets": "PASS, -D warnings",
+    "workspace": {
+      "passed": 1403,
+      "failed": 0,
+      "ignored": 56,
+      "result_groups": 37
+    },
+    "ownership_cases": 758
+  }
+}

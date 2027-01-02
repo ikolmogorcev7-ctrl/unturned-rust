@@ -1,0 +1,182 @@
+{
+  "task": "CONTENT-049",
+  "assignment_base": "b7a1e100afa16e805d0a56fef133aad1440b4b5680509f341122f44e7c3ef265",
+  "release": "pickup-b80bbd5",
+  "sdk_reference": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "source_sha256": {
+    "core.masterbundle": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "core.masterbundle.manifest": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193"
+  },
+  "files": {
+    "interactions.json": {
+      "bytes": 6837,
+      "sha256": "5fb5c77864c3d706cdfc38da140b4ea32df4d600c7dc24422e4b69d042e10372"
+    },
+    "interactions.pcm": {
+      "bytes": 13019856,
+      "sha256": "2a4f52af45ac67c71f459e31ce4020da1813b3d17f8ddffa5b1b7dff9dabf59b"
+    },
+    "sources.json": {
+      "bytes": 48721,
+      "sha256": "4df118d28c379ed18d0ab1336acecabb6e36a3434a1c7d118ba671ccf8976cbd"
+    }
+  },
+  "bank": {
+    "schema": 1,
+    "format": "interleaved f32le",
+    "items": 19,
+    "definitions": 17,
+    "clips": 86,
+    "formats": [
+      {
+        "channels": 1,
+        "sample_rate": 44100,
+        "clips": 4
+      },
+      {
+        "channels": 1,
+        "sample_rate": 48000,
+        "clips": 79
+      },
+      {
+        "channels": 2,
+        "sample_rate": 48000,
+        "clips": 3
+      }
+    ],
+    "frames": 2918181,
+    "longest_seconds": 5.45959184,
+    "item_references": {
+      "inventory": 19,
+      "equip": 0,
+      "wear": 4,
+      "use": 9
+    },
+    "null_item_fields": 44,
+    "ui_definitions": 0,
+    "inventory_explicit": 3,
+    "inventory_defaults": 16,
+    "consume_redirects": 5,
+    "local_use": 4,
+    "variant_definitions": 9,
+    "variant_slots": 78,
+    "direct_definitions": 8,
+    "empty_slots": 0,
+    "duplicate_slots": 0,
+    "distinct_pcm_sha256": 86,
+    "signal": {
+      "refs": 32,
+      "distinct_definitions": 17,
+      "distinct_clips": 86,
+      "samples": 3254964,
+      "minimum": -0.9985319972038269,
+      "maximum": 0.9517782926559448,
+      "min_clip_peak": 0.0504952110350132
+    }
+  },
+  "limits": {
+    "index_bytes": 262144,
+    "pcm_bytes": 16777216,
+    "clips": 128,
+    "definitions": 256,
+    "slots_per_definition": 128,
+    "items": 256,
+    "channels": [
+      1,
+      2
+    ],
+    "sample_rate": [
+      8000,
+      192000
+    ],
+    "seconds_per_clip": 10
+  },
+  "verification": {
+    "decoder": "libsndfile-1.2.2",
+    "decoder_sha256": "22518c16f9d13eda5ae5adf999c4740d7d16cc2d6b178b36dd4ac2f759a38559",
+    "builds_equal": true,
+    "builds": [
+      {
+        "elapsed_seconds": 1.81146,
+        "peak_process_working_set_bytes": 52047872
+      },
+      {
+        "elapsed_seconds": 1.191858,
+        "peak_process_working_set_bytes": 54104064
+      }
+    ],
+    "checked_item_fields": 76,
+    "matched_source_clip_headers": 86,
+    "matched_definition_slot_lists": 9,
+    "matched_definition_f32_fields": 27,
+    "positive_null_and_repeat": true,
+    "negative_rejected": 42,
+    "negative_groups": {
+      "schema_keys_hash": 5,
+      "collection_caps": 3,
+      "clip_format": 7,
+      "definition_and_slots": 7,
+      "item_id_and_refs": 5,
+      "unreachable_or_wrong_owner": 3,
+      "json_encoding_keys_or_size": 3,
+      "pcm_integrity_length_or_signal": 9
+    }
+  },
+  "audit": {
+    "audio_clips": 1389,
+    "named": 1359,
+    "auxiliary_audio_ids": 1389,
+    "linked_standalone_files": 30,
+    "inventory_definitions_total": 13,
+    "items_dat": 3370,
+    "equip_redirects": 0,
+    "only_local_equip_kind": 116,
+    "active_kinds_with_equip_animation": 16,
+    "animation_slots": 50,
+    "ogg_unique_sha256": 1204,
+    "ogg_duplicate_groups": 75,
+    "groups_overlapping_bank": 4,
+    "no_prefab_or_asset_guid_link": 401,
+    "sdk_loose_audio": 0,
+    "installed": {
+      "Unturned_Data": {
+        "files": 25,
+        "clips": 9
+      },
+      "Content": {
+        "files": 1,
+        "clips": 1
+      },
+      "Maps": {
+        "files": 50,
+        "clips": 57
+      },
+      "Extras": {
+        "files": 5,
+        "clips": 6
+      }
+    },
+    "builtin_files": 2,
+    "builtin_clips": 0,
+    "packages": {
+      "ExampleAssets.unitypackage": {
+        "paths": 3734,
+        "audio_paths": 272
+      },
+      "Project.unitypackage": {
+        "paths": 61,
+        "audio_paths": 0
+      }
+    },
+    "unreadable_containers": 0,
+    "movement_clips": 366,
+    "shared_movement_ids": 0,
+    "unresolved_required_references": 0
+  },
+  "runtime": {
+    "game_launched": false,
+    "gpu_launched": false,
+    "playback": false,
+    "client_integration_tested": false
+  }
+}

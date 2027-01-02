@@ -1,0 +1,801 @@
+{
+  "schema": 1,
+  "task": "GROUND-CADENCE-001",
+  "commit": "72d037745a6ae4075496836ef37efaf2683b87069c25316c62497fedfb531c66",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+  "preview_sha256": "382dd1bab284403c8fc5c739d26839ccdf90f5d87de46f419fff8d352832bf4f",
+  "checks": {
+    "contact_and_cadence": 4,
+    "pinned_cpu_probes": 2,
+    "clippy": "native-client tests -D warnings",
+    "prior_cycles_identical": 14,
+    "meshes": 2,
+    "active_motion_samples": 5280,
+    "reference": "CONTENT-035 matched all three request sequences, re-entry phases, deadlines and steady crossing counts on both meshes. Offsets verified separately by enumerating repeated cycles."
+  },
+  "method": [
+    "One fixed 60 Hz update per tick with alpha=1 and dry grounded input. The sound sink always returns false. Track FootstepWalk or FootstepRun requests regardless of playback.",
+    "Steady starts at full motion weight for 600 ticks. Interrupted starts in IdleStand, moves for 20 ticks, stops for 20 and moves for 20. Sprint intent remains held for the run case.",
+    "rearward and forward contain the number of descending sole brackets and how many requests coincide with their end tick. Both directions use root-relative y=0.",
+    "Offsets in ticks equal request minus nearest rearward end, using the periodic steady loop and choosing the earlier end on a tie. Null for interrupted motion or absent crossings.",
+    "reentry entries are simulation tick, sampled cycle tick, weight."
+  ],
+  "limits": [
+    "No sound playback, display latency, controller collision, terrain or Unity runtime measured. A geometric crossing is not an authoritative step marker. No change to production timing or placement."
+  ],
+  "measurements": [
+    {
+      "clip": "Move_Crouch",
+      "interrupted": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [
+          [
+            41,
+            41.0,
+            0.06666666269302368
+          ],
+          [
+            55,
+            55.0,
+            1.0
+          ]
+        ],
+        "request_phases": [
+          51
+        ],
+        "request_ticks": [
+          51
+        ],
+        "ticks": 60
+      },
+      "mesh": 0,
+      "steady": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [],
+        "request_phases": [
+          51,
+          44,
+          37,
+          30,
+          23,
+          16,
+          9,
+          2,
+          53,
+          46,
+          39
+        ],
+        "request_ticks": [
+          51,
+          102,
+          153,
+          204,
+          255,
+          306,
+          357,
+          408,
+          459,
+          510,
+          561
+        ],
+        "ticks": 600
+      }
+    },
+    {
+      "clip": "Move_Prone",
+      "interrupted": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [
+          [
+            41,
+            41.0,
+            0.06666666269302368
+          ],
+          [
+            55,
+            55.0,
+            1.0
+          ]
+        ],
+        "request_phases": [],
+        "request_ticks": [],
+        "ticks": 60
+      },
+      "mesh": 0,
+      "steady": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [],
+        "request_phases": [],
+        "request_ticks": [],
+        "ticks": 600
+      }
+    },
+    {
+      "clip": "Move_Run",
+      "interrupted": {
+        "forward": [
+          1,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          1,
+          0
+        ],
+        "reentry": [
+          [
+            41,
+            3.0,
+            0.06666666269302368
+          ],
+          [
+            55,
+            17.0,
+            1.0
+          ]
+        ],
+        "request_phases": [
+          18,
+          16
+        ],
+        "request_ticks": [
+          18,
+          54
+        ],
+        "ticks": 60
+      },
+      "mesh": 0,
+      "steady": {
+        "forward": [
+          32,
+          0
+        ],
+        "nearest_rearward_offset_ticks": [
+          -6,
+          -8,
+          -8,
+          10,
+          8,
+          8,
+          6,
+          6,
+          4,
+          4,
+          2,
+          2,
+          0,
+          0,
+          -2,
+          -2,
+          -4,
+          -4,
+          -6,
+          -6,
+          -8,
+          -8,
+          10,
+          8,
+          8,
+          6,
+          6,
+          4,
+          4,
+          2,
+          2,
+          0,
+          0
+        ],
+        "rearward": [
+          32,
+          4
+        ],
+        "reentry": [],
+        "request_phases": [
+          18,
+          36,
+          16,
+          34,
+          14,
+          32,
+          12,
+          30,
+          10,
+          28,
+          8,
+          26,
+          6,
+          24,
+          4,
+          22,
+          2,
+          20,
+          0,
+          18,
+          36,
+          16,
+          34,
+          14,
+          32,
+          12,
+          30,
+          10,
+          28,
+          8,
+          26,
+          6,
+          24
+        ],
+        "request_ticks": [
+          18,
+          36,
+          54,
+          72,
+          90,
+          108,
+          126,
+          144,
+          162,
+          180,
+          198,
+          216,
+          234,
+          252,
+          270,
+          288,
+          306,
+          324,
+          342,
+          360,
+          378,
+          396,
+          414,
+          432,
+          450,
+          468,
+          486,
+          504,
+          522,
+          540,
+          558,
+          576,
+          594
+        ],
+        "ticks": 600
+      }
+    },
+    {
+      "clip": "Move_Walk",
+      "interrupted": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [
+          [
+            41,
+            41.0,
+            0.06666666269302368
+          ],
+          [
+            55,
+            55.0,
+            1.0
+          ]
+        ],
+        "request_phases": [
+          56
+        ],
+        "request_ticks": [
+          56
+        ],
+        "ticks": 60
+      },
+      "mesh": 0,
+      "steady": {
+        "forward": [
+          21,
+          0
+        ],
+        "nearest_rearward_offset_ticks": [
+          -7,
+          -9,
+          -9,
+          -11,
+          -11,
+          -13,
+          -13,
+          15,
+          13,
+          13,
+          11,
+          11,
+          9,
+          9,
+          7,
+          7,
+          5,
+          5,
+          3,
+          3,
+          1
+        ],
+        "rearward": [
+          21,
+          0
+        ],
+        "reentry": [],
+        "request_phases": [
+          28,
+          56,
+          26,
+          54,
+          24,
+          52,
+          22,
+          50,
+          20,
+          48,
+          18,
+          46,
+          16,
+          44,
+          14,
+          42,
+          12,
+          40,
+          10,
+          38,
+          8
+        ],
+        "request_ticks": [
+          28,
+          56,
+          84,
+          112,
+          140,
+          168,
+          196,
+          224,
+          252,
+          280,
+          308,
+          336,
+          364,
+          392,
+          420,
+          448,
+          476,
+          504,
+          532,
+          560,
+          588
+        ],
+        "ticks": 600
+      }
+    },
+    {
+      "clip": "Move_Crouch",
+      "interrupted": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [
+          [
+            41,
+            41.0,
+            0.06666666269302368
+          ],
+          [
+            55,
+            55.0,
+            1.0
+          ]
+        ],
+        "request_phases": [
+          51
+        ],
+        "request_ticks": [
+          51
+        ],
+        "ticks": 60
+      },
+      "mesh": 1,
+      "steady": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [],
+        "request_phases": [
+          51,
+          44,
+          37,
+          30,
+          23,
+          16,
+          9,
+          2,
+          53,
+          46,
+          39
+        ],
+        "request_ticks": [
+          51,
+          102,
+          153,
+          204,
+          255,
+          306,
+          357,
+          408,
+          459,
+          510,
+          561
+        ],
+        "ticks": 600
+      }
+    },
+    {
+      "clip": "Move_Prone",
+      "interrupted": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [
+          [
+            41,
+            41.0,
+            0.06666666269302368
+          ],
+          [
+            55,
+            55.0,
+            1.0
+          ]
+        ],
+        "request_phases": [],
+        "request_ticks": [],
+        "ticks": 60
+      },
+      "mesh": 1,
+      "steady": {
+        "forward": [
+          0,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [],
+        "request_phases": [],
+        "request_ticks": [],
+        "ticks": 600
+      }
+    },
+    {
+      "clip": "Move_Run",
+      "interrupted": {
+        "forward": [
+          1,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          1,
+          0
+        ],
+        "reentry": [
+          [
+            41,
+            3.0,
+            0.06666666269302368
+          ],
+          [
+            55,
+            17.0,
+            1.0
+          ]
+        ],
+        "request_phases": [
+          18,
+          16
+        ],
+        "request_ticks": [
+          18,
+          54
+        ],
+        "ticks": 60
+      },
+      "mesh": 1,
+      "steady": {
+        "forward": [
+          32,
+          0
+        ],
+        "nearest_rearward_offset_ticks": [
+          -6,
+          -8,
+          -8,
+          10,
+          8,
+          8,
+          6,
+          6,
+          4,
+          4,
+          2,
+          2,
+          0,
+          0,
+          -2,
+          -2,
+          -4,
+          -4,
+          -6,
+          -6,
+          -8,
+          -8,
+          10,
+          8,
+          8,
+          6,
+          6,
+          4,
+          4,
+          2,
+          2,
+          0,
+          0
+        ],
+        "rearward": [
+          32,
+          4
+        ],
+        "reentry": [],
+        "request_phases": [
+          18,
+          36,
+          16,
+          34,
+          14,
+          32,
+          12,
+          30,
+          10,
+          28,
+          8,
+          26,
+          6,
+          24,
+          4,
+          22,
+          2,
+          20,
+          0,
+          18,
+          36,
+          16,
+          34,
+          14,
+          32,
+          12,
+          30,
+          10,
+          28,
+          8,
+          26,
+          6,
+          24
+        ],
+        "request_ticks": [
+          18,
+          36,
+          54,
+          72,
+          90,
+          108,
+          126,
+          144,
+          162,
+          180,
+          198,
+          216,
+          234,
+          252,
+          270,
+          288,
+          306,
+          324,
+          342,
+          360,
+          378,
+          396,
+          414,
+          432,
+          450,
+          468,
+          486,
+          504,
+          522,
+          540,
+          558,
+          576,
+          594
+        ],
+        "ticks": 600
+      }
+    },
+    {
+      "clip": "Move_Walk",
+      "interrupted": {
+        "forward": [
+          1,
+          0
+        ],
+        "nearest_rearward_offset_ticks": null,
+        "rearward": [
+          0,
+          0
+        ],
+        "reentry": [
+          [
+            41,
+            41.0,
+            0.06666666269302368
+          ],
+          [
+            55,
+            55.0,
+            1.0
+          ]
+        ],
+        "request_phases": [
+          56
+        ],
+        "request_ticks": [
+          56
+        ],
+        "ticks": 60
+      },
+      "mesh": 1,
+      "steady": {
+        "forward": [
+          21,
+          0
+        ],
+        "nearest_rearward_offset_ticks": [
+          -5,
+          -8,
+          -7,
+          -10,
+          -9,
+          -12,
+          -11,
+          -14,
+          -13,
+          15,
+          12,
+          13,
+          10,
+          11,
+          8,
+          9,
+          6,
+          7,
+          4,
+          5,
+          2
+        ],
+        "rearward": [
+          21,
+          0
+        ],
+        "reentry": [],
+        "request_phases": [
+          28,
+          56,
+          26,
+          54,
+          24,
+          52,
+          22,
+          50,
+          20,
+          48,
+          18,
+          46,
+          16,
+          44,
+          14,
+          42,
+          12,
+          40,
+          10,
+          38,
+          8
+        ],
+        "request_ticks": [
+          28,
+          56,
+          84,
+          112,
+          140,
+          168,
+          196,
+          224,
+          252,
+          280,
+          308,
+          336,
+          364,
+          392,
+          420,
+          448,
+          476,
+          504,
+          532,
+          560,
+          588
+        ],
+        "ticks": 600
+      }
+    }
+  ]
+}

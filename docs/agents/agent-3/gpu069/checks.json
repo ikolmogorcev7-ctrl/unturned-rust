@@ -1,0 +1,289 @@
+{
+  "task": "GPU-069",
+  "base": "4460c28b84dc76f77cdba15c2906c05c4a77a1827ad508c30b89c905f39da2fb",
+  "branch": "codex/agent-3-renderer",
+  "scope": "isolated CPU test target; no live integration",
+  "inputs": {
+    "reference": "CONTENT-071",
+    "sdk_revision_per_reference": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "glyphs_sha256": "64a688fa5a43794e7498fd58c1030cb267b787a0a1e6ac0f3da718a060f4009c",
+    "manifest_sha256": "f44765cde925e43495c17faba79f2cbfa46c10188ef456b6260cf9ae55d319c0",
+    "spacing_sha256": "e173bb28f3179c21887d54fd36b46e14f099872c8e33355c9b6f096145c70fda",
+    "files_in_manifest": 6,
+    "codes": 96,
+    "pairs": 96,
+    "base_sha256_lf": {
+      "docs/agents/agent-2/CONTENT-071.md": "91ac793acc4e4e968387e2f1b8d7c23706dc9acc75dd0af0065cbcd359311053",
+      "docs/agents/agent-2/content071/checks.json": "d2aaadaaaa9771715d2fb278688f2ab6e329349706afb825da9af58046735f97",
+      "crates/client/src/dashboard/typeface/distance.rs": "ff30a626edd6a859f9d1a78fcace01b24beb6ebedd653f10322e1d0a23fb1d2a",
+      "crates/client/src/dashboard/typeface.rs": "b534db08641a57231ec85c7b389ef23c4a2539912fc82d7e9c85baaa845ace57",
+      "crates/client/src/dashboard/paint/selection.rs": "beaa632bc78b74ed3a8b053323424d60743a8e6ca3514029bb9845d98aa54aba"
+    },
+    "read_full_item_strings": false
+  },
+  "source_sha256_lf": {
+    "crates/client/src/renderer/card_text.rs": "249ba45eeb562dbd088b95a65f1120647ef317c82194da649a9d5fcbc42222d7",
+    "crates/client/src/renderer/card_text/tests.rs": "4df323c14be52e33c9007b7db121d59003b19a8c377d4db26a887a320dc9b393",
+    "crates/client/tests/card_text.rs": "fac56a791a439cca218c5595045004fd34e3c4141ad6cf2e458af46f9a11d1ab"
+  },
+  "cpu": {
+    "platform": "Windows x64",
+    "environment_probe": "pass",
+    "fmt": "pass",
+    "strict_clippy": "pass",
+    "focused_passes": [
+      8,
+      8
+    ],
+    "ignored": 0
+  },
+  "contract": {
+    "width_epsilon_ui": 0.0001,
+    "widths_ui": [
+      200,
+      210,
+      240
+    ],
+    "scales": [
+      1,
+      1.25
+    ],
+    "break_after": [
+      32,
+      45
+    ],
+    "raw_spacing_applications": 1,
+    "indices": "UTF-8 byte ranges; convert to scalar indices only for matching sample spans",
+    "terminal_separator_extra_rows": 0,
+    "empty_input_rows": 1
+  },
+  "independent_integer": {
+    "scenarios": 599,
+    "by_kind": {
+      "synthetic": 7,
+      "glyph": 192,
+      "pair": 192,
+      "stress": 96,
+      "title": 8,
+      "hint": 8,
+      "body": 16,
+      "contrast": 72,
+      "q468": 8
+    },
+    "denominator": 569600,
+    "range_mismatches": 0,
+    "tolerance_ui": 3.1e-05,
+    "max_error_ui": {
+      "pen": 1.5210793264941458e-05,
+      "width": 1.3153447184777178e-05
+    },
+    "identical_reports": true,
+    "report_sha256": "a5007359a078057bad0de75ca9ae124f19a0003021a7d63be6091e48a7c9e0fa"
+  },
+  "metric_replay": {
+    "inputs": "Scale 1 word endpoints, space advances, available marks and pair offsets. Anonymous advance classes for omitted characters. Input anchors are not independent glyph proof.",
+    "scope": "Regroup by logical line across all scroll positions; rewrap at both widths. Compare scale 1 and 1.25.",
+    "locale": "English",
+    "skills": 0,
+    "views": 28,
+    "events": {
+      "rows": 324,
+      "nonblank": 244,
+      "start": 244,
+      "end": 244,
+      "marks": 546,
+      "styles": 308,
+      "words": 776,
+      "italic": 16,
+      "pairs": 56,
+      "egrave": 2
+    },
+    "max_error_px": {
+      "start": 1.3811625009907402e-05,
+      "end": 5.710087498300709e-05,
+      "marks": 5.566524998812383e-05,
+      "styles": 2.375787499886428e-05,
+      "words": 5.1957384812340024e-05,
+      "pairs": 3.104925002617165e-05
+    },
+    "tolerance_px": 0.0001,
+    "span_mismatches": 0,
+    "unknown": "1431 source 2, interval 23..31 has residual +0.390625 relative to nearest integer advance total. Kept in aggregate. Specific pair unknown.",
+    "details": {
+      "1431_49_1": {
+        "desc_rows_240_210": [
+          12,
+          13
+        ],
+        "title_parts": [
+          [
+            0,
+            13,
+            143.298874
+          ]
+        ]
+      },
+      "14_100_1": {
+        "desc_rows_240_210": [
+          7,
+          7
+        ],
+        "title_parts": [
+          [
+            0,
+            13,
+            124.805199
+          ]
+        ]
+      },
+      "1510_49_1": {
+        "desc_rows_240_210": [
+          18,
+          18
+        ],
+        "title_parts": [
+          [
+            0,
+            11,
+            128.741577
+          ]
+        ]
+      },
+      "1931_100_1": {
+        "desc_rows_240_210": [
+          11,
+          11
+        ],
+        "title_parts": [
+          [
+            0,
+            14,
+            141.946915
+          ]
+        ]
+      },
+      "1932_100_1": {
+        "desc_rows_240_210": [
+          8,
+          8
+        ],
+        "title_parts": [
+          [
+            0,
+            10,
+            100.701126
+          ],
+          [
+            10,
+            18,
+            96.231461
+          ]
+        ]
+      },
+      "1975_49_1": {
+        "desc_rows_240_210": [
+          11,
+          11
+        ],
+        "title_parts": [
+          [
+            0,
+            15,
+            160.328094
+          ]
+        ]
+      },
+      "337_DIRTY_1": {
+        "desc_rows_240_210": [
+          8,
+          8
+        ],
+        "title_parts": [
+          [
+            0,
+            7,
+            77.379776
+          ]
+        ]
+      },
+      "468_49_1": {
+        "desc_rows_240_210": [
+          11,
+          11
+        ],
+        "title_parts": [
+          [
+            0,
+            12,
+            137.031464
+          ]
+        ]
+      }
+    },
+    "controls": {
+      "468_49_1": {
+        "width_at_spacing_0_1_2": [
+          237.591995,
+          242.631989,
+          247.671997
+        ],
+        "rows_by_quality": {
+          "0": [
+            11,
+            11
+          ],
+          "49": [
+            11,
+            11
+          ],
+          "50": [
+            9,
+            9
+          ],
+          "100": [
+            9,
+            9
+          ]
+        }
+      },
+      "1932_100_1": {
+        "width_at_spacing_0_1_2": [
+          199.550568,
+          202.950562,
+          206.350555
+        ]
+      },
+      "1931_100_1": {
+        "first_break_end_240_210": [
+          45,
+          37
+        ],
+        "first_line_width_240_210": [
+          231.554657,
+          194.716858
+        ]
+      }
+    }
+  },
+  "meter": {
+    "scope": "layout and visit after caller storage and metric tables are initialized",
+    "line_bytes": 24,
+    "caller_lines_in_probe": 128,
+    "plans_per_run": 599,
+    "positions_per_run": 19267,
+    "thread_allocation_calls": [
+      0,
+      0
+    ]
+  },
+  "not_run": [
+    "local workspace suite",
+    "full catalogue string replay",
+    "tags and rendering",
+    "game",
+    "window",
+    "audio",
+    "GPU",
+    "FPS"
+  ]
+}

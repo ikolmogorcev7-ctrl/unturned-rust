@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "tasks": [
+    "AUDIO-001A",
+    "FPS-001"
+  ],
+  "implementation_commit": "54e247b50181555bfbd2cd67462816ebee3c3e58264114ee0660da873a74e938",
+  "tree": "aff4532fb2a84f601bfea5348e3180162ae1b1dbea8b5fe407dee636111860c1",
+  "fps_initial_commit": "33e1c6b",
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "release_workspace": "pass",
+    "ordinary_test_invocations": 415,
+    "repeated_module_tests": 24,
+    "new_tests": 45,
+    "fps_tests": 8,
+    "motion_observer_tests": 11,
+    "landing_contact_tests": 7,
+    "mixer_tests": 15,
+    "backend_tests": 4,
+    "independent_review": "no blocking findings after exact endpoint/postconversion fixes",
+    "single_cargo_argument_wrapper": "fetch passed after typed string[] fix"
+  },
+  "native_audio": {
+    "diagnostic_only": true,
+    "original_clip_bindings_connected": false,
+    "sample_rate": 48000,
+    "channels": 2,
+    "sample_format": "f32",
+    "clips": 2,
+    "callbacks": 9,
+    "output_frames": 4896,
+    "non_silent_frames": 4798,
+    "completed_voices": 2,
+    "active_voices": 0,
+    "queue_overflows": 0,
+    "mixer_rejected_commands": 0,
+    "invalid_commands": 0,
+    "backend_errors": 0,
+    "xruns": 0,
+    "failed": false,
+    "physical_audibility_verified": false
+  },
+  "fps": {
+    "toggle": "F3",
+    "default_visible": true,
+    "location": "window title",
+    "window_ms": 250,
+    "counted": "successful present request intervals; not physical display scanout",
+    "history": "interactive off; explicit profile/test prefix <=1000000 samples per series",
+    "physics_hz": 60,
+    "uncapped_default_at_desktop_entry": true,
+    "original_scene_smoke": {
+      "presented_frames": 1500,
+      "width": 1920,
+      "height": 1080,
+      "present_mode": "IMMEDIATE",
+      "validation_errors": 0,
+      "player_motion_sound_errors": 0,
+      "performance_baseline": false,
+      "reason": "correctness smoke while other agents active; not weak-PC/full-game FPS proof"
+    }
+  },
+  "publication": {
+    "release": "D:\\UnturnedRust\\releases\\fps-audio-54e247b",
+    "client_sha256": "68adbdc0c714d3e44c3d5b6e0cb0c3bcfb0820f8f83f18655a0eaa7d235269f7",
+    "launcher_sha256": "d88ce6a09cba1d1a25ff37e577951e71059cab8fd1674efbcb544020c5da3af1",
+    "entrypoint": "D:\\UnturnedRust\\play-tutorial.cmd",
+    "entrypoint_sha256": "09e57f22c1c5d916b2c6a2fe1588b91ef392e245b48363a5cf674112f2b9f699",
+    "entrypoint_source": "@echo off\r\nsetlocal\r\nset \"TEMP=D:\\UnturnedRust\\temp\"\r\nset \"TMP=D:\\UnturnedRust\\temp\"\r\nif not exist \"D:\\UnturnedRust\\cache\\tutorial-surface-fixes-v1.native-scene.json\" (\r\n  echo Tutorial cache is missing. Import Tutorial before starting.\r\n  pause\r\n  exit /b 1\r\n)\r\n\"D:\\UnturnedRust\\releases\\fps-audio-54e247b\\native-launcher.exe\" play --scene \"D:\\UnturnedRust\\cache\\tutorial-surface-fixes-v1.native-scene.json\" --uncapped %*\r\nif errorlevel 1 pause\r\n",
+    "desktop_small_wrapper_changed": false,
+    "versioned_launcher_smoke_frames": 3,
+    "desktop_entrypoint_smoke_frames": 3,
+    "previous_release_preserved": "D:\\UnturnedRust\\releases\\int-001-1bc11ca",
+    "previous_script_copy": "D:\\UnturnedRust\\releases\\fps-audio-54e247b\\play-tutorial.previous.cmd"
+  },
+  "dependencies": {
+    "cpal": "=0.18.2; Apache-2.0; declared MSRV1.85",
+    "rtrb": "=0.4.0; MIT OR Apache-2.0; declared MSRV1.38",
+    "linux_build_headers_added": "libasound2-dev",
+    "cargo_lock_sha256": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840"
+  },
+  "ci": {
+    "run_id": 48513361224,
+    "head_sha": "54e247b50181555bfbd2cd67462816ebee3c3e58264114ee0660da873a74e938",
+    "event": "push",
+    "status": "success",
+    "jobs": [
+      {
+        "id": 149037015729,
+        "name": "Rust / ubuntu-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149037016168,
+        "name": "Rust / MSRV 1.88",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149037016184,
+        "name": "Rust / windows-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149037018129,
+        "name": "Task and path ownership",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "logs_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "logs_sha256": {
+    "audio-001-tests.log": "4517eeecbdd921e162ad3a26ea75165b551aefff1d24cd514526205ca1cacce6",
+    "audio-001-clippy.log": "e1c91cf087952757b01dbaddbefb2acd0b190eac8897d16f9034463adbe87487",
+    "audio-001-release.log": "03409b25c701bf60c7bb2cf4485cfd3ac2fd51267a888fcf0b87a2fd68afea3f",
+    "audio-001-native-output.json": "faeac43546997aa4a352be7a009ddd6ed3ae45209473530aceb1ab797e678cd8",
+    "fps-audio-original-smoke.json": "a9500c5ef84e530eb646ec267dce858221634d13ceca9eade9a5dddaa7fe0344",
+    "fps-audio-desktop-entry-smoke.log": "d2a20c9cf84c038bfea85d7ff88316a93abed899e1a0b57ff7bcdf6af86c31ed"
+  },
+  "preserved": {
+    "scene_schema": 2,
+    "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "license_sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_notices_sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "renderer_changed": false,
+    "worker_checkouts_modified_by_lead": false,
+    "steam_modified": false,
+    "main_merged": false
+  },
+  "limits": [
+    "original source clips/surface bindings/definition RNG/pitch/3D listener remain AUDIO-001B after CONTENT-004",
+    "no direct jump audio call in audited movement branch; global animation/audio audit still pending",
+    "own normal callback bounded/noalloc; CPAL error delivery may lock/own allocated Error",
+    "callback progress deadline does not bound CPAL shutdown join",
+    "native contact diagnostic and fixed-tick sound timing do not establish Unity CCT/DSP equivalence"
+  ]
+}

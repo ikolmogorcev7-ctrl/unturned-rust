@@ -1,0 +1,189 @@
+{
+  "task": "CONTENT-079",
+  "base": "95266475ac589e082b3499410d6b9c5eb76eaff85b6c7c3e9a7cb4a9dfb81098",
+  "assignment": "1a3fb96f4b7303209fac5ad1052cc5a8cbbc4cb47475da733f1f91404c270b82",
+  "inputs": {
+    "profile": "catalogue-062/player",
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "animation_set_sha256": "9e4c986e8947eb59c6af468099bf796f43902d5e323b9f1ee5c50570463b34de",
+    "positions_sha256": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "cycles": 9,
+    "nodes": 30,
+    "gestures": 7,
+    "actions": 90,
+    "overlay_slots": 97,
+    "packed": 76,
+    "json": 21,
+    "encoded_bytes": 6083099,
+    "distinct_bindings": 96,
+    "alias": [
+      "equip_184",
+      "equip_214"
+    ]
+  },
+  "limits": {
+    "max_slots": 112,
+    "json_bytes": 69632,
+    "packed_bytes": 393216,
+    "bank_bytes": 8388608,
+    "standalone_cache_bytes": 67108864
+  },
+  "workload": {
+    "platform": "windows-x86_64",
+    "profile": "release",
+    "runs_each": 3,
+    "players": 2,
+    "samples_per_player": 388,
+    "reinstalls": 100,
+    "filesystem_cache_reset": false
+  },
+  "checks": {
+    "environment_probe": true,
+    "ownership_cases": 1696,
+    "fmt": true,
+    "clippy_all_client_targets_strict": true,
+    "client_tests_passed": 41,
+    "client_tests_failed": 0,
+    "per_file_digest_and_generation_verified": 97,
+    "playback_state_compared": [
+      "phase",
+      "mesh_joint_matrices",
+      "attachment_scales",
+      "vertex_positions"
+    ],
+    "live_game": false,
+    "local_gpu": false,
+    "local_audio_device": false
+  },
+  "before": {
+    "samples": {
+      "one_us": [
+        1214765,
+        20580,
+        18375
+      ],
+      "second_us": [
+        18778,
+        18439,
+        18494
+      ],
+      "repeat_us": [
+        1729395,
+        1738138,
+        1736786
+      ]
+    },
+    "median": {
+      "one_us": 20580,
+      "second_us": 18494,
+      "repeat_us": 1736786
+    },
+    "read_files_100": 9700,
+    "read_bytes_100": 608309900,
+    "bind_count_100": 9700
+  },
+  "after": {
+    "samples": {
+      "one_us": [
+        24037,
+        22017,
+        19083
+      ],
+      "second_us": [
+        17176,
+        18001,
+        19345
+      ],
+      "repeat_us": [
+        1677008,
+        1673251,
+        1730437
+      ],
+      "cold_us": [
+        16618,
+        16584,
+        16815
+      ],
+      "warm_us": [
+        10288,
+        10117,
+        9794
+      ],
+      "warm_repeat_us": [
+        969731,
+        985286,
+        929914
+      ],
+      "group_second_ns": [
+        2500,
+        2500,
+        2200
+      ],
+      "group_repeat_ns": [
+        47800,
+        57600,
+        46000
+      ]
+    },
+    "median": {
+      "one_us": 22017,
+      "second_us": 18001,
+      "repeat_us": 1677008,
+      "cold_us": 16618,
+      "warm_us": 10117,
+      "warm_repeat_us": 969731,
+      "group_second_ns": 2500,
+      "group_repeat_ns": 47800
+    },
+    "cache": {
+      "budget": 33554432,
+      "bytes": 6097036,
+      "entries": 96,
+      "high_water_bytes": 6097036,
+      "metadata_bytes": 31768,
+      "hits": 9798,
+      "misses": 96,
+      "evictions": 0,
+      "files": 0,
+      "bytes_read": 0,
+      "decodes": 0,
+      "prepares": 96,
+      "errors": 0
+    },
+    "payload_estimates": {
+      "original_one": 6030118,
+      "original_two": 12060236,
+      "unique": 6023308,
+      "handles": 776,
+      "scratch_per_player": 952,
+      "standalone": 6025036,
+      "group_two": 6025988,
+      "separate_tables_two": 6026764,
+      "skeleton_charge_per_entry": 768
+    },
+    "cache_scope": "warm file installation after 102 calls, before clear_unused",
+    "file_installs_100": {
+      "read_files": 9700,
+      "read_bytes": 608309900,
+      "standalone_prepares": 9600,
+      "warm_prepares": 0
+    },
+    "transfer_100": {
+      "read_files": 0,
+      "read_bytes": 0,
+      "prepares": 0
+    },
+    "cache_hits_cumulative": [
+      1,
+      98,
+      9798
+    ],
+    "cleared_while_live": 0,
+    "cleared_after_last_drop": 96,
+    "bytes_after_clear": 0
+  },
+  "poses_sha256": [
+    "d4298e2fcf66a1e57dd35c62b42ec3ff37fd8a58c3f459f43e8f82a2d940b440",
+    "620570ef8e7fd3b604396be64c5cfc64b1cb1245c7bb74f89b790d27bd4be521"
+  ]
+}

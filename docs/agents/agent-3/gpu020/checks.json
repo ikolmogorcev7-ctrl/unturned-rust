@@ -1,0 +1,779 @@
+{
+  "task": "GPU-020",
+  "base": "2e06bb6ab828e65064d21bbe998abce4958971be9d1ed97102078c132fe2183e",
+  "initial_clean_head": "271a9b55ada925108ba93e4b042dc58736cb47ddce48b39cf2ace47ff63d1ae2",
+  "criteria_commit": "2e5efbce7455e1ff3812101de069367a3a0ffb39077d3d6d48cf2e158f9f08d8",
+  "verified_source": "ecf511dce4dfdd96e6123e0a82e7d4ded974b6dd837e4319d8ec61b1cace4bbc",
+  "delivery_head_location": "Exact delivery head and CI in the PR body. Only notes follow the tested source.",
+  "base_ci": {
+    "pull_request": 49076609946,
+    "push": 49076605876
+  },
+  "local_outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu020",
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
+    "gpu_lock_probe": "tools/dev.ps1 -Agent 3 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -EnvironmentProbe",
+    "cpu": "tools/dev.ps1 -Agent 3 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::character_framing::gpu_tests::uv::','--','--nocapture')",
+    "discovery": "tools/dev.ps1 -Agent 3 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--list')",
+    "hardware": "tools/dev.ps1 -Agent 3 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--ignored','--exact','camera::character_framing::gpu_tests::uv::captures_perspective_correct_uv','--nocapture','--test-threads=1')",
+    "software": "tools/dev.ps1 -Agent 3 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -VulkanIcdPath D:/UnturnedRust/agents/agent-3/outputs/gpu018/swiftshader-edge-159.0.4402.55/vk_swiftshader_icd.json -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--ignored','--exact','camera::character_framing::gpu_tests::uv::captures_perspective_correct_uv','--nocapture','--test-threads=1')",
+    "fmt": "tools/dev.ps1 -Agent 3 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace_test": "tools/dev.ps1 -Agent 3 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -CargoArgs @('build','--release','--workspace','--locked')",
+    "scope": "./tools/check-ownership.ps1 -BaseRef 2e06bb6ab828e65064d21bbe998abce4958971be9d1ed97102078c132fe2183e -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-020'",
+    "ownership_cases": "./tools/tests/check-ownership.Tests.ps1",
+    "whitespace": "git diff --check 2e06bb6ab828e65064d21bbe998abce4958971be9d1ed97102078c132fe2183e HEAD"
+  },
+  "environment": {
+    "GPU020_OUTPUT_DIR": "<local_outputs>/<run>",
+    "GPU020_BACKEND": "hardware or software",
+    "hardware_process_vars_absent": [
+      "VK_DRIVER_FILES",
+      "VK_ICD_FILENAMES",
+      "VK_ADD_DRIVER_FILES"
+    ],
+    "VK_IMPLICIT_LAYER_PATH": "D:/UnturnedRust/agents/agent-3/outputs/vulkan-no-implicit",
+    "VK_LOADER_LAYERS_DISABLE": "~implicit~",
+    "VK_LAYER_VALIDATE_SYNC": "1",
+    "VK_VALIDATION_VALIDATE_SYNC": "1",
+    "validation_layer": {
+      "name": "VK_LAYER_KHRONOS_validation",
+      "version": "1.4.370",
+      "commit": "16a0af0451783ff0443a4477339585e63eb97fa5",
+      "dll_sha256": "37e3b4db45ec4f4e191ca0c003ae2f068d8d1b75d7ee80d239a997452d047774"
+    },
+    "software_icd": {
+      "source": "Local installed Microsoft Edge 159.0.4402.55; verified Agent3 copy from GPU-018, read-only reuse.",
+      "manifest_sha256": "32d83ff113fef532a9f97e0d2831f8656628ab1c99e9060f0332b1532839afd9",
+      "dll_sha256": "90970779e4dd88c248218fbc54549c142d3a2115ddca6207beda1b198d8da53f"
+    }
+  },
+  "cpu_reference": {
+    "passed": 4,
+    "ignored_capture": 1,
+    "min_edge_gate_px": 2.5,
+    "min_cell_boundary_gate_texels": 0.125,
+    "independent_ray_triangle_pixels": 126,
+    "mutations": [
+      "no perspective correction",
+      "V flip",
+      "U/V swap",
+      "stale A camera"
+    ],
+    "worker_timeout_s": 120,
+    "timeout_regression_ms": 300,
+    "worker_failure_regression": "PASS"
+  },
+  "fixture": {
+    "extent": [
+      160,
+      120
+    ],
+    "texture_size": [
+      6,
+      4
+    ],
+    "texture_sha256": "3adab2e17880c85511d8452b8e3fe087ce449871a739bcfb4a3ec573ff2ed3c3",
+    "uv": {
+      "channel": 0,
+      "orientation": "keep",
+      "transform": "identity",
+      "v_zero": "top row"
+    },
+    "views": [
+      {
+        "phase": "A",
+        "eye": [
+          -1.2999999523162842,
+          1.2000000476837158,
+          4.699999809265137
+        ],
+        "target": [
+          0,
+          0,
+          -0.20000000298023224
+        ],
+        "projected_vertices": [
+          [
+            46.780828157360205,
+            102.41322363326776,
+            0.9870552825430332,
+            3.814107518001954
+          ],
+          [
+            104.21297945949433,
+            69.68566070641978,
+            0.9928228254540491,
+            6.809535240392499
+          ],
+          [
+            63.8034220997351,
+            29.30688124276274,
+            0.9922756220623983,
+            6.337330627823055
+          ]
+        ],
+        "patches": [
+          {
+            "label": "clear",
+            "center": [
+              2,
+              2
+            ],
+            "depth_ndc": null,
+            "expected_rgba": [
+              162,
+              203,
+              230,
+              255
+            ],
+            "minimum_edge_margin_px": 22.954787043849738,
+            "minimum_texel_boundary_margin": null,
+            "rgb_tolerance": 1,
+            "texel": null,
+            "uv": null
+          },
+          {
+            "label": "perspective A",
+            "center": [
+              78,
+              67
+            ],
+            "depth_ndc": 0.9911729834227719,
+            "expected_rgba": [
+              106,
+              87,
+              76,
+              255
+            ],
+            "minimum_edge_margin_px": 13.265612444083517,
+            "minimum_texel_boundary_margin": 0.23892628884876288,
+            "rgb_tolerance": 2,
+            "texel": [
+              2,
+              1
+            ],
+            "uv": [
+              0.44296849436936353,
+              0.33500815862206235
+            ]
+          },
+          {
+            "label": "perspective and orientation",
+            "center": [
+              67,
+              64
+            ],
+            "depth_ndc": 0.9905815219715692,
+            "expected_rgba": [
+              68,
+              87,
+              65,
+              255
+            ],
+            "minimum_edge_margin_px": 10.380650319079935,
+            "minimum_texel_boundary_margin": 0.17603465449638156,
+            "rgb_tolerance": 2,
+            "texel": [
+              1,
+              1
+            ],
+            "uv": [
+              0.2898701975270207,
+              0.40241356810504003
+            ]
+          },
+          {
+            "label": "camera change",
+            "center": [
+              85,
+              58
+            ],
+            "depth_ndc": 0.9921534174023762,
+            "expected_rgba": [
+              144,
+              87,
+              87,
+              255
+            ],
+            "minimum_edge_margin_px": 3.9003500094615453,
+            "minimum_texel_boundary_margin": 0.2123532393501173,
+            "rgb_tolerance": 2,
+            "texel": [
+              3,
+              1
+            ],
+            "uv": [
+              0.5800870701631469,
+              0.43001598293357707
+            ]
+          },
+          {
+            "label": "first row A",
+            "center": [
+              62,
+              88
+            ],
+            "depth_ndc": 0.9889082609564713,
+            "expected_rgba": [
+              68,
+              36,
+              28,
+              255
+            ],
+            "minimum_edge_margin_px": 2.9417398211746377,
+            "minimum_texel_boundary_margin": 0.24525476611057362,
+            "rgb_tolerance": 2,
+            "texel": [
+              1,
+              0
+            ],
+            "uv": [
+              0.21931824999751948,
+              0.1763510368757514
+            ]
+          },
+          {
+            "label": "third row A",
+            "center": [
+              63,
+              47
+            ],
+            "depth_ndc": 0.9912473504840227,
+            "expected_rgba": [
+              68,
+              138,
+              102,
+              255
+            ],
+            "minimum_edge_margin_px": 2.6295997855197455,
+            "minimum_texel_boundary_margin": 0.38846736325969333,
+            "rgb_tolerance": 2,
+            "texel": [
+              1,
+              2
+            ],
+            "uv": [
+              0.24557856967708075,
+              0.6254883546090314
+            ]
+          },
+          {
+            "label": "first column A",
+            "center": [
+              52,
+              94
+            ],
+            "depth_ndc": 0.9878873291923069,
+            "expected_rgba": [
+              30,
+              36,
+              17,
+              255
+            ],
+            "minimum_edge_margin_px": 2.5748736895301625,
+            "minimum_texel_boundary_margin": 0.23111115781469516,
+            "rgb_tolerance": 2,
+            "texel": [
+              0,
+              0
+            ],
+            "uv": [
+              0.118525328136889,
+              0.16098834305738935
+            ]
+          }
+        ]
+      },
+      {
+        "phase": "B",
+        "eye": [
+          1.5,
+          -1.7000000476837158,
+          4.5
+        ],
+        "target": [
+          0,
+          0,
+          -0.20000000298023224
+        ],
+        "projected_vertices": [
+          [
+            31.870840473658383,
+            83.87699635008084,
+            0.9878661828403895,
+            4.065549166844682
+          ],
+          [
+            121.13825482435867,
+            79.75050914057366,
+            0.9903563428654674,
+            5.0975068830371715
+          ],
+          [
+            79.10788256162822,
+            47.21135710975356,
+            0.9935835623987584,
+            7.596435000882436
+          ]
+        ],
+        "patches": [
+          {
+            "label": "clear",
+            "center": [
+              2,
+              2
+            ],
+            "depth_ndc": null,
+            "expected_rgba": [
+              162,
+              203,
+              230,
+              255
+            ],
+            "minimum_edge_margin_px": 10.139424021168077,
+            "minimum_texel_boundary_margin": null,
+            "rgb_tolerance": 1,
+            "texel": null,
+            "uv": null
+          },
+          {
+            "label": "perspective A",
+            "center": [
+              78,
+              67
+            ],
+            "depth_ndc": 0.9909814961610144,
+            "expected_rgba": [
+              106,
+              87,
+              76,
+              255
+            ],
+            "minimum_edge_margin_px": 13.16123025418513,
+            "minimum_texel_boundary_margin": 0.31155712655910994,
+            "rgb_tolerance": 2,
+            "texel": [
+              2,
+              1
+            ],
+            "uv": [
+              0.40224947129810823,
+              0.3795044292467555
+            ]
+          },
+          {
+            "label": "perspective and orientation",
+            "center": [
+              67,
+              64
+            ],
+            "depth_ndc": 0.991122304962572,
+            "expected_rgba": [
+              68,
+              87,
+              65,
+              255
+            ],
+            "minimum_edge_margin_px": 5.136547283046033,
+            "minimum_texel_boundary_margin": 0.20914522500321553,
+            "rgb_tolerance": 2,
+            "texel": [
+              1,
+              1
+            ],
+            "uv": [
+              0.25824045302372145,
+              0.4266864908529539
+            ]
+          },
+          {
+            "label": "camera change",
+            "center": [
+              85,
+              58
+            ],
+            "depth_ndc": 0.9922838172129312,
+            "expected_rgba": [
+              106,
+              138,
+              113,
+              255
+            ],
+            "minimum_edge_margin_px": 3.6103064176705333,
+            "minimum_texel_boundary_margin": 0.22695439619249358,
+            "rgb_tolerance": 2,
+            "texel": [
+              2,
+              2
+            ],
+            "uv": [
+              0.4391671358508251,
+              0.5829330090678931
+            ]
+          },
+          {
+            "label": "first row A",
+            "center": [
+              62,
+              88
+            ],
+            "depth_ndc": null,
+            "expected_rgba": [
+              162,
+              203,
+              230,
+              255
+            ],
+            "minimum_edge_margin_px": 4.987319320080753,
+            "minimum_texel_boundary_margin": null,
+            "rgb_tolerance": 1,
+            "texel": null,
+            "uv": null
+          },
+          {
+            "label": "third row A",
+            "center": [
+              63,
+              47
+            ],
+            "depth_ndc": null,
+            "expected_rgba": [
+              162,
+              203,
+              230,
+              255
+            ],
+            "minimum_edge_margin_px": 7.9390930178644386,
+            "minimum_texel_boundary_margin": null,
+            "rgb_tolerance": 1,
+            "texel": null,
+            "uv": null
+          },
+          {
+            "label": "first column A",
+            "center": [
+              52,
+              94
+            ],
+            "depth_ndc": null,
+            "expected_rgba": [
+              162,
+              203,
+              230,
+              255
+            ],
+            "minimum_edge_margin_px": 10.519150800448278,
+            "minimum_texel_boundary_margin": null,
+            "rgb_tolerance": 1,
+            "texel": null,
+            "uv": null
+          }
+        ]
+      }
+    ]
+  },
+  "gpu_results": [
+    {
+      "backend": "hardware",
+      "device": {
+        "api_requested": "1.0",
+        "compute_required": false,
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "driver_raw": 2605318144,
+        "format": "B8G8R8A8_SRGB",
+        "max_memory_allocations": 4294967295,
+        "max_push_constants": 256,
+        "ordinary_renderer_device": true,
+        "physical_api": 4211045,
+        "queue_family": 0,
+        "validation_errors": 0,
+        "validation_warnings": 0
+      },
+      "passed_parent": 1,
+      "passed_child": 1,
+      "receipt": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/hardware-final/gpu018-LIlsay/gpu018-7yCNMP/uv-receipt.json",
+      "worker_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/hardware-final/gpu018-LIlsay/worker-stdout.log",
+      "parent_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/hardware-final.log",
+      "sampler": {
+        "device_anisotropy_limit": 16,
+        "device_lod_bias_limit": 15,
+        "effective_anisotropy": 1,
+        "effective_max_lod": 0,
+        "encoding": "srgb_color",
+        "height": 4,
+        "layers": 1,
+        "mip_levels": 3,
+        "requested_anisotropy": 1,
+        "sampler": {
+          "anisotropy": 1,
+          "mag": "nearest",
+          "min": "nearest",
+          "mip": "none",
+          "mip_bias": 0,
+          "wrap_u": "clamp_to_edge",
+          "wrap_v": "clamp_to_edge"
+        },
+        "upload_bytes": 124,
+        "width": 6
+      },
+      "allocation_summary": {
+        "geometry": {
+          "allocations": 1,
+          "bytes": 80
+        },
+        "light_uniform": {
+          "allocations": 0,
+          "bytes": 0
+        },
+        "resident_material": {
+          "allocations": 2,
+          "bytes": 1616
+        },
+        "retained_staging": {
+          "allocations": 0,
+          "bytes": 0
+        },
+        "texture_images": {
+          "allocations": 1,
+          "bytes": 1536
+        },
+        "tracked_material": {
+          "allocations": 2,
+          "bytes": 1616
+        }
+      },
+      "material_stats": {
+        "draws": 1,
+        "geometry_uploads": 1,
+        "index_bytes": 12,
+        "texture_bytes": 124,
+        "texture_resources": 1,
+        "texture_uploads": 1,
+        "vertex_bytes": 60
+      },
+      "recreates": 0,
+      "return_a": {
+        "decoded_rgba_equal": true,
+        "encoded_png_equal": true
+      },
+      "validation_after_drop": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "frames": [
+        {
+          "phase": "A",
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/hardware-final/gpu018-LIlsay/gpu018-7yCNMP/uv-0-attempt-1.png",
+          "png_bytes": 948,
+          "png_sha256": "ad32f6d05031e642227fa9284ffd9525b61a3b6bd278779a91ebddf4b02a45a9",
+          "rgba_sha256": "2b1f02143157275b93f846831cbbc7e42054d1165ea5916299ae27ba693a6ddf",
+          "pixels_tested": 63,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true
+            }
+          ]
+        },
+        {
+          "phase": "B",
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/hardware-final/gpu018-LIlsay/gpu018-7yCNMP/uv-1-attempt-1.png",
+          "png_bytes": 895,
+          "png_sha256": "e357c134cf327882fe494a0eb3def38f7b23c17da29cf9a0624c50083f06ced7",
+          "rgba_sha256": "1890b22e86c70435a6f7ae79c1e630bb40c85105885931d58ad55b450fde7bb0",
+          "pixels_tested": 63,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true
+            }
+          ]
+        },
+        {
+          "phase": "return-A",
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/hardware-final/gpu018-LIlsay/gpu018-7yCNMP/uv-2-attempt-1.png",
+          "png_bytes": 948,
+          "png_sha256": "ad32f6d05031e642227fa9284ffd9525b61a3b6bd278779a91ebddf4b02a45a9",
+          "rgba_sha256": "2b1f02143157275b93f846831cbbc7e42054d1165ea5916299ae27ba693a6ddf",
+          "pixels_tested": 63,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "backend": "software",
+      "device": {
+        "api_requested": "1.0",
+        "compute_required": false,
+        "device": "SwiftShader Device (Subzero)",
+        "driver_raw": 20971520,
+        "format": "B8G8R8A8_SRGB",
+        "max_memory_allocations": 4096,
+        "max_push_constants": 128,
+        "ordinary_renderer_device": true,
+        "physical_api": 4206592,
+        "queue_family": 0,
+        "validation_errors": 0,
+        "validation_warnings": 0
+      },
+      "passed_parent": 1,
+      "passed_child": 1,
+      "receipt": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/software-final/gpu018-lV3UKz/gpu018-TG2SpR/uv-receipt.json",
+      "worker_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/software-final/gpu018-lV3UKz/worker-stdout.log",
+      "parent_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/software-final.log",
+      "sampler": {
+        "device_anisotropy_limit": 16,
+        "device_lod_bias_limit": 15,
+        "effective_anisotropy": 1,
+        "effective_max_lod": 0,
+        "encoding": "srgb_color",
+        "height": 4,
+        "layers": 1,
+        "mip_levels": 3,
+        "requested_anisotropy": 1,
+        "sampler": {
+          "anisotropy": 1,
+          "mag": "nearest",
+          "min": "nearest",
+          "mip": "none",
+          "mip_bias": 0,
+          "wrap_u": "clamp_to_edge",
+          "wrap_v": "clamp_to_edge"
+        },
+        "upload_bytes": 124,
+        "width": 6
+      },
+      "allocation_summary": {
+        "geometry": {
+          "allocations": 1,
+          "bytes": 72
+        },
+        "light_uniform": {
+          "allocations": 0,
+          "bytes": 0
+        },
+        "resident_material": {
+          "allocations": 2,
+          "bytes": 216
+        },
+        "retained_staging": {
+          "allocations": 0,
+          "bytes": 0
+        },
+        "texture_images": {
+          "allocations": 1,
+          "bytes": 144
+        },
+        "tracked_material": {
+          "allocations": 2,
+          "bytes": 216
+        }
+      },
+      "material_stats": {
+        "draws": 1,
+        "geometry_uploads": 1,
+        "index_bytes": 12,
+        "texture_bytes": 124,
+        "texture_resources": 1,
+        "texture_uploads": 1,
+        "vertex_bytes": 60
+      },
+      "recreates": 0,
+      "return_a": {
+        "decoded_rgba_equal": true,
+        "encoded_png_equal": true
+      },
+      "validation_after_drop": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "frames": [
+        {
+          "phase": "A",
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/software-final/gpu018-lV3UKz/gpu018-TG2SpR/uv-0-attempt-1.png",
+          "png_bytes": 948,
+          "png_sha256": "63a96bfd764eb4155818d8350ffee5de3df3d7305324f286ed42691162123392",
+          "rgba_sha256": "7e6feeb54b2c28a270bf819a2c2175e969dcea61298de68b5b6e39faa83a8f9e",
+          "pixels_tested": 63,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true
+            }
+          ]
+        },
+        {
+          "phase": "B",
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/software-final/gpu018-lV3UKz/gpu018-TG2SpR/uv-1-attempt-1.png",
+          "png_bytes": 894,
+          "png_sha256": "b36e06bd1e7d437e51418f9a387ae293488b4b2eb2de05ef764c833e74e0151e",
+          "rgba_sha256": "1b151a4b9284c4de0e799ccd2112e920aa00b01f085b49b3a517f16e02e2ab70",
+          "pixels_tested": 63,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true
+            }
+          ]
+        },
+        {
+          "phase": "return-A",
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu020/software-final/gpu018-lV3UKz/gpu018-TG2SpR/uv-2-attempt-1.png",
+          "png_bytes": 948,
+          "png_sha256": "63a96bfd764eb4155818d8350ffee5de3df3d7305324f286ed42691162123392",
+          "rgba_sha256": "7e6feeb54b2c28a270bf819a2c2175e969dcea61298de68b5b6e39faa83a8f9e",
+          "pixels_tested": 63,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "local_results": {
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "release": "PASS",
+    "ownership_cases": 788,
+    "workspace": {
+      "groups": 38,
+      "passed": 1445,
+      "failed": 0,
+      "ignored": 59
+    }
+  },
+  "not_run": [
+    "new exact Linux/Xvfb capture; both Vulkan backends passed under Windows",
+    "character UV integration, original textures, animation, FPS",
+    "lead integration candidate"
+  ],
+  "source_git_blobs": {
+    "crates/client/src/camera/character_framing/gpu_tests.rs": "8d637e6667e330541727ab6ea88dffe003f79f0adde3f41838dec59fb8bde900",
+    "crates/client/src/camera/character_framing/gpu_tests/uv.rs": "b6acfd8aafd9db5f4ffe4c1b692b783a9f6f0c9bf458bd4f2842466da75965b3",
+    "crates/client/src/camera/character_framing/gpu_tests/uv/reference.rs": "a3f52125be003cf9838e6363c1f9c106514a71e0ffcc304dca7174077297e827"
+  }
+}

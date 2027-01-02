@@ -1,0 +1,191 @@
+{
+  "task": "CONTENT-069",
+  "branch": "codex/agent-2-content",
+  "base": "fcb8e246602a2e94054ed196b742d805c61869761154e25b908c74339f98661f",
+  "previous_head": "45113e2ac3d9e490122ce17d179c67554ec3c520df0bcbfc54040efe6e8489f5",
+  "environment_probe": "pass",
+  "scope": "craft_ui_reference",
+  "sources": [
+    "CONTENT-052",
+    "CONTENT-056",
+    "CONTENT-067",
+    "CONTENT-068"
+  ],
+  "reference": {
+    "skills": 0,
+    "language": "English",
+    "windows": [
+      [
+        1440,
+        810
+      ],
+      [
+        3440,
+        1440
+      ]
+    ],
+    "scales": [
+      1,
+      1.25
+    ],
+    "origin": "top_left_content_xywh",
+    "fresh_337": {
+      "quality": 0,
+      "tablets": 1,
+      "window": [
+        1440,
+        810
+      ],
+      "scale": 1,
+      "open": [
+        465,
+        171
+      ],
+      "repair": [
+        450,
+        256,
+        210,
+        30
+      ],
+      "row": [
+        260,
+        80,
+        1160,
+        160
+      ],
+      "selected_row": [
+        260,
+        80,
+        920,
+        160
+      ],
+      "confirm": [
+        1190,
+        710,
+        230,
+        50
+      ]
+    },
+    "atlas_decoded_bytes": 667648,
+    "pcm_sample_rate": 48000,
+    "pcm_channels": 2,
+    "pcm_format": "F32LE"
+  },
+  "checks": {
+    "targets": 16,
+    "unique_guids": 16,
+    "owners_plus_input": 17,
+    "label_sets": 144,
+    "label_measurements": 5760,
+    "windows_and_scales": 4,
+    "view_states": 56,
+    "rectangles": 1934,
+    "formulas": 36,
+    "scroll_samples": 16,
+    "visibility": 576,
+    "clicks": 1536,
+    "stock": 24,
+    "reopen": 14,
+    "cross_grid": 240,
+    "source_files": 227,
+    "sdk_and_layout": 49,
+    "marks": 500,
+    "methods": 56,
+    "il_tokens": 299,
+    "prior_icons": 31,
+    "export_icons": 20,
+    "cpu_sizes": 3,
+    "atlas": 23,
+    "pcm_frames": 37616,
+    "bank052_clips": 127,
+    "negative": 24,
+    "manual": 18,
+    "negative_cases": [
+      "bounds_craft",
+      "bounds_row0",
+      "bounds_panel",
+      "bounds_cat5",
+      "bounds_preview",
+      "bounds_preference",
+      "bounds_ingredient",
+      "bounds_ing_icon",
+      "wheel",
+      "wrong_chip",
+      "duplicate_guid",
+      "quality_percent",
+      "reversed_repair",
+      "missing_count",
+      "bad_channels",
+      "bad_hz",
+      "bad_frames",
+      "bad_guid",
+      "bad_clip",
+      "truncated",
+      "corrupted",
+      "icon_crop",
+      "icon_alias",
+      "broken_hash"
+    ],
+    "byte_identical_builds": 3,
+    "recalculated": true,
+    "unchanged_early_files": 4
+  },
+  "local_set": {
+    "icons.json": {
+      "bytes": 15889,
+      "sha256": "ade05e786cbd53ce8b12f73d881c88af7c36cd59a24edd31594ec0c48e8ba4aa"
+    },
+    "craft.png": {
+      "bytes": 8553,
+      "sha256": "894cbc10f70d406e8bed9c54291dfe31bac16510874f23f25778c01f7d8f880d"
+    },
+    "wrench.json": {
+      "bytes": 1517,
+      "sha256": "d0eab383a53eb2505c08dc2f4e2cc73ceda6ccad7af4b1b59c8f61fd4a956d78"
+    },
+    "wrench.pcm": {
+      "bytes": 300928,
+      "sha256": "19f0dd4254db5d14fe04f35bcccc88ae2be611069633c0d2647da1a8e25b794d"
+    },
+    "labels.json": {
+      "bytes": 217192,
+      "sha256": "621a6fbfd9a1a779dac7858e3e6186a1ce2dc8642c15453a6c527a57812ae73d"
+    },
+    "layout.json": {
+      "bytes": 260186,
+      "sha256": "ce4834a6b35a4015c70a68ed8e82452c791b72f14805d3ea47fffd49334131cb"
+    },
+    "actions.json": {
+      "bytes": 144496,
+      "sha256": "a68ea3d9e6df6205fb364ef54362325b0fda2ca66e49cf909edba8662958e183"
+    },
+    "navigation.json": {
+      "bytes": 10086,
+      "sha256": "1c5105ba9999dedaa9c33472944e46ce6e896787e9709259784304f989b46c4e"
+    },
+    "sources.json": {
+      "bytes": 61243,
+      "sha256": "f61739fafefa36c1e41dd5b6031f443447094084be4f01530527b7b3e3be10d9"
+    },
+    "live.json": {
+      "bytes": 5490,
+      "sha256": "66053b74fbf1d751f45de847e1e361ebf09830ba0f20176a21ed8c5305036350"
+    },
+    "verification.json": {
+      "bytes": 1262,
+      "sha256": "e4abca3fda3ac60bda9e72c12dfa668739db29bf69409a15efe26907e4cea45b"
+    },
+    "sha256.json": {
+      "bytes": 1174,
+      "sha256": "40dbba1fd20efe2937a2848be61e8c1c782acfcdd0e313e5520c8a74641689fb"
+    },
+    "total_bytes": 1028016
+  },
+  "limits": [
+    "static_reference_only",
+    "no_game_window_gpu_or_audio_output",
+    "separate_export_and_manifest_audio_formats",
+    "ui_rounding_and_active_network_state_to_verify_live",
+    "map_access_and_preferences_runtime_dependent"
+  ]
+}

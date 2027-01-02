@@ -1,0 +1,128 @@
+{
+  "task": "CONTENT-078",
+  "base": "83530c6c4402c9e5f5a1f8c599f960377227e23b8dbc42ed2c499e50e7b8fe64",
+  "inputs": {
+    "held_sha256": "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+    "interactions_183_sha256": "4e57828eaebf8b4351375017a700bfaee72815626d72d0b866a401900d5587bf",
+    "model": {
+      "bytes": 2855,
+      "sha256": "e2a7ef452e4fdc0b7719c5bf1bb361e22104b58c23addc79782c4999afabe26f"
+    },
+    "texture": {
+      "bytes": 4096,
+      "sha256": "0db5597f9c05c2029fa29c1667b2e5acc81e03915d12406c4752509fd0f3fc26"
+    },
+    "animation": {
+      "bytes": 48678,
+      "sha256": "877f411cc07267a335466dfb5f92493e14ef21cc68005dcdad5b16f4d7efe65c"
+    },
+    "sound": {
+      "clip": 0,
+      "offset": 0,
+      "bytes": 80324,
+      "sha256": "9042ebb23e26062077918f333c76c0f532c05d2881b9864f8b023c078aa0c625"
+    }
+  },
+  "limits": {
+    "registry_entries": 65536,
+    "registry_metadata_bytes": 16777216,
+    "cache_entries": 65536,
+    "cache_metadata_bytes": 16777216,
+    "format_bytes": 128,
+    "path_bytes": 1024
+  },
+  "profile": {
+    "platform": "Windows x64 CPU release",
+    "cycles": 100,
+    "requests": 400,
+    "direct": {
+      "reads": 400,
+      "bytes": 13595300,
+      "processing_calls": 400
+    },
+    "adapter_reads": 1,
+    "adapter_bytes": 80324,
+    "verified_bytes_or_sample_bits_differ": 0,
+    "timing": "Two runs, alternating direct then cache per entry. Includes first misses. Manifest setup and comparison excluded. OS cache not flushed.",
+    "memory": "Retained payload, registry and logical cache metadata reported separately. Excludes allocator overhead, node/table slack, transient reads, parsing and caller state.",
+    "registry_metadata_bytes": 808,
+    "cache": {
+      "budget": 163840,
+      "bytes": 135953,
+      "entries": 4,
+      "high_water_bytes": 135953,
+      "metadata_bytes": 1243,
+      "hits": 396,
+      "misses": 4,
+      "evictions": 0,
+      "files": 3,
+      "bytes_read": 55629,
+      "decodes": 3,
+      "prepares": 1,
+      "errors": 0
+    },
+    "direct_us": [
+      74094,
+      82456
+    ],
+    "cache_us": [
+      1368,
+      1435
+    ]
+  },
+  "checks": {
+    "fmt": true,
+    "clippy_all_client_targets": true,
+    "ownership_cases": 1687,
+    "gpu": false,
+    "audio_device": false,
+    "local_profile_passes": 2,
+    "release_passed": 25,
+    "previous_audio_probe_rerun": false
+  },
+  "cargo": [
+    "fmt --all -- --check",
+    "clippy --locked -p native-client --all-targets -- -D warnings",
+    "test --release --locked -p native-client --bin native-client resources::profile::four_kinds -- --ignored --exact --nocapture --test-threads=1",
+    "test --release --locked -p native-client --bin native-client -- resources:: audio::interactions:: --nocapture --test-threads=1",
+    "test --release --locked -p native-client --bin native-client held_parts::cache:: -- --test-threads=1",
+    "test --release --locked -p native-client --bin native-client held_parts::tests::cache_tests:: -- --test-threads=1"
+  ],
+  "synthetic": {
+    "registry_metadata_bytes": 10340248,
+    "rows": 65536,
+    "extra_zero_cost_rows": 1024,
+    "direct_file_reads": 100,
+    "direct_bytes": 800,
+    "before": {
+      "budget": 524288,
+      "bytes": 524288,
+      "entries": 65536,
+      "high_water_bytes": 524288,
+      "metadata_bytes": 16711864,
+      "hits": 100,
+      "misses": 65536,
+      "evictions": 0,
+      "files": 0,
+      "bytes_read": 0,
+      "decodes": 0,
+      "prepares": 65536,
+      "errors": 0
+    },
+    "after": {
+      "budget": 524288,
+      "bytes": 514256,
+      "entries": 65306,
+      "high_water_bytes": 524288,
+      "metadata_bytes": 16777118,
+      "hits": 100,
+      "misses": 66560,
+      "evictions": 1254,
+      "files": 0,
+      "bytes_read": 0,
+      "decodes": 0,
+      "prepares": 66560,
+      "errors": 0
+    }
+  }
+}

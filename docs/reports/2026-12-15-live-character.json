@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "source": "7c81966b6940187a366cb4b8f594428a718eb19b59ccc0a60180febdd3246a73",
+  "tree": "07ac47e883c5c4cae7267bbcce2bae8b64c926e8a0e7e9f43008378d7730142a",
+  "base": "39d93af303a26a8c9f48a20d4f8ee9c64e0daa2d3e716740a13bfd93aedb0c49",
+  "scope": "Authored walker, scripted input only, fixed observer. No desktop deployment, manual interaction or FPS claims.",
+  "test_commands": [
+    {
+      "tag": "live-unit",
+      "command": "test --locked -p native-client --bin native-client -- character_capture::world::",
+      "passed": 6
+    },
+    {
+      "tag": "live-cli",
+      "command": "test --locked -p native-client --test character_cpu_cli -- preview_descriptor_ uv_pair_world_ world_ capture_requires_ character_cache_conflicts_directly_with_each_existing_runtime_option",
+      "passed": 9
+    },
+    {
+      "tag": "live-clippy",
+      "command": "clippy --locked -p native-client --bin native-client --tests -- -D warnings"
+    },
+    {
+      "tag": "live-release",
+      "command": "build --locked --release -p native-client --bin native-client"
+    }
+  ],
+  "runs": [
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "live": true,
+      "extent": [
+        3440,
+        1440
+      ],
+      "frames": 18,
+      "preview_sha256": "b142353fd9f10144c2de1410e7a4328b22cec4a119f0106e56981f36cea13fbf",
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "cleanup_losses": 0,
+      "swapchain_builds": 3,
+      "walk_weight": 1.0,
+      "uploads": {
+        "index_upload_bytes": 16560,
+        "index_uploads": 1,
+        "position_buffer_uploads": 18,
+        "position_frame_uploads": 18,
+        "position_upload_bytes": 162432,
+        "texture_upload_bytes": 172,
+        "texture_uploads": 1,
+        "uv_upload_bytes": 6016,
+        "uv_uploads": 1
+      }
+    },
+    {
+      "device": "SwiftShader Device (Subzero)",
+      "live": true,
+      "extent": [
+        640,
+        360
+      ],
+      "frames": 40,
+      "preview_sha256": "b142353fd9f10144c2de1410e7a4328b22cec4a119f0106e56981f36cea13fbf",
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "cleanup_losses": 0,
+      "swapchain_builds": 3,
+      "walk_weight": 0.0,
+      "uploads": {
+        "index_upload_bytes": 16560,
+        "index_uploads": 1,
+        "position_buffer_uploads": 40,
+        "position_frame_uploads": 40,
+        "position_upload_bytes": 360960,
+        "texture_upload_bytes": 172,
+        "texture_uploads": 1,
+        "uv_upload_bytes": 6016,
+        "uv_uploads": 1
+      }
+    },
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "live": false,
+      "extent": [
+        512,
+        384
+      ],
+      "frames": 12,
+      "preview_sha256": "b142353fd9f10144c2de1410e7a4328b22cec4a119f0106e56981f36cea13fbf",
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "cleanup_losses": 0,
+      "swapchain_builds": 3,
+      "walk_weight": 0.800000011920929,
+      "uploads": {
+        "index_upload_bytes": 16560,
+        "index_uploads": 1,
+        "position_buffer_uploads": 12,
+        "position_frame_uploads": 12,
+        "position_upload_bytes": 108288,
+        "texture_upload_bytes": 172,
+        "texture_uploads": 1,
+        "uv_upload_bytes": 6016,
+        "uv_uploads": 1
+      },
+      "png_matches_INT027": true,
+      "png_sha256": "9376d00935a773d3a620e8863c1598e52865994282efb78d73bdba5d7238186b"
+    }
+  ],
+  "clippy_and_release_build": "passed"
+}

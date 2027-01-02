@@ -1,0 +1,15 @@
+{
+  "task": "GPU-014",
+  "run_id": 48886104439,
+  "job_id": 150340440557,
+  "source_head": "64f17038fbdbfae20883784bd9bc1e8cd3faaf27ec7d0e306bc46e408314bc0f",
+  "actual_merge_checkout": "7321a252e4d4907c5056427f66bdfe60bd45e20fc7810c87592c6246fd0337b0",
+  "runtime_head": null,
+  "conclusion": "success",
+  "jobs": "Windows/Linux/MSRV1.88/ownership 4/4 SUCCESS",
+  "source_log": {
+    "path": "D:/UnturnedRust/agents/agent-3/outputs/gpu014-software-v2-full-job.log",
+    "sha256": "bcf67d783e4e0858dc52a596df8fcba4c6342719938ff9b45a4de976ae3bc81f"
+  },
+  "boundary": "Full encoded PNGs retained on own D for independent decoding. Compact Git receipt omits hex without changing source/run/runtime-head association."
+}

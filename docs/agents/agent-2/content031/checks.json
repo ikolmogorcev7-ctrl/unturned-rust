@@ -1,0 +1,151 @@
+{
+  "task": "CONTENT-031",
+  "base": "f20ee76b9096d3161e89827abc67dc229c4f6aa1fbee69db5094c59b8fb0bc5a",
+  "tested_code": "01efb8a03be62363a16fb48fbdac99ba79eb1e3cdebcce9357b7a17aa69a624f",
+  "environment": {
+    "os": "Windows",
+    "agent": 2,
+    "local_scope": "example and direct surface readback only",
+    "inputs": "authored synthetic data only"
+  },
+  "reference": {
+    "sdk_pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "lod": "Player_Client.prefab Third, Model_0 / Model_1, lines 1324-1331",
+    "prior_position_generation": "434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239",
+    "nodes": 30,
+    "static_root": 0,
+    "static_ordinal": 0,
+    "vertices": [
+      464,
+      188
+    ],
+    "expected_uv_file_bytes": 5308,
+    "prior_clip_key_counts": [
+      450,
+      382
+    ],
+    "limits": "Historical structure and counts only. No UV values, common atlas or loadable clips inferred."
+  },
+  "checks": {
+    "steps": [
+      "& ./tools/dev.ps1 -Agent 2 -EnvironmentProbe | Out-Null",
+      "rustfmt --edition 2024 --check crates/assets/examples/compose_surface.rs",
+      "& ./tools/dev.ps1 -Agent 2 -CargoArgs @('test','--locked','-p','native-assets','--example','compose_surface')",
+      "& ./tools/dev.ps1 -Agent 2 -CargoArgs @('clippy','--locked','-p','native-assets','--example','compose_surface','--','-D','warnings')"
+    ],
+    "format": "PASS",
+    "clippy": "PASS",
+    "example": {
+      "passed": 13,
+      "failed": 0,
+      "tests": [
+        "bounded_dimensions_total_and_layer_count",
+        "shared_output_counts_twice_but_layers_are_read_once",
+        "atlas_requires_explicit_opt_in_and_exactly_two_meshes",
+        "independent_keys_and_internal_uv_checksum_are_required",
+        "growth_and_truncation_after_open_are_rejected",
+        "wrong_dimensions_lengths_and_translucent_base_publish_nothing",
+        "short_or_long_files_fail_before_reading_buffers",
+        "cli_preserves_order_and_publishes_verified_mixed_and_opaque_pixels",
+        "only_a_plain_direct_child_of_outputs_is_allowed",
+        "shared_atlas_preserves_both_uv_sets_and_checks_the_file_and_image_keys",
+        "fourth_layer_is_allowed_but_a_fifth_is_rejected_before_publication",
+        "malformed_second_uv_record_fails_even_with_fresh_digests_before_pixels",
+        "no_layers_round_trips_and_existing_output_is_never_replaced"
+      ]
+    },
+    "direct_readback": {
+      "command": "& ./tools/dev.ps1 -Agent 2 -CargoArgs @('test','--locked','-p','native-assets','--lib','surface_encoder::tests::qa_surface_fixtures','--','--ignored','--exact')",
+      "passed": 1,
+      "failed": 0,
+      "rigs": [
+        "pair",
+        "walker"
+      ],
+      "byte_exact_reencode": true
+    },
+    "cli": {
+      "commands": "../CONTENT-031.md",
+      "dimensions": [
+        8,
+        4
+      ],
+      "layers": {
+        "plain": 0,
+        "dressed": 2
+      },
+      "expected": "Python linear-light blend and direct little-endian SURFRG01 packing, compared byte for byte",
+      "sha256_fields": "image = LE32(width) || LE32(height) || pixels, colour = complete file, uv = complete file including trailer",
+      "inputs_sha256": {
+        "base": "2120244fe477390400fb679dca3ccb97ae140f5a17b43f87a96b93b5d88a789d",
+        "lower": "df79a21d30c7137fbb949445ec7411d772f1b065dc8d4fdbadfb93cf03829411",
+        "upper": "5b437db0d8838e5dffe96c661485b41ff573beb6704ec6fb9d98cc2b151e2f87"
+      },
+      "pair": {
+        "generation": "dbd5528d91eb5c78430d75ffcf08960cffc8b8070e8d913474cb1b5e7b4aa9df",
+        "uv": "a79c129a218722675589c0b731e5354285dbe56213ecbb785b7662c817e72789",
+        "uv_bytes": 228,
+        "original_colour": "7842bab7285b15f5fa11f045138113e91159a8576fb54b564b3a1a08c085ed2f",
+        "plain": {
+          "image": "c9920044dd088d8e09fde86446062ff6dcf2b6c16c326669e7e12c5341b4c57f",
+          "colour": "0601a8f27eb87d3e2bc787be30a0ec066d316212e120a31589a05e77d9091b33",
+          "size": 420
+        },
+        "dressed": {
+          "image": "9797989aaa80c970e2cf32de56618c7bb71d9294e55213e4be8e88ec0c44d54d",
+          "colour": "3a00ea9663a6229c2be4b1617d7e6a5eca173f129eed822cbcc608a7af2c5a9c",
+          "size": 420
+        }
+      },
+      "walker": {
+        "generation": "bfd2c6d7d6d77b980a92a78ba6b697a6b1824165ed3f5c2e480aae75cbba0cef",
+        "uv": "5346374400626ecef6ed577840f02772a113dd8d6a8a01e14b6233ceebb96fd4",
+        "uv_bytes": 6100,
+        "original_colour": "734ce93107f46858fbd430f54bfd3a389af3e8e225f13a789ab73def4d6e2abb",
+        "plain": {
+          "image": "c9920044dd088d8e09fde86446062ff6dcf2b6c16c326669e7e12c5341b4c57f",
+          "colour": "734ce93107f46858fbd430f54bfd3a389af3e8e225f13a789ab73def4d6e2abb",
+          "size": 248
+        },
+        "dressed": {
+          "image": "9797989aaa80c970e2cf32de56618c7bb71d9294e55213e4be8e88ec0c44d54d",
+          "colour": "4f3393cc804ad52130f479d52b9cfc39c08cfd8908608facdd7da06dbeeefc37",
+          "size": 248
+        }
+      },
+      "original_colours_unchanged": true,
+      "repeated_reports_identical": true
+    },
+    "extra_pair": {
+      "source": "authored tools/qa/walker_fixture.py with a reduced second mesh",
+      "vertices": [
+        752,
+        376
+      ],
+      "generation": "5aa5d21ce17ad952f701271cdfed073e69c6f98b512c5578d8b627374d693bdc",
+      "uv_sha256": "f6f38b83f30e7c9c2023956f10617fe340dee9c36379b723a4fa1b218cff8b1e",
+      "colour_sha256": "d4379c15bfd3b6c678d0102357ea3bdf3393f79c226920be365bb382bac43170",
+      "image_sha256": "40122626aa0cc1d36091ce0098f3fe6c0f424600c9870d775c1acf19e793b7be",
+      "width": 64,
+      "height": 64,
+      "layers": 2,
+      "file_bytes": 32932,
+      "independent_check": "Both ordinals, both keys, generation, UV, identical image bytes and opaque alpha verified in Python."
+    }
+  },
+  "bytes": {
+    "max_source_pixels": 33554432,
+    "max_total_output_pixels": 33554432,
+    "max_pair_image": 16777216,
+    "peak_pixel_storage_pair": 50331648,
+    "peak_pixel_storage_single": 67108864,
+    "pair_header_total": 164,
+    "single_header_total": 120,
+    "includes_allocator_or_process_overhead": false
+  },
+  "not_run_locally": [
+    "Unix-only symlink test on Windows",
+    "workspace checks delegated to GitHub",
+    "original content and GPU outside this task"
+  ]
+}

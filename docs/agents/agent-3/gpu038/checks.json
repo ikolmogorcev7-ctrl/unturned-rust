@@ -1,0 +1,407 @@
+{
+  "task": "GPU-038",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "initial_clean_head": "cf0cf53957da81cead6dd170868fcf48d196fac548f866780c41727e8acaceef",
+  "base": "372ac82f14f804b6d8337d2dcaffde4e350b37925fa6eec3d6d55700f96fcc1d",
+  "verified_source": "bf4c54683271d005f660fb28ece303d7b271486363e56f55e0a214ccb845dbf4",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "root": "Assets/Runtime/Assembly-CSharp/Unturned/",
+    "supplied_copy_matches_pinned_git_blobs": true,
+    "blobs": {
+      "Player/PlayerLook.cs": {
+        "sha1": "f89eded9f5d63d5675399fdf2e7b9d95762fc6d1",
+        "lines": "18-20,649-680,1087-1129,1234-1240,1372-1376,1654,1776-1809"
+      },
+      "Player/PlayerAnimator.cs": {
+        "sha1": "7e933318d86569161aa85a39849de65288724abf",
+        "lines": "1543-1552"
+      },
+      "Player/PlayerMovement.cs": {
+        "sha1": "e359666da5b4d6ecff9a43d2ec9dba62643e10d3",
+        "lines": "49-51"
+      },
+      "Player/PlayerStance.cs": {
+        "sha1": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+        "lines": "19,166-168"
+      },
+      "Settings/OptionsSettings.cs": {
+        "sha1": "52d7349392535b6d8c30b6959a11f9b5fd66f8d1",
+        "lines": "90-106,116-130,574"
+      }
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "apply_format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::third::regressions::','--','--nocapture','--test-threads=1')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--no-deps','--','-D','warnings')"
+  },
+  "local": {
+    "platform": "Windows, CPU only",
+    "environment_probe": "PASS",
+    "format": "PASS",
+    "clippy": "PASS",
+    "test_only_module_note": "The renderer-private CPU matrix file is compiled again under the test module. A local duplicate_mod and dead_code allowance applies only to that import.",
+    "registration_only_and_production_unchanged": "PASS",
+    "tests": {
+      "passed": 10,
+      "new": 4,
+      "unchanged_gpu033": 6,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 440,
+      "log_sha256": "ce6a03eeeada10c3d612c15962d288fba7f2fe1b73d8142f61be16cb5bfbb505"
+    }
+  },
+  "projection": {
+    "extents": [
+      [
+        1920,
+        1080
+      ],
+      [
+        3440,
+        1440
+      ]
+    ],
+    "vertical_fov_degrees": 100,
+    "near_m": 0.08,
+    "far_m": 300,
+    "corner_radius_mm": [
+      210.280607,
+      259.544182
+    ],
+    "point_tolerance_m": 0.000005,
+    "far_ndc_tolerance": 2e-7
+  },
+  "clearance": {
+    "corner_route": "PASS",
+    "low_ceilings": "PASS",
+    "rectangle_interior_and_crossed_sheet_controls": "PASS",
+    "first_person_overhang_3440x1440": "FAIL reproduced. No production fix in this PR.",
+    "first_person_overhang_1920x1080": "PASS for this fixture only"
+  },
+  "known_failure": {
+    "modes": [
+      "first",
+      "automatic fallback from right"
+    ],
+    "camera_dt_reciprocal_hz": [
+      30,
+      60,
+      144
+    ],
+    "stationary_checks_per_extent": 6,
+    "stance": "crouch",
+    "feet_m": [
+      0,
+      0,
+      0
+    ],
+    "eye_m": [0, 1.2, 0],
+    "yaw_degrees": 28.65438,
+    "pitch_degrees": -50,
+    "lip_m": [
+      [
+        0.252,
+        1.17,
+        -0.03
+      ],
+      [
+        0.256,
+        1.25,
+        0.03
+      ]
+    ],
+    "additional_auto_wall_m": [
+      [
+        -4,
+        0,
+        0.41
+      ],
+      [
+        4,
+        3,
+        0.42
+      ]
+    ],
+    "capsule_overlaps": false,
+    "eye_clamped": false,
+    "wide_polygon_hit": true,
+    "wide_center_inside": false,
+    "wide_corners_inside": 0,
+    "wide_support_gap_mm": -7.54399,
+    "wide_corner_past_far_face_mm": 3.54399,
+    "wide_pixel_center_past_far_face_mm": 3.46157,
+    "hd_support_gap_mm": 43.58384
+  },
+  "motion": {
+    "input": "Authored positions at 60 Hz. CameraMotion interpolation and CameraHeight with one Follow update and one full rectangle check per presentation sample per extent.",
+    "sample_rates_hz": [
+      30,
+      60,
+      144
+    ],
+    "switch_commands_per_s": 6,
+    "corner_seconds_per_run": 6,
+    "corner_samples": 5616,
+    "ceiling_samples": 936,
+    "clear_samples": 6552,
+    "frame_index_starts_at": 1,
+    "ceiling_frame_index": "Local to each one-second stance run. Face labels the stance.",
+    "minima": [
+      {
+        "hz": 30,
+        "width": 1920,
+        "mode": "third",
+        "samples": 107,
+        "min_mm": 211.198994,
+        "eye_m": [-0.3907897, 2.9302988, -1.077833],
+        "frame": 160,
+        "face": "wall"
+      },
+      {
+        "hz": 30,
+        "width": 1920,
+        "mode": "auto",
+        "samples": 73,
+        "min_mm": 235.166648,
+        "eye_m": [-0.90999997, 0.35372928, -0.90999997],
+        "frame": 98,
+        "face": "floor"
+      },
+      {
+        "hz": 30,
+        "width": 1920,
+        "mode": "manual",
+        "samples": 180,
+        "min_mm": 228.682318,
+        "eye_m": [-1.4433333, 0.35118696, -1.4433333],
+        "frame": 106,
+        "face": "floor"
+      },
+      {
+        "hz": 30,
+        "width": 3440,
+        "mode": "third",
+        "samples": 107,
+        "min_mm": 153.697868,
+        "eye_m": [-0.3907897, 2.9302988, -1.077833],
+        "frame": 160,
+        "face": "wall"
+      },
+      {
+        "hz": 30,
+        "width": 3440,
+        "mode": "auto",
+        "samples": 73,
+        "min_mm": 215.575925,
+        "eye_m": [-0.44333333, 0.3617167, -0.44333333],
+        "frame": 90,
+        "face": "sheet"
+      },
+      {
+        "hz": 30,
+        "width": 3440,
+        "mode": "manual",
+        "samples": 180,
+        "min_mm": 215.575925,
+        "eye_m": [-0.44333333, 0.3617167, -0.44333333],
+        "frame": 90,
+        "face": "sheet"
+      },
+      {
+        "hz": 60,
+        "width": 1920,
+        "mode": "third",
+        "samples": 214,
+        "min_mm": 240.11994,
+        "eye_m": [-0.4144132, 2.3126628, -0.66472197],
+        "frame": 80,
+        "face": "wall"
+      },
+      {
+        "hz": 60,
+        "width": 1920,
+        "mode": "auto",
+        "samples": 146,
+        "min_mm": 235.973379,
+        "eye_m": [-0.90999997, 0.35453594, -0.90999997],
+        "frame": 196,
+        "face": "floor"
+      },
+      {
+        "hz": 60,
+        "width": 1920,
+        "mode": "manual",
+        "samples": 360,
+        "min_mm": 228.978372,
+        "eye_m": [-1.4766667, 0.35140377, -1.4766667],
+        "frame": 213,
+        "face": "floor"
+      },
+      {
+        "hz": 60,
+        "width": 3440,
+        "mode": "third",
+        "samples": 214,
+        "min_mm": 182.589625,
+        "eye_m": [-0.4144132, 2.3126628, -0.66472197],
+        "frame": 80,
+        "face": "wall"
+      },
+      {
+        "hz": 60,
+        "width": 3440,
+        "mode": "auto",
+        "samples": 146,
+        "min_mm": 182.262072,
+        "eye_m": [-0.41, 1.2240324, -0.41],
+        "frame": 301,
+        "face": "wall"
+      },
+      {
+        "hz": 60,
+        "width": 3440,
+        "mode": "manual",
+        "samples": 360,
+        "min_mm": 182.262072,
+        "eye_m": [-0.41, 1.2240324, -0.41],
+        "frame": 301,
+        "face": "wall"
+      },
+      {
+        "hz": 144,
+        "width": 1920,
+        "mode": "third",
+        "samples": 514,
+        "min_mm": 263.035053,
+        "eye_m": [-0.43730098, 2.3069258, -0.66433835],
+        "frame": 192,
+        "face": "wall"
+      },
+      {
+        "hz": 144,
+        "width": 1920,
+        "mode": "auto",
+        "samples": 350,
+        "min_mm": 236.22497,
+        "eye_m": [-0.91833335, 0.35495847, -0.91833335],
+        "frame": 471,
+        "face": "floor"
+      },
+      {
+        "hz": 144,
+        "width": 1920,
+        "mode": "manual",
+        "samples": 864,
+        "min_mm": 229.17079,
+        "eye_m": [-1.4877777, 0.3515622, -1.4877777],
+        "frame": 512,
+        "face": "floor"
+      },
+      {
+        "hz": 144,
+        "width": 3440,
+        "mode": "third",
+        "samples": 514,
+        "min_mm": 205.489715,
+        "eye_m": [-0.43730098, 2.3069258, -0.66433835],
+        "frame": 192,
+        "face": "wall"
+      },
+      {
+        "hz": 144,
+        "width": 3440,
+        "mode": "auto",
+        "samples": 350,
+        "min_mm": 187.811987,
+        "eye_m": [-0.41555557, 1.2162298, -0.41555557],
+        "frame": 722,
+        "face": "wall"
+      },
+      {
+        "hz": 144,
+        "width": 3440,
+        "mode": "manual",
+        "samples": 864,
+        "min_mm": 187.811987,
+        "eye_m": [-0.41555557, 1.2162298, -0.41555557],
+        "frame": 722,
+        "face": "wall"
+      },
+      {
+        "hz": 30,
+        "width": 1920,
+        "mode": "ceiling",
+        "samples": 60,
+        "min_mm": 125.642215,
+        "eye_m": [0, 1.0498999, 0],
+        "frame": 1,
+        "face": "crouch"
+      },
+      {
+        "hz": 30,
+        "width": 3440,
+        "mode": "ceiling",
+        "samples": 60,
+        "min_mm": 125.642215,
+        "eye_m": [0, 1.0498999, 0],
+        "frame": 1,
+        "face": "crouch"
+      },
+      {
+        "hz": 60,
+        "width": 1920,
+        "mode": "ceiling",
+        "samples": 120,
+        "min_mm": 125.642215,
+        "eye_m": [0, 1.0498999, 0],
+        "frame": 1,
+        "face": "crouch"
+      },
+      {
+        "hz": 60,
+        "width": 3440,
+        "mode": "ceiling",
+        "samples": 120,
+        "min_mm": 125.642215,
+        "eye_m": [0, 1.0498999, 0],
+        "frame": 1,
+        "face": "crouch"
+      },
+      {
+        "hz": 144,
+        "width": 1920,
+        "mode": "ceiling",
+        "samples": 288,
+        "min_mm": 125.642215,
+        "eye_m": [0, 1.0498999, 0],
+        "frame": 1,
+        "face": "crouch"
+      },
+      {
+        "hz": 144,
+        "width": 3440,
+        "mode": "ceiling",
+        "samples": 288,
+        "min_mm": 125.642215,
+        "eye_m": [0, 1.0498999, 0],
+        "frame": 1,
+        "face": "crouch"
+      }
+    ]
+  },
+  "not_run_locally": [
+    "Game or Steam assets",
+    "Unity",
+    "Window, GPU, Vulkan or visual capture",
+    "Performance",
+    "Workspace tests and release",
+    "Proposed fix"
+  ]
+}

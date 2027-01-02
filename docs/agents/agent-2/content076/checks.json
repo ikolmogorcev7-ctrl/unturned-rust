@@ -1,0 +1,116 @@
+{
+  "task": "CONTENT-076",
+  "base": "2ef471a58d16adff6d01035a0332f1f4613d820d735d2525f701c419bd89181e",
+  "inputs": {
+    "equipment_sha256": "3c38c738f05b77ec9bba51d7a861c6d84a26d9d2e26e08ab42504f0718844b48",
+    "held_sha256": "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+    "levels_sha256": "ccfd2392bac073ad9428da557d360cd9e55e4c039e2b9cab00cc6252618a9fb4",
+    "animations_sha256": "9e4c986e8947eb59c6af468099bf796f43902d5e323b9f1ee5c50570463b34de",
+    "steam_json_sha256": "e85a14b25e8e75913cade300d2d8c24e43fcc71c2f0e56cc1131c1d1161fd48d",
+    "steam_rgba_sha256": "671a399da31e15c34dd16be08e02eec0d0099703116a76cf9a5dfea5979e575b"
+  },
+  "scope": {
+    "host": "Windows x64",
+    "profile": "cargo test, CPU",
+    "units": [
+      "authenticated files",
+      "authenticated bytes",
+      "JSON decodes"
+    ],
+    "timing": "equipment selection through rest pose, polling in test, OS file cache not cleared",
+    "memory": "charged published cache plus unique portrait UV/index buffers and owners. Does not include staging, common metadata, scratch or device memory."
+  },
+  "startup": {
+    "equipment": 179,
+    "moving": 170,
+    "arm_links": 76,
+    "full_io": [
+      662,
+      13355910,
+      542
+    ],
+    "old_bank_bytes": 7261028,
+    "upload_before": 2184968,
+    "upload_after": 2184968,
+    "upload_equal": true,
+    "gear_install_and_inspect_us": 684643
+  },
+  "after_startup": {
+    "cache_budget": 2097152,
+    "index_bytes_charged": 508140,
+    "portrait_unique_meshes": 252,
+    "portrait_bytes": 380980,
+    "sequence": [
+      1931,
+      79,
+      1931
+    ],
+    "cumulative_io": [
+      [
+        13,
+        1301417,
+        12
+      ],
+      [
+        29,
+        2307880,
+        26
+      ],
+      [
+        29,
+        2307880,
+        26
+      ]
+    ],
+    "select_us": [
+      58152,
+      51110,
+      46
+    ],
+    "cache_bytes": [
+      1080204,
+      1841899,
+      1841899
+    ],
+    "pair_and_portrait_bytes": 2222879
+  },
+  "warm_changes": {
+    "count": 100,
+    "added_io": [
+      0,
+      0,
+      0
+    ],
+    "cache_growth": 0,
+    "p50_ns": 30300,
+    "p95_ns": 35400,
+    "max_ns": 45200
+  },
+  "after_catalog_sweep": {
+    "poses": 1247,
+    "io": [
+      793,
+      19576878,
+      657
+    ],
+    "evictions": 169,
+    "cache_high_water": 2096926,
+    "plus_portrait": 2477906
+  },
+  "verified": {
+    "policy_cases": 1711,
+    "preflight_portable": 5,
+    "preflight_local": 1,
+    "after_portable": 10,
+    "after_local": 2,
+    "steam_instances": [
+      1931,
+      1931,
+      1938,
+      1978,
+      79
+    ],
+    "live_gpu": false,
+    "with_held_parts_and_upload": 33
+  }
+}

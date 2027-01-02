@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "implementation": "3958059905e580cec30b010446b4856c7d62f42aa0facfe41081700bb6ac3a37",
+  "release": "ladder-hint-3958059",
+  "rollback": "ladder-9702059",
+  "hashes": {
+    "desktop-launch.cmd": "9657a77d393713b3774f1106a4e2c24d11d325a4e3b49dbfcfb2e839d7c1208b",
+    "native-client.exe": "bd06bb2dc8f1a336a24584bd16d1b1963fc87f92c1c1b0ab1c54855cc9500800",
+    "play.cmd": "9859c686150c6c73b90722ce943cfa205f34956da88266c2fea6ca0c6047d93b",
+    "previous-launch.cmd": "dfa4e04b3b5b90198b703c01eeec3c33a21432256a0664ea55cfbe91dd33a024",
+    "ui/atlas.rgba": "fb05009d9f41d40719027f829129ed3486361206117435dc41a5b4a32312a7ba",
+    "ui/player.json": "4c87b92187ec909fb50eff1b0c5d29a46d3e9f0b65c75e7c1d0fd94426ba86f1",
+    "ui/style.json": "05076fef91e0692f500f1542db7c121e1ba0efa3689bceacdbf9d1b18aa273f6",
+    "preview.json": "00ed3c516fea26bcd1e0807d23dfd686af9861e656e066a50ac404c1c146cf28",
+    "animations.json": "b114d377e02f0ca4887ec23343f878cbba67c9e8910627083e118fa7ef2987f7",
+    "viewmodel.json": "a51c383e66e659943974b7437fc6a71ce0315980b0574245afbac63efa479b2f",
+    "crates": "414d52a708a5ca80100c616e75c0e7eefb3967c0e43c5f39268e747000ce1ee8",
+    "Cargo.lock": "e28f30bcb0dabe63d58abdbd759e8830be6f73629c22a94fe7e10fec1653542f",
+    "tutorial-surface-fixes-v1.native-scene.json": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "movement.native-audio.bank": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+    "collision.native-surfaces.json": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367",
+    "effective.native-surfaces.json": "5ed7e40cfa6ace1d836d669a910d3ac6bef5d6cbf5ce58b50db1836f5d827259",
+    "terrain.native-surfaces.json": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0"
+  },
+  "validation_runs": [
+    {
+      "run": "final-first",
+      "frames": 130,
+      "draws": 32,
+      "distinct_rects": 15,
+      "size": [
+        200.0,
+        50.0
+      ],
+      "key": "F"
+    },
+    {
+      "run": "final-wide",
+      "frames": 130,
+      "draws": 35,
+      "distinct_rects": 20,
+      "size": [
+        200.0,
+        50.0
+      ],
+      "key": "F"
+    },
+    {
+      "run": "final-odd",
+      "frames": 130,
+      "draws": 34,
+      "distinct_rects": 12,
+      "size": [
+        300.0,
+        75.0
+      ],
+      "key": "P"
+    },
+    {
+      "run": "final-pan",
+      "frames": 330,
+      "draws": 210,
+      "distinct_rects": 92,
+      "size": [
+        200.0,
+        50.0
+      ],
+      "key": "F"
+    },
+    {
+      "run": "above-scaled",
+      "frames": 330,
+      "draws": 330,
+      "distinct_rects": 1,
+      "size": [
+        200.0,
+        50.0
+      ],
+      "key": "F"
+    },
+    {
+      "run": "final-rebind",
+      "frames": 330,
+      "draws": 330,
+      "distinct_rects": 1,
+      "size": [
+        200.0,
+        50.0
+      ],
+      "key": "P"
+    },
+    {
+      "run": "final-scale2",
+      "frames": 330,
+      "draws": 330,
+      "distinct_rects": 1,
+      "size": [
+        400.0,
+        100.0
+      ],
+      "key": "F"
+    },
+    {
+      "run": "final-control",
+      "frames": 330,
+      "draws": 330,
+      "distinct_rects": 1,
+      "size": [
+        200.0,
+        50.0
+      ],
+      "key": "F"
+    }
+  ],
+  "desktop_smoke": {
+    "frames": 8,
+    "checksum": "15597948493456375295",
+    "extent": [
+      3440,
+      1440
+    ],
+    "validation_errors": 0,
+    "validation_warnings": 0
+  }
+}

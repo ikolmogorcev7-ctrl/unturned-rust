@@ -1,0 +1,41 @@
+{
+  "task": "GPU-014",
+  "source_head": "491d0977008801b79f3a2aacfdfa37e2d495f38d6cd5e411fbd6478e88f5e9a9",
+  "imported_filters": [
+    "material_",
+    "explicit_texture_encodings_sample_mips_alpha_and_recreate_without_reuploads",
+    "frustum_culling_matches_full_draws_after_rotation_and_resize",
+    "imported_scene_keeps_textures_resident_and_player_on_its_heightfield",
+    "imported_mips_filter_distant_checker_and_cull_reverse_faces_after_recreation"
+  ],
+  "imported_parent_result": "7 passed;0 failed",
+  "legacy_parent_result": "1 passed;0 failed",
+  "logs": [
+    {
+      "path": "D:/UnturnedRust/agents/agent-3/outputs/gpu014-hardware-regressions-v2.log",
+      "bytes": 197028,
+      "sha256": "2188073b5a8444134c66df71f2435863463f467cc76d32d6f6f1b6eddca37be1"
+    },
+    {
+      "path": "D:/UnturnedRust/agents/agent-3/outputs/gpu014-hardware-legacy.log",
+      "bytes": 3066,
+      "sha256": "3e77b1b3e4a94e0f6b4c539df45f8377d11985aa6980060cbd4c0f75ecb94200"
+    }
+  ],
+  "test_lines": [
+    "test explicit_texture_encodings_sample_mips_alpha_and_recreate_without_reuploads",
+    "test explicit_texture_encodings_sample_mips_alpha_and_recreate_without_reuploads",
+    "test frustum_culling_matches_full_draws_after_rotation_and_resize",
+    "test imported_mips_filter_distant_checker_and_cull_reverse_faces_after_recreation",
+    "test imported_scene_keeps_textures_resident_and_player_on_its_heightfield",
+    "test renderer::lambert_gpu_tests::material_lambert_normals_lights_alpha_and_immutable_uniforms",
+    "test renderer::lambert_gpu_tests::material_lambert_normals_lights_alpha_and_immutable_uniforms",
+    "test renderer::material_gpu_tests::material_scene_runs_production_unlit_with_uv_alpha_and_residency",
+    "test renderer::material_gpu_tests::material_scene_runs_production_unlit_with_uv_alpha_and_residency",
+    "test renderer::material_v2_gpu_tests::material_v2_rectangular_sampling_wrap_mips_and_residency",
+    "test renderer::material_v2_gpu_tests::material_v2_rectangular_sampling_wrap_mips_and_residency"
+  ],
+  "validation_error_or_warning_lines": 0,
+  "old_compute_replayed_locally": false,
+  "limits": "Existing test assertions and captures; no additional bitwise original frame or performance proof. First selector invocation exited before test launch (filters incorrectly before --), corrected command retained separately."
+}

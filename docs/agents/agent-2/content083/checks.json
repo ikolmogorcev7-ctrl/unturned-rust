@@ -1,0 +1,311 @@
+{
+  "task": "CONTENT-083",
+  "base": "3ac474e5506fcab27422640c43034481e4ecf6cc03b28e016b169946d31cc799",
+  "code": "f7514e5ebf6e0d3f707deba895fe8ebd82fecd2fd71203009945c46de4822f26",
+  "suites": {
+    "portable_client_release": 831,
+    "ignored_by_default": 100,
+    "profile_checks": [
+      "local_current_residency",
+      "local_prepared_motion_and_holsters",
+      "local_equipment_switches_reuse_the_hand_stream",
+      "local_page_arrival_refreshes_frozen_portrait_after_reopen",
+      "local_inspect_hits_follow_camera_and_only_act_on_click"
+    ],
+    "strict_clippy": true,
+    "fmt": true,
+    "ownership_cases": 1785
+  },
+  "limits": {
+    "template_count": 512,
+    "cache_bytes": 2097152,
+    "live_vertices": 8192,
+    "live_indices": 24576,
+    "resident_vertices": 65536,
+    "resident_indices": 150000,
+    "static_stow_layout_unchanged": true
+  },
+  "source": {
+    "profile_equipment_sha256": "30ab481afc92a80f2002c385175b6b8302fe435bfc4c06ef330641b0faec6baf",
+    "templates_with_motion": 170,
+    "verified_files": 662,
+    "bytes_read": 13355910,
+    "unique_models": 169,
+    "unique_clips": 80,
+    "unique_meshes": 292,
+    "unique_textures": 120,
+    "unique_materials": 141,
+    "reference_poses": 1247,
+    "reference_sweep": {
+      "fixed_bytes": 508141,
+      "high_water_bytes": 2096927,
+      "peak_with_candidate": 2643997,
+      "peak_with_input": 3501956
+    }
+  },
+  "predictions": {
+    "held_pairs": [
+      {
+        "ids": [
+          1931,
+          79
+        ],
+        "resident_bytes": 1838348
+      },
+      {
+        "ids": [
+          13,
+          14
+        ],
+        "resident_bytes": 802624
+      }
+    ],
+    "per_pair": {
+      "hits": 6,
+      "misses": 0,
+      "additional_files": 0,
+      "additional_bytes_read": 0,
+      "additional_decodes": 0
+    },
+    "holsters": [
+      363,
+      97
+    ],
+    "duplicate_instances_checked": true
+  },
+  "synthetic": {
+    "templates": 512,
+    "files": 5,
+    "shared_models": 1,
+    "shared_clips": 1,
+    "individual_bindings": 512,
+    "retained_items": 2,
+    "fixed_bytes": 305571,
+    "resident_bytes": 308096,
+    "offline_hits": 2,
+    "offline_misses": 0,
+    "rejected_count": 513,
+    "pressure_retained": [
+      2,
+      1,
+      0
+    ],
+    "bad_binding_rejected": true
+  },
+  "bench": {
+    "platform": "Windows x64, CPU only, release, LTO off, codegen-units 16, jobs 2",
+    "before_binary_sha256": "03a3b8db0639d58cfdb5a1919812165b38895307d19d321ec8e9dfc32eb63ae8",
+    "after_binary_sha256": "d593dd51eb792f5bc6610db8a65ada53bad3e2ee1c885d65458d559218f8d2db",
+    "tests": [
+      "local_install_and_switch",
+      "local_frame_switch"
+    ],
+    "predicted": [
+      1931,
+      79
+    ],
+    "hz": 60,
+    "tail": "nearest rank",
+    "peak_ws_method": "GetProcessMemoryInfo, PeakWorkingSetSize, local_install_and_switch",
+    "scope": "No page I/O, GPU timing or display in this CPU comparison.",
+    "pairs": 6,
+    "alternating_order": true,
+    "processes": 24,
+    "prefetch_env": "NATIVE_PROBE_PREFETCH=1",
+    "first_by_id": {
+      "79": {
+        "before_ns_median": 5902650,
+        "after_ns_median": 5400,
+        "before_frame": 1,
+        "after_frame": 0
+      },
+      "1931": {
+        "before_ns_median": 6615300,
+        "after_ns_median": 28800,
+        "before_frame": 2,
+        "after_frame": 0
+      }
+    },
+    "io_note": "Files in each category are differences of observed counters. The first unprepared selection includes the original asynchronous open reply. The transferred index is already accounted for when installation completes.",
+    "first_install_outlier_before_us": 8268073,
+    "results": {
+      "before": {
+        "peak_ws": {
+          "count": 6,
+          "median": 19548160,
+          "p95": 20320256,
+          "maximum": 20320256
+        },
+        "install_us": {
+          "count": 6,
+          "median": 127229.5,
+          "p95": 8268073,
+          "maximum": 8268073
+        },
+        "first": {
+          "pose_ns": {
+            "count": 12,
+            "median": 6592950,
+            "p95": 8055400,
+            "maximum": 8055400
+          },
+          "longest_call_ns": {
+            "count": 12,
+            "median": 15250,
+            "p95": 35900,
+            "maximum": 35900
+          },
+          "files": 174,
+          "misses": 12
+        },
+        "warm": {
+          "pose_ns": {
+            "count": 768,
+            "median": 2200,
+            "p95": 2700,
+            "maximum": 13000
+          },
+          "longest_call_ns": {
+            "count": 768,
+            "median": 1800,
+            "p95": 2200,
+            "maximum": 11200
+          },
+          "files": 0,
+          "misses": 0
+        },
+        "sweep": {
+          "pose_ns": {
+            "count": 1020,
+            "median": 419600,
+            "p95": 3443700,
+            "maximum": 5631900
+          },
+          "longest_call_ns": {
+            "count": 1020,
+            "median": 2000,
+            "p95": 5600,
+            "maximum": 487700
+          },
+          "files": 4500,
+          "misses": 1014
+        },
+        "burst": {
+          "pose_ns": {
+            "count": 204,
+            "median": 1173500,
+            "p95": 5366800,
+            "maximum": 6077600
+          },
+          "longest_call_ns": {
+            "count": 204,
+            "median": 2300,
+            "p95": 5500,
+            "maximum": 22500
+          },
+          "files": 1950,
+          "misses": 408
+        },
+        "cold_frame": {
+          "1": 6,
+          "2": 6
+        },
+        "warm_frame": {
+          "0": 192
+        },
+        "burst_frame": {
+          "1": 6,
+          "2": 12
+        }
+      },
+      "after": {
+        "peak_ws": {
+          "count": 6,
+          "median": 20195328,
+          "p95": 20418560,
+          "maximum": 20418560
+        },
+        "install_us": {
+          "count": 6,
+          "median": 126475,
+          "p95": 139879,
+          "maximum": 139879
+        },
+        "first": {
+          "pose_ns": {
+            "count": 12,
+            "median": 16950,
+            "p95": 56700,
+            "maximum": 56700
+          },
+          "longest_call_ns": {
+            "count": 12,
+            "median": 11650,
+            "p95": 29700,
+            "maximum": 29700
+          },
+          "files": 0,
+          "misses": 0
+        },
+        "warm": {
+          "pose_ns": {
+            "count": 768,
+            "median": 2200,
+            "p95": 2300,
+            "maximum": 3500
+          },
+          "longest_call_ns": {
+            "count": 768,
+            "median": 1800,
+            "p95": 2000,
+            "maximum": 3100
+          },
+          "files": 0,
+          "misses": 0
+        },
+        "sweep": {
+          "pose_ns": {
+            "count": 1020,
+            "median": 385400,
+            "p95": 3320300,
+            "maximum": 5963900
+          },
+          "longest_call_ns": {
+            "count": 1020,
+            "median": 1800,
+            "p95": 4700,
+            "maximum": 40700
+          },
+          "files": 4500,
+          "misses": 1014
+        },
+        "burst": {
+          "pose_ns": {
+            "count": 204,
+            "median": 1127250,
+            "p95": 5171500,
+            "maximum": 6869400
+          },
+          "longest_call_ns": {
+            "count": 204,
+            "median": 2200,
+            "p95": 5000,
+            "maximum": 14500
+          },
+          "files": 1950,
+          "misses": 408
+        },
+        "cold_frame": {
+          "0": 12
+        },
+        "warm_frame": {
+          "0": 192
+        },
+        "burst_frame": {
+          "1": 6,
+          "2": 12
+        }
+      }
+    }
+  }
+}

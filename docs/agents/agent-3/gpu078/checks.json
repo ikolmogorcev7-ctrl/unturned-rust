@@ -1,0 +1,112 @@
+{
+  "task": "GPU-078",
+  "base": "c438dda31863e0bf5311fc2d5e5f9bab42ee7d503b24a6f3cf9e025989cdfa94",
+  "implementation": "f0fa0a7a090c011542ffd201bf812640b725ed11843130e67999b9cf76e19b9d",
+  "gitBlobsUnderRenderer": {
+    "catalog.rs": "d07435411e074795cba8690958866778d8637b2f75d0094de4f7bc1e04489c7d",
+    "catalog/data.rs": "3bddd0ace88cf314e2c3783aaaf70077e0ed8d90bee3c5398b8155a2002dd5ca",
+    "catalog/gpu.rs": "31f5e59b2303168e48805208c0e4d1802d4393a076b3fc99f1935cd689f4cf9d",
+    "catalog/tests.rs": "43c110b558c1b233fa850f81c917ab8aea6a11878a910a8369c93579b22d3c61",
+    "rect_mips.rs": "a2a08cf451a7b41c79ad4e954230ec3b4048fda060f3fc8aefce7b75e04c8aaf"
+  },
+  "local": [
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--test','imported_gpu','--','renderer::catalog::','renderer::textures::','renderer::allocations::','renderer::upload::','renderer::ground::','renderer::overlay::','--test-threads=1')",
+      "perTarget": [
+        "native-client",
+        "imported_gpu"
+      ],
+      "before": {
+        "passed": 75,
+        "failed": 0,
+        "ignored": 4
+      },
+      "after": {
+        "passed": 81,
+        "failed": 0,
+        "ignored": 4
+      },
+      "repeat": {
+        "passed": 81,
+        "failed": 0,
+        "ignored": 4
+      },
+      "passedPerModuleAfter": {
+        "catalog": 13,
+        "allocations": 13,
+        "ground": 11,
+        "overlay": 8,
+        "textures": 20,
+        "upload": 16
+      }
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--all-targets','--','-D','warnings')",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\check-ownership.ps1 -BaseRef c438dda31863e0bf5311fc2d5e5f9bab42ee7d503b24a6f3cf9e025989cdfa94 -HeadRef f0fa0a7a090c011542ffd201bf812640b725ed11843130e67999b9cf76e19b9d -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-078'",
+      "files": 5,
+      "result": "PASS"
+    }
+  ],
+  "scenario": {
+    "fakeHeapBytes": 32768,
+    "occupiedBytes": 24576,
+    "largeChargeBytes": 16592,
+    "smallChargeBytes": 224,
+    "refusedSerial": 2,
+    "acceptedSmallIds": [
+      2,
+      3,
+      4
+    ],
+    "recoveredId": 1,
+    "recoveredSerial": 32,
+    "reads": 5,
+    "pressure": 1,
+    "ledgerBytesAtEnd": 0,
+    "delaysChecked": [
+      30,
+      60,
+      120,
+      240,
+      480,
+      600,
+      600,
+      600
+    ]
+  },
+  "payloadBytes": {
+    "geometry": 1572860,
+    "expanded": 2359260,
+    "rgba": 4194304,
+    "prior_scratch": 9699284,
+    "prior_with_copy": 13893588,
+    "decode": 7340024,
+    "expand": 8126424,
+    "upload": 9961468,
+    "cap": 10485760
+  },
+  "limits": {
+    "liveBytes": 67108864,
+    "livePages": 640,
+    "workers": 1,
+    "readSlots": 1,
+    "uploadCandidatesPerPrepare": 1,
+    "hints": 2
+  },
+  "notRunLocally": [
+    "Vulkan, GPU validation and frame timing (Agent1)",
+    "game, window and audio",
+    "workspace-wide CI jobs (GitHub)"
+  ]
+}

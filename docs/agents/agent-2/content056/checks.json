@@ -1,0 +1,286 @@
+{
+  "task": "CONTENT-056",
+  "base": "8c0d1c121c5ef3ea960a75ed9e7f8e1b81ba56221e34fb6af5795ee13eec5aa2",
+  "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "unity": "2022.3.62f3",
+  "prototype": "life-3a8752b",
+  "prototype_dashboard_sha256": "b7bd265388514a31530c88d3685b78ffe7efe97e46de6096e937c9300ed955e1",
+  "prototype_pixels_sha256": "b9748a7085e68205d1d5710032b9442411b0b80377a9aeb33ad87cfbfe1abaca",
+  "captured_in_game": false,
+  "installed": false,
+  "scope": "Unskinned static inventory images, English. Independent pages, no client changes.",
+  "local_files": {
+    "files.json": {
+      "bytes": 20169,
+      "sha256": "32bb93e5df68a04aa0ba06f6bb9347f0bb7fb7299e2531de32415b2674f1f4d7"
+    },
+    "index.json": {
+      "bytes": 154126,
+      "sha256": "0bc34045fda02bb6a73b76cf032415c5a21362c0bef93e803cb0233922e286fb"
+    },
+    "interface.json": {
+      "bytes": 496917,
+      "sha256": "2ffed5dbac6a16101e0781a79b85a1373244d2d2963e6f08fc581a55787a23c5"
+    },
+    "comparison.json": {
+      "bytes": 278693,
+      "sha256": "03de3f819695c0af0dd74efedf1aaecec1c4da326b09bd85b297aa0b7df16e19"
+    },
+    "sources.json": {
+      "bytes": 713395,
+      "sha256": "9f5522cbba5cd6f50716b4ee0655afbb22206c0ff576cb868acce71bd9d85741"
+    }
+  },
+  "local_tools": {
+    "run.ps1": "02ea27826cbad604797fecee2a4bd1a1999a6e280c68b07524e06ae07a3ae2c2",
+    "archive.py": "3a1a93e6c0013fdafc7604cc1251ca73f494e8bc0a1c1f08944364afa2d886a6",
+    "make.py": "1d6257dab55668e55a2c36a4e91be12148eb69ae8f27801b0339b73c1f736ad2",
+    "render.rs": "f36c1db994d1883b62ac7d67f60743162abbbb126acb020da48f3594475ecb57",
+    "render.exe": "36835c009a2e387d122f0d35fa5dc57cb825cfcb4633bd8b35ceb56965825f05",
+    "audit.py": "7ce252229fbf8f83500211cb1078dd8f759fc51cdb6f0536fe1ba7f3a2cf91f8",
+    "audit.json": "8d1a38d269b8ad0b28f81c44824e03a45b838d806e858ea7b18fed539dcfc13d",
+    "bundle.json": "9f5b0ac1d871ec50f5410a1cc05a607442570b9a4a3889ed79f3472d99dc0636"
+  },
+  "reference": {
+    "hud_13": [[25,25],195,195,0,105,105,1.851282,6],
+    "hud_14": [[25,25],95,95,0,55,55,4.2,19],
+    "hud_15": [[50,50],1004,1004,0,1004,1004,5.340637,9],
+    "hud_337": [[50,50],710,710,0,685,685,3.34507,8],
+    "hud_462": [[25,50],570,570,0,543,543,5.581871,12],
+    "hud_463": [[25,50],570,570,0,543,543,4.174854,9],
+    "hud_95": [[25,25],165,165,0,105,105,3.89697,15],
+    "item_13": [[50,50],1140,1140,0,696,696,2.026316,6],
+    "item_14": [[50,50],556,556,0,343,343,4.332734,14],
+    "item_15": [[100,100],5164,5164,0,5164,5164,5.340046,9],
+    "item_337": [[100,100],3842,3842,0,3721,3721,3.343831,8],
+    "item_462": [[50,100],2924,2924,0,2792,2792,5.646375,13],
+    "item_463": [[50,100],2924,2924,0,2792,2792,4.250684,10],
+    "item_95": [[50,50],988,988,0,608,608,3.955466,15],
+    "preview_13": [[200,200],27900,27232,668,16528,17196,2.718542,99],
+    "preview_14": [[200,200],13568,13408,160,8062,8222,4.71435,84],
+    "preview_15": [[200,200],23970,23970,0,23970,23970,5.381004,9],
+    "preview_337": [[200,200],17676,17676,0,17076,17076,3.334691,8],
+    "preview_462": [[200,300],32376,32376,0,30938,30938,5.662888,13],
+    "preview_463": [[200,300],32376,32376,0,30824,30824,4.257907,10],
+    "preview_95": [[200,200],23436,23436,0,14136,14136,4.080901,16]
+  },
+  "reference_columns": [
+    "pixels_wh",
+    "visible_life",
+    "visible_053",
+    "visible_xor",
+    "rgb_changed_on_intersection",
+    "rgba_changed",
+    "mean_absolute_rgb_channel_on_intersection",
+    "max_absolute_rgb_channel_on_intersection"
+  ],
+  "validation": {
+    "against_053": {
+      "distinct": 495,
+      "images": 507,
+      "mask_changes": 76,
+      "mask_pixels": 30498,
+      "rgba_pixels": 4000752
+    },
+    "aliases": {
+      "hud_1405": "hud_1402",
+      "hud_1406": "hud_467",
+      "hud_1407": "hud_1404",
+      "hud_1431": "hud_471",
+      "item_1405": "item_1402",
+      "item_1406": "item_467",
+      "item_1407": "item_1404",
+      "item_1431": "item_471",
+      "preview_1405": "preview_1402",
+      "preview_1406": "preview_467",
+      "preview_1407": "preview_1404",
+      "preview_1431": "preview_471"
+    },
+    "all_renderers": 265,
+    "cards_disk": 244302,
+    "changes": {
+      "cutoff_minus_no_cutoff": {
+        "distinct": 0,
+        "images": 513,
+        "mask_changes": 0,
+        "mask_pixels": 0,
+        "rgba_pixels": 0
+      },
+      "renderer_minus_vertex": {
+        "distinct": 97,
+        "images": 513,
+        "mask_changes": 57,
+        "mask_pixels": 30467,
+        "rgba_pixels": 78639
+      }
+    },
+    "cutoff": {
+      "0": 140,
+      "0.2": 4,
+      "0.5": 35
+    },
+    "files": 177,
+    "filter": {
+      "0": 106,
+      "1": 36,
+      "flat": 37
+    },
+    "framing": {
+      "fixed_size_z": 1,
+      "position_bounds_use_size_z": 24,
+      "renderer_bounds": 146
+    },
+    "id_count": 171,
+    "legacy": {
+      "both_vs_053": {
+        "distinct": 0,
+        "images": 21,
+        "mask_changes": 0,
+        "mask_pixels": 0,
+        "rgba_pixels": 0
+      },
+      "life_vs_053": {
+        "distinct": 21,
+        "images": 21,
+        "mask_changes": 2,
+        "mask_pixels": 828,
+        "rgba_pixels": 161518
+      },
+      "life_vs_new": {
+        "distinct": 0,
+        "images": 21,
+        "mask_changes": 0,
+        "mask_pixels": 0,
+        "rgba_pixels": 0
+      },
+      "light_only_off": {
+        "distinct": 21,
+        "images": 21,
+        "mask_changes": 0,
+        "mask_pixels": 0,
+        "rgba_pixels": 160644
+      },
+      "renderer_framing_only": {
+        "distinct": 6,
+        "images": 21,
+        "mask_changes": 2,
+        "mask_pixels": 828,
+        "rgba_pixels": 3120
+      }
+    },
+    "legacy_matches": 21,
+    "legacy_regions": 96,
+    "lod0": 179,
+    "logical_regions": 513,
+    "manifest_sha256": "32bb93e5df68a04aa0ba06f6bb9347f0bb7fb7299e2531de32415b2674f1f4d7",
+    "materials": 117,
+    "max_png": 6557,
+    "meshes": 100,
+    "multi": [573,1076,1077,1078,1079,1080,1081,1082],
+    "name_collisions": [
+      [467,1406],
+      [1404,1407]
+    ],
+    "negative": [
+      "json_keys",
+      "population",
+      "keys",
+      "guid_map",
+      "identity",
+      "name_key",
+      "offset",
+      "card",
+      "flask",
+      "variants",
+      "reward",
+      "labels",
+      "box",
+      "source",
+      "page_size",
+      "page_digest",
+      "page_index",
+      "border",
+      "overlap",
+      "guard",
+      "alias",
+      "relative_path",
+      "png",
+      "pixel_digest",
+      "pixel_size",
+      "bounds",
+      "legacy"
+    ],
+    "new_area": 1092280,
+    "non_ascii": [1975],
+    "pack_bytes": 7150482,
+    "padded_area": 1142211,
+    "page_bytes": 5242880,
+    "pages": 5,
+    "particles": [1931,1938,1978],
+    "profile_text_diffs": [13,337],
+    "quality_shown": 149,
+    "rebuild": "byte_identical_including_manifest",
+    "refills": [337,481,482,483],
+    "rewards": {
+      "1928": [1975],
+      "1930": [1931,1938,1942,1943,1946,1974,1978]
+    },
+    "shader": {
+      "Standard": 41,
+      "Standard (Specular setup)": 137,
+      "Standard (Specular setup) (Decalable)": 1
+    },
+    "storage": {
+      "hud": {
+        "max_rgba": 20000,
+        "rgba": 857500,
+        "sizes": {
+          "100x50": 2,
+          "25x25": 100,
+          "25x50": 13,
+          "50x25": 9,
+          "50x50": 37,
+          "75x25": 6,
+          "75x50": 4
+        },
+        "unique": 167
+      },
+      "item": {
+        "max_rgba": 80000,
+        "rgba": 3430000,
+        "sizes": {
+          "100x100": 37,
+          "100x50": 9,
+          "150x100": 4,
+          "150x50": 6,
+          "200x100": 2,
+          "50x100": 13,
+          "50x50": 100
+        },
+        "unique": 167
+      },
+      "preview": {
+        "max_rgba": 400000,
+        "rgba": 32800000,
+        "sizes": {
+          "200x200": 137,
+          "200x300": 13,
+          "500x200": 21
+        },
+        "unique": 167
+      }
+    },
+    "textures": 95,
+    "transparent_zero": 513,
+    "types": {
+      "Food": 119,
+      "Medical": 16,
+      "Refill": 4,
+      "Storage": 1,
+      "Supply": 1,
+      "Water": 30
+    },
+    "ui_cases": 678,
+    "unique": 501
+  }
+}

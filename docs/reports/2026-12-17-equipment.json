@@ -1,0 +1,471 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "implementation": "fa686ffe6e8a57971041a288045510319e10f966fcca8943e4f3f2400a01bd7d",
+  "release": "equipment-fa686ff",
+  "rollback": "inventory-7f98e1d",
+  "hashes": {
+    "crates": "19616c1e159af24c4c162aa9fd6e339889f858694d38011cc99e43e1af910166",
+    "Cargo.lock": "b4b3fd0460018ff74d3d21e8548d043409366aeb2382e9841166c61efbf0e134",
+    "tutorial-surface-fixes-v1.native-scene.json": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "movement.native-audio.bank": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+    "collision.native-surfaces.json": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367",
+    "effective.native-surfaces.json": "5ed7e40cfa6ace1d836d669a910d3ac6bef5d6cbf5ce58b50db1836f5d827259",
+    "terrain.native-surfaces.json": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0",
+    "desktop-launch.cmd": "446f5c50887122556146ebcfbacde955bb613c41a4cb00a427b55869d6c37d5e",
+    "native-client.exe": "cce09927804a24b8f8030e87095853d28e960483282635606dcf08e0ce10481c",
+    "play.cmd": "4c4d14b45ecb974ec628858d7e458becd0264f3f7255caca822df87123123e3f",
+    "previous-launch.cmd": "5595b79ffb87d5c87aa36e06a6050969394d2280c222b439a6b6f667e30bba1a",
+    "inventory/dashboard.json": "aa1051e973bbdf491d19c19398501b6d7778c19220a4573ff63afb5b291500b3",
+    "inventory/dashboard.rgba": "026ef9a6f4d33846be1667be9fd154189e3b7d313432b1b7e3b97e15c668ab2b",
+    "inventory/glyphs.json": "e1d1855562c4c156c8486db91f6040d464412dd905a571db31c689a248e90cc3",
+    "inventory/glyphs.r8": "002de0dd418668184fc2fac1df652e6d4910b839fc7c496e47c9ae99d8ac7fb5",
+    "inventory/inventory.json": "e654486e7f41927aecaf61c5211413da370fe7db8e627b245dbc011786eca19a",
+    "inventory/inventory.ttf": "e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49",
+    "player/anim_climb_idle.json": "68a7283179b2997600e20369d7c8e04e5c1c0d26e55bb5c12b69f19b00babff1",
+    "player/anim_climb_move.json": "048b9e0503754e1d5d586e075c7efc3022618f828d086f5a7e5497ada8b6024e",
+    "player/anim_crouch_idle.json": "2352e7e9a1fcb887d9a324ad430f635ff87c099440e925134233be4d0dfbc8fc",
+    "player/anim_crouch_move.json": "0492f3c8f5cf0976db580f8b3c63157fdcd74840c120e28ba3102ea250e517e4",
+    "player/anim_facepalm.json": "e9ba073fe9500afb8705f56699b05bd9af7c84304f19b09f725abb58a00d8940",
+    "player/anim_idle.json": "0087b53281829f773aac2cbb89fb39efb780b266b0402cd828dfa64636d1c680",
+    "player/anim_point.json": "862393dfb6953eea0d46f7c9abfcfb92b645534a7b3fe67176ef410cd728c7f9",
+    "player/anim_prone_idle.json": "e31222f748594f3b979704811d5f63351adec99479589d198ae3318f4a6ae8a5",
+    "player/anim_prone_move.json": "7199011fde67e64ea600098fca22609f62299916942be61b05d4c489d6ac9ab1",
+    "player/anim_rest.json": "985494d10346ac37da29565a7862fc686619d826ee8d449fcecbfec0e76c2c19",
+    "player/anim_run.json": "ef8fc052e046018745da923aa9952a3964cb18418b39a4bdab6714c9e3c500e7",
+    "player/anim_salute.json": "b1d96945abf81b89eaf5c3d9bd9469893f9119f7a83edf6632596a87431b1958",
+    "player/anim_surrender.json": "920b9d9c7401ef1f76a0598f9145339426792c38b7bcde7ca9e0e98cb5cb6314",
+    "player/anim_t_pose.json": "532a810079076e8cf71772007c7a210e963f83c410fc9f413e81b72f5a511eec",
+    "player/anim_walk.json": "c66e4b91d803ed059945275a28b267773edef1277cf2abe10adbbb5ee5a798ac",
+    "player/anim_wave.json": "058f34d441408bd1e0311471a03f7755bcfd929b3e188aa0121ca266054eb4c2",
+    "player/animations.json": "cdc9bc512eaa769b8c21c98162e5a004291034dda6e58db62342a86b039cfcd0",
+    "player/colour.rgba": "65d77e7ec28a946c18af6c57622d28317fc2f5fac7d68e3c54d1db2484551bbb",
+    "player/mesh.uv": "5a7fe476d386dc7df51843b06393fef8adf99c0401d7c1f1ee917534e49330bd",
+    "player/positions.bin": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "player/preview.json": "0df9498ce2b5fe0edf9de78b258516c714257bbddc363c7a70ee2b617bc74ff4",
+    "player/viewmodel.json": "a51c383e66e659943974b7437fc6a71ce0315980b0574245afbac63efa479b2f",
+    "ui/atlas.rgba": "fb05009d9f41d40719027f829129ed3486361206117435dc41a5b4a32312a7ba",
+    "ui/player.json": "4c87b92187ec909fb50eff1b0c5d29a46d3e9f0b65c75e7c1d0fd94426ba86f1",
+    "ui/style.json": "05076fef91e0692f500f1542db7c121e1ba0efa3689bceacdbf9d1b18aa273f6",
+    "inventory/equipment.json": "300c9d72c550b33bdc2e7526e199208cf0a182a6f5c70485262015fd75496b6b",
+    "player/anim_equip_1169.json": "ea2d3e2448b90a0973b11a9f89f218ecdcdb8e1d4547d763f921eda65ecb267d",
+    "player/anim_equip_1185.json": "ada0d86448ccaf51a19224e67dac35e090db2a26938ad17d0dc9fb84cdd4ce4c",
+    "player/anim_equip_13.json": "e1d545b27813be208f3846a9318e2334d4026b210f30dc6ad16439551780b013",
+    "player/anim_equip_14.json": "1bcd44580baf170c875e7ea4562f65c00962c4746ddd524ab8a24bc4e2838154",
+    "player/anim_equip_15.json": "cf0d98ab33140210360d5cbf8688c5c135abf4ae45ad8a34061e676ac5e5ccb2",
+    "player/anim_equip_184.json": "b58d8a99b500af478ab7eb39f66de70a32ad7160b6afbd21f474fa52fd323fbf",
+    "player/anim_equip_214.json": "b58d8a99b500af478ab7eb39f66de70a32ad7160b6afbd21f474fa52fd323fbf",
+    "player/anim_equip_259.json": "05577e9dfea9798cd789ff23c22f420cab2433bb7b2674dcd895768c1475046c",
+    "player/anim_equip_28.json": "773c455114340a1a1cc2fbe20d2ec600b0ea2e4a947d76752eff6cda41d4abe4",
+    "player/anim_equip_333.json": "b5a7a1796ae07f890043e9b76903185689b6fa268559cc7cb55303de463b13ce",
+    "player/anim_equip_337.json": "1bcd44580baf170c875e7ea4562f65c00962c4746ddd524ab8a24bc4e2838154",
+    "player/anim_equip_363.json": "678f52d0c9a6d7d51f0d06dbaff294ba90c8b6824ed9c41a1ed1ccc3dadfb4d9",
+    "player/anim_equip_462.json": "1bcd44580baf170c875e7ea4562f65c00962c4746ddd524ab8a24bc4e2838154",
+    "player/anim_equip_463.json": "1bcd44580baf170c875e7ea4562f65c00962c4746ddd524ab8a24bc4e2838154",
+    "player/anim_equip_95.json": "dcd2b3929d4ca68e7a544bf67330e422110b67cc41bb6b504d9eecd9c38728b5",
+    "player/anim_equip_97.json": "075f1c8ac93544f983d1ccfaa47021698c24100120984b2be64b581d25c4d360",
+    "player/anim_sprint_start_363.json": "b542401521e01db3679ae109af161a04150bcba1ecf4cb3b00baef73e11addff",
+    "player/anim_sprint_start_97.json": "af3bb9355a2878b28a97dd4b888db4bb6fbc6e1069b487529a86708e289704d2",
+    "player/anim_sprint_stop_363.json": "0dcd7bbdd1167584bf5c37764ab0ef275b035e0c8e866a0b9559d19471376caf",
+    "player/anim_sprint_stop_97.json": "dce95111362d57feff2dd5ab78fc8ab47fa7ec93c6494730fab1809f1dc1100b"
+  },
+  "offline_sha256": {
+    "prepare-motion.py": "b84f5ce2f990660c3b95420b2128b3ecb436a6ac7cfb87971166a654aac1293a",
+    "recipe.json": "d35b9a063cb2b5871e40335d456f4312916ef49fbdbc8a27f1f4b4f49ec1a166",
+    "catalog.json": "ec257d9e602fbbeea442e043fff81851db862252a8dc7c9675fc24a15147f319",
+    "sockets.json": "5b79afe3e10fdbf7dab6470cdf7166c07e435d8d320f762e196ecc1ae7014671",
+    "compare-glb.py": "8f73c1c182a3378fe83f050d62e23171d1fba54405d30e7e4ceb2cb650793012",
+    "silhouettes-tone.py": "6136461d9e8a25dccc826baabb2131fa00f4a5405e4fa7bc7065c8be6a1e16d4",
+    "index-items.py": "6f93c9367851f8b1a762250c8eec4c6069ba8ee77b7ecd4bbacda7a07f950285",
+    "core.masterbundle": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "motion-048-sha256-list": "372409c3fd419abad770fbfff97054f3167399cd64637a10bfb73bca5bffdc9a"
+  },
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "profile": {
+    "schema": 2,
+    "definitions": 19,
+    "storage_pages": 4,
+    "nearby_initial": [
+      8,
+      3
+    ],
+    "world_pickup": false,
+    "slots_active": true,
+    "source_grid": [
+      8,
+      16
+    ],
+    "scrollable_ground": true,
+    "max_session_items": 16384,
+    "max_ground_rows": 262144,
+    "equipment_models": 16,
+    "equip_clips": 16,
+    "sprint_clips": 4,
+    "shortcuts": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "0"
+    ]
+  },
+  "checks": {
+    "passed": 1901,
+    "failed": 0,
+    "ignored": 82,
+    "additional_example_tests": 1
+  },
+  "smoke": {
+    "candidate": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 8,
+      "workers": 2,
+      "checksum": 15597948493456375295,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "candidate-wave": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 45,
+      "workers": 2,
+      "checksum": 6005067242595729462,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "candidate-face": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 120,
+      "workers": 2,
+      "checksum": 15692721562912852975,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "candidate-resize": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 60,
+      "workers": 2,
+      "checksum": 3320055404768406347,
+      "forced_swapchain_recreation": true,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "desktop-after": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 8,
+      "workers": 2,
+      "checksum": 15597948493456375295,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "desktop-gesture": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 45,
+      "workers": 2,
+      "checksum": 6005067242595729462,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    }
+  },
+  "diagnostic": {
+    "final1": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 756,
+      "workers": 2,
+      "checksum": 16933688895106776569,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "frames_saved": 37,
+      "sprint_view": "third"
+    },
+    "first": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 756,
+      "workers": 2,
+      "checksum": 16933688895106776569,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "frames_saved": 16,
+      "sprint_view": "first"
+    },
+    "hd": {
+      "width": 1920,
+      "height": 1080,
+      "presented_frames": 756,
+      "workers": 2,
+      "checksum": 16933688895106776569,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "frames_saved": 16,
+      "sprint_view": "first"
+    }
+  },
+  "comparison_glb": [
+    {
+      "id": 1185,
+      "glb": 116,
+      "native": 116,
+      "matches": 116,
+      "colors": 116,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 1169,
+      "glb": 220,
+      "native": 220,
+      "matches": 220,
+      "colors": 220,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 184,
+      "glb": 22,
+      "native": 22,
+      "matches": 22,
+      "colors": 22,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 214,
+      "glb": 24,
+      "native": 24,
+      "matches": 24,
+      "colors": 24,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 14,
+      "glb": 92,
+      "native": 92,
+      "matches": 92,
+      "colors": 92,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 15,
+      "glb": 52,
+      "native": 52,
+      "matches": 52,
+      "colors": 52,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 95,
+      "glb": 64,
+      "native": 64,
+      "matches": 64,
+      "colors": 64,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 462,
+      "glb": 47,
+      "native": 47,
+      "matches": 47,
+      "colors": 47,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 463,
+      "glb": 47,
+      "native": 47,
+      "matches": 47,
+      "colors": 47,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 363,
+      "glb": 481,
+      "native": 481,
+      "matches": 481,
+      "colors": 244,
+      "missing": 237,
+      "max_error": 4.1296463026974095e-08
+    },
+    {
+      "id": 97,
+      "glb": 156,
+      "native": 156,
+      "matches": 156,
+      "colors": 156,
+      "missing": 0,
+      "max_error": 3.055356445624824e-08
+    },
+    {
+      "id": 13,
+      "glb": 176,
+      "native": 176,
+      "matches": 176,
+      "colors": 176,
+      "missing": 0,
+      "max_error": 1.466833054217069e-11
+    },
+    {
+      "id": 333,
+      "glb": 232,
+      "native": 232,
+      "matches": 232,
+      "colors": 232,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 259,
+      "glb": 20,
+      "native": 20,
+      "matches": 20,
+      "colors": 20,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 337,
+      "glb": 28,
+      "native": 28,
+      "matches": 28,
+      "colors": 28,
+      "missing": 0,
+      "max_error": 0.0
+    },
+    {
+      "id": 28,
+      "glb": 30,
+      "native": 30,
+      "matches": 30,
+      "colors": 30,
+      "missing": 0,
+      "max_error": 0.0
+    }
+  ],
+  "upper_edge_pixels": {
+    "104": {
+      "x_half_open": [
+        2110,
+        2610
+      ],
+      "y_half_open": [
+        670,
+        930
+      ],
+      "samples": 500,
+      "median": 0.0,
+      "p95": 1.0,
+      "maximum": 5,
+      "within_two": 486
+    },
+    "280": {
+      "x_half_open": [
+        1325,
+        2075
+      ],
+      "y_half_open": [
+        1050,
+        1290
+      ],
+      "samples": 750,
+      "median": 1.0,
+      "p95": 2.0,
+      "maximum": 7,
+      "within_two": 737
+    },
+    "404": {
+      "x_half_open": [
+        1270,
+        2540
+      ],
+      "y_half_open": [
+        570,
+        907
+      ],
+      "samples": 1270,
+      "median": 0.0,
+      "p95": 1.0,
+      "maximum": 1,
+      "within_two": 1270
+    }
+  },
+  "timing_without_capture": {
+    "baseline": {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 600,
+      "checksum": 15694485004661276965,
+      "average_fps": 885.5689547489803,
+      "p99_frame_ms": 1.7467,
+      "average_gpu_ms": 0.33310652631578946,
+      "p99_gpu_ms": 0.362176
+    },
+    "equipment": {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 600,
+      "checksum": 15694485004661276965,
+      "average_fps": 872.6084977677287,
+      "p99_frame_ms": 2.1423,
+      "average_gpu_ms": 0.34461069473684225,
+      "p99_gpu_ms": 0.398688
+    },
+    "equipment-2": {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 600,
+      "checksum": 15694485004661276965,
+      "average_fps": 817.4872278377068,
+      "p99_frame_ms": 2.6020000000000003,
+      "average_gpu_ms": 0.33552213333333325,
+      "p99_gpu_ms": 0.359584
+    },
+    "baseline-2": {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 600,
+      "checksum": 15694485004661276965,
+      "average_fps": 923.0687014123764,
+      "p99_frame_ms": 1.6254,
+      "average_gpu_ms": 0.3373757754385968,
+      "p99_gpu_ms": 0.375072
+    }
+  }
+}

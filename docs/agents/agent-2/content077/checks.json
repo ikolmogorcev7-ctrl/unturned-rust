@@ -1,0 +1,101 @@
+{
+  "task": "CONTENT-077",
+  "base": "3929ea7a61c998047d467173f61bc1b554bd7eaf743d756e7e3e249531edc68a",
+  "inputs": {
+    "compact_052_json_sha256": "0fc176abb64f746b518c50bf6b64bb3dba8187916356f89f13476e6e4283e4d6",
+    "rewards_057_json_sha256": "4e57828eaebf8b4351375017a700bfaee72815626d72d0b866a401900d5587bf",
+    "pcm_sha256": "c41642e68d40186de29aa5a1ab593126739cf89e9845118d470291e7819b3ebb",
+    "offset": 17,
+    "definitions": 58,
+    "clips": 116,
+    "samples_per_bank": 9713264,
+    "pcm_bytes": 38853056
+  },
+  "comparison": {
+    "counts": "Read calls on the PCM file including EOF. Old requests replayed separately. Not OS or physical I/O counts.",
+    "memory": "PCM payload plus one live input buffer in each path. Excludes comparison run, metadata, allocation overhead, OS and other banks.",
+    "legacy": {
+      "bytes_read": 38853056,
+      "calls": 2,
+      "max_request_bytes": 38853056,
+      "peak_pcm_bytes": 77706112,
+      "retained_bytes": 38853056
+    },
+    "stream": {
+      "bytes_read": 38853056,
+      "calls": 594,
+      "max_request_bytes": 65536,
+      "peak_pcm_bytes": 38918592,
+      "retained_bytes": 38853056
+    },
+    "saved_pcm_bytes": 38787520,
+    "sample_bit_mismatches": 0,
+    "clip_metadata_mismatches": 0,
+    "binding_mismatches": 0,
+    "definition_mismatches": 0
+  },
+  "timing": {
+    "platform": "Windows x64, CPU, release, one test thread",
+    "scope": "12 alternating pairs per bank after comparison. Includes manifest and PCM through assembled result. Drops outside timing. OS page cache not flushed.",
+    "unit": "us",
+    "columns": [
+      "min",
+      "median",
+      "max"
+    ],
+    "compact_052": {
+      "schema": 1,
+      "items": 181,
+      "legacy": [
+        50773,
+        51967,
+        52798
+      ],
+      "stream": [
+        41715,
+        42515.5,
+        45168
+      ]
+    },
+    "rewards_057": {
+      "schema": 2,
+      "items": 183,
+      "legacy": [
+        50569,
+        51085,
+        53721
+      ],
+      "stream": [
+        41594,
+        41993.5,
+        43292
+      ]
+    }
+  },
+  "tests": {
+    "baseline": 23,
+    "autonomous": 43,
+    "local_comparison": 1,
+    "policy": 1688,
+    "fmt": true,
+    "strict_client_clippy_all_targets": true,
+    "device_used": false,
+    "ignored_run_separately": 2,
+    "offline_route": {
+      "movement_sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+      "combined_clips": 482,
+      "combined_sample_bytes": 67847316,
+      "compact_052_events": 5638,
+      "rewards_057_events": 5696,
+      "compact_052_expected_sha256": "d4d4a99d1cc19aae3cfd378837f75941df10bb8811209d78bf95b7e5fe62a14c",
+      "rewards_057_expected_sha256": "80f3032b2668c9d32e1309bab2adcf5c875fc518ced2eeea99cc59c9db71d038"
+    }
+  },
+  "cargo": [
+    "fmt --all -- --check",
+    "clippy --locked -p native-client --all-targets -- -D warnings",
+    "test --locked -p native-client --bin native-client -- audio::interactions:: audio::mixer:: audio::route:: audio::selection::",
+    "test --release --locked -p native-client --bin native-client audio::interactions::stream::probe::compare_pinned_banks -- --exact --ignored --nocapture --test-threads=1",
+    "test --release --locked -p native-client --bin native-client audio::route::local_item_audio::local_item_audio -- --ignored --exact --nocapture --test-threads=1"
+  ]
+}

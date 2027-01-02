@@ -1,0 +1,229 @@
+{
+  "task": "CONTENT-010",
+  "schema": 1,
+  "base": "93bd0bd48466f07117c967902ac4d1e060051df25360f51bdc296d330e47bd44",
+  "tested_rust_head": "38ee3f3a234a4e49f9e56a98de4524f5ca305ada81d85e1ead094052c86c56ae",
+  "scope": "Metadata only; original numeric meshes/clips/textures/raw dumps excluded",
+  "source_version": "installed-version-unverified",
+  "sources_verified_unchanged": true,
+  "sources": [
+    {
+      "path": "Unturned_Data/resources.assets",
+      "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428",
+      "bytes": 64059360
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers.assets",
+      "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed",
+      "bytes": 910192
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers",
+      "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85",
+      "bytes": 348012
+    },
+    {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    }
+  ],
+  "report": {
+    "prefix": "content-010-final",
+    "copies": 2,
+    "bytes": 390961,
+    "sha256": "7450b1d5f2ff90d26cb3bb1666090906e6e9abf28ff1da0c38933dde14777762",
+    "byte_identical": true
+  },
+  "compatibility": {
+    "c008": {
+      "bytes": 307170,
+      "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e",
+      "unchanged": true
+    },
+    "c009": {
+      "bytes": 352704,
+      "sha256": "d4d972009933ae26ceee7eecaaaebaa47bed67ded47cde705634bac841f15b4e",
+      "unchanged": true
+    },
+    "mesh_exact_pins_retained": true,
+    "geometry_unchanged": true
+  },
+  "layout": {
+    "source": {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    },
+    "sources_verified_unchanged": true,
+    "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+    "witness_path_id": "-9097442147140673178",
+    "unity_version": "2022.3.62f3",
+    "serialized_version": 22,
+    "endianness": 0,
+    "target_platform": 19,
+    "old_type_hash": "3b77c18ac0a8bce8b69803db72f96b7f",
+    "node_count": 78,
+    "fingerprint": "ef0ba43a89c6fdd29eedd01ea76992cbae1f4a1d5688c2d1faf72008128cb401"
+  },
+  "graph_fingerprint": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+  "bindings": [
+    {
+      "renderer": {
+        "serialized_file": "resources.assets",
+        "path_id": "3516",
+        "class_id": 137,
+        "object_bytes": 392,
+        "object_sha256": "2c3228168a1cd934ff6fa3c30b044e3b8b3355259b5c046cc6129752a8be5bb6"
+      },
+      "mesh": {
+        "serialized_file": "resources.assets",
+        "path_id": "1815",
+        "class_id": 43,
+        "object_bytes": 36360,
+        "object_sha256": "50498aa46cb0405891c3d509cb990057e27011801d13a449e7a2e2b21b465af4"
+      },
+      "object_byte_start": 63678928,
+      "prefix_bytes": 352,
+      "tail_bytes": 40,
+      "consumed_bytes": 392,
+      "raw_root_bone": {
+        "file_id": 0,
+        "path_id": "2805"
+      },
+      "raw_dirty_aabb": 0,
+      "padding": [
+        0,
+        0,
+        0
+      ],
+      "aabb_finite": true,
+      "extent_nonnegative": true,
+      "work_units": 129,
+      "status": "resolved",
+      "target": {
+        "serialized_file": "resources.assets",
+        "path_id": "2805",
+        "class_id": 4,
+        "object_bytes": 152,
+        "object_sha256": "fec968d5ce2c05bacb04ee1c1f5d2bd838c4722ae418e1acd3d50f3cac745ef7"
+      },
+      "owner": {
+        "serialized_file": "resources.assets",
+        "path_id": "2241",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "1e80f9e5b71d5b88426f788f838e707e74bfee5fbc32a3f5f9b6b6d1c937ac95"
+      },
+      "parent": "2813",
+      "ordered_children": [
+        "2791",
+        "2799",
+        "2783",
+        "2883",
+        "2861",
+        "2880",
+        "3147"
+      ],
+      "graph_node": 9,
+      "observed_name": "Spine"
+    },
+    {
+      "renderer": {
+        "serialized_file": "resources.assets",
+        "path_id": "3506",
+        "class_id": 137,
+        "object_bytes": 392,
+        "object_sha256": "7564a382ca5114dd41f58a36f91e7d22278dbf63f829932490908bcc7591360f"
+      },
+      "mesh": {
+        "serialized_file": "resources.assets",
+        "path_id": "1818",
+        "class_id": 43,
+        "object_bytes": 18404,
+        "object_sha256": "95be07548f01a4725bc9fe44f9fd0c415668b9056802bb95f6ec72793ac78872"
+      },
+      "object_byte_start": 63675008,
+      "prefix_bytes": 352,
+      "tail_bytes": 40,
+      "consumed_bytes": 392,
+      "raw_root_bone": {
+        "file_id": 0,
+        "path_id": "2805"
+      },
+      "raw_dirty_aabb": 0,
+      "padding": [
+        0,
+        0,
+        0
+      ],
+      "aabb_finite": true,
+      "extent_nonnegative": true,
+      "work_units": 129,
+      "status": "resolved",
+      "target": {
+        "serialized_file": "resources.assets",
+        "path_id": "2805",
+        "class_id": 4,
+        "object_bytes": 152,
+        "object_sha256": "fec968d5ce2c05bacb04ee1c1f5d2bd838c4722ae418e1acd3d50f3cac745ef7"
+      },
+      "owner": {
+        "serialized_file": "resources.assets",
+        "path_id": "2241",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "1e80f9e5b71d5b88426f788f838e707e74bfee5fbc32a3f5f9b6b6d1c937ac95"
+      },
+      "parent": "2813",
+      "ordered_children": [
+        "2791",
+        "2799",
+        "2783",
+        "2883",
+        "2861",
+        "2880",
+        "3147"
+      ],
+      "graph_node": 9,
+      "observed_name": "Spine"
+    }
+  ],
+  "budgets": {
+    "renderer_object_bytes": 65536,
+    "materials": 32,
+    "bones": 256,
+    "blend_weights": 256,
+    "reference_bytes": 16384,
+    "work_units": 4096,
+    "aggregate_renderer_bytes": 131072,
+    "scene_object_bytes": 65536,
+    "scene_read_bytes": 1048576,
+    "companion_metadata_bytes": 2097152,
+    "outer_report_bytes": 33554432
+  },
+  "actual": {
+    "renderer_capture_bytes": 784,
+    "hashed_object_bytes": 2629
+  },
+  "checks": {
+    "node_version": "v24.22.3",
+    "new_synthetic": 30,
+    "workspace_passed": 916,
+    "workspace_ignored": 31,
+    "no_default_lib_passed": 149,
+    "clippy": "PASS -Dwarnings",
+    "fmt": "PASS --check",
+    "release_workspace": "PASS --locked",
+    "original_final": "PASS two fresh imports",
+    "ownership_cases": 52,
+    "independent_node_source_hashes_and_metadata": "PASS"
+  },
+  "limitations": [
+    "Source reference proof only; no native bind-space, pose evaluation, animation evaluation or runtime entity binding",
+    "C008 root_bone/root_bone_status and every legacy limitation remain byte-compatible; this companion is the new evidence",
+    "Node indices require this exact ordered source graph fingerprint; discard bindings on reload/change",
+    "Mesh exact-pin guards and C009 preflight remain required; source rootBone does not make unknown meshes supported"
+  ],
+  "dependency_proposal": "Optional upstream bounded class137 tail/DTO and independently pinned layout registry; no new dependencies/vendor/private API required for current slice"
+}

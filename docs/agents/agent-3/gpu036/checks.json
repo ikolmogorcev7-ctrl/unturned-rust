@@ -1,0 +1,108 @@
+{
+  "task": "GPU-036",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "initial_clean_head": "d3f763e232cfc7debe8e4b6c0398c83874804960a65708a25a20b3f627ec5333",
+  "base": "8ac54bedad6d1b9410041c359c49008f7e800957becc696d7d2ab09de5e1287a",
+  "verified_source": "dd8fdd5c227c66be3d3fc5bc9db74aa5fa9ebe70749ef7e153b3d25828e5981e",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "root": "Assets/Runtime/Assembly-CSharp/Unturned/",
+    "supplied_copy_matches_pinned_git_blobs": true,
+    "blobs": {
+      "Characters/HumanAnimator.cs": {
+        "sha1": "96c1aaa934a85aff2c052c94d88153de51abe965",
+        "lines": "11-76"
+      },
+      "Player/PlayerAnimator.cs": {
+        "sha1": "7e933318d86569161aa85a39849de65288724abf",
+        "lines": "1017-1049,1100-1142,1387-1391,1543-1552,1557-1570"
+      },
+      "Player/PlayerLook.cs": {
+        "sha1": "f89eded9f5d63d5675399fdf2e7b9d95762fc6d1",
+        "lines": "83-88,630-681,1654"
+      },
+      "Characters/CharacterAnimator.cs": {
+        "sha1": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "lines": "140-143,202-211"
+      }
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "apply_format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::look_pose::','--','--nocapture','--test-threads=1')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--no-deps','--','-D','warnings')"
+  },
+  "local": {
+    "platform": "Windows, CPU only",
+    "environment_probe": "PASS",
+    "format": "PASS",
+    "clippy": "PASS",
+    "registration_only_and_gesture_modules_unchanged": "PASS",
+    "tests": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 429,
+      "log_sha256": "a10bb0d1f2281e748315993b2c6b455f66d245d56cbb18080a4d2f35fd79b13c"
+    }
+  },
+  "authored_checks": {
+    "stance_order": [
+      "stand",
+      "crouch",
+      "prone"
+    ],
+    "elevation_limit_degrees": [
+      89,
+      70,
+      30
+    ],
+    "immediate_world_forward_m": [
+      0,
+      0.1,
+      0.2
+    ],
+    "lean_limit_degrees": 20,
+    "repeated_reads": 128,
+    "oracle": "f64 source-space elementary axis rotations, reflected vectors and closed-form response per constant target",
+    "direction_l2_limit": 0.000002,
+    "shift_l2_limit_m": 0.000002,
+    "transitions": [
+      {
+        "hz": 30,
+        "frames": 60,
+        "max_direction": 2.243620655e-7,
+        "max_shift_m": 4.245993202e-8
+      },
+      {
+        "hz": 60,
+        "frames": 120,
+        "max_direction": 2.645198954e-7,
+        "max_shift_m": 4.776985631e-8
+      },
+      {
+        "hz": 144,
+        "frames": 288,
+        "max_direction": 3.173272597e-7,
+        "max_shift_m": 7.205645432e-8
+      }
+    ],
+    "rejected": [
+      "nonfinite pitch, lean, duration or input quaternion",
+      "negative duration",
+      "nonunit quaternion"
+    ]
+  },
+  "not_run_locally": [
+    "workspace and release checks (GitHub CI)",
+    "SDK or game runtime, actual clips and meshes",
+    "gesture reparenting, blending and interruption",
+    "controller, camera or world integration",
+    "GPU or visual playback",
+    "timing benchmarks"
+  ]
+}

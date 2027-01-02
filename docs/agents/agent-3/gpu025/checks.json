@@ -1,0 +1,323 @@
+{
+  "task": "GPU-025",
+  "base": "ac86f990013703830d58724de6a8b633368d27adb3d526249bb99baeacd985f4",
+  "initial_clean_head": "a46b282860b2e7098cfcac070fda9b3008c4c99547f26bddc6828a988d933d3e",
+  "verified_source": "22986043f420764f84ec8e1f3a2a1e7dc653ea00eb12b7744a058c464bd3b803",
+  "delivery_head_location": "draft PR metadata and local delivery receipt",
+  "base_ci": {
+    "pull_request": {
+      "run_id": 49128634934,
+      "success": 4
+    },
+    "push": {
+      "run_id": 49128628862,
+      "success": 3
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "fast_forward": "git merge --ff-only ac86f990013703830d58724de6a8b633368d27adb3d526249bb99baeacd985f4",
+    "targeted": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::character_framing::gpu_tests::lod_pose::','--','--nocapture')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "ownership_cases": "./tools/tests/check-ownership.Tests.ps1",
+    "scope": "./tools/check-ownership.ps1 -BaseRef ac86f990013703830d58724de6a8b633368d27adb3d526249bb99baeacd985f4 -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-025'",
+    "whitespace": "git diff --check ac86f990013703830d58724de6a8b633368d27adb3d526249bb99baeacd985f4 HEAD"
+  },
+  "source_git_blobs": [
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests.rs",
+      "git_blob": "7b0d72d6b77e36be132642de5be7e32a5ac40061d8175940e16eb817170b395f"
+    },
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests/lod_pose.rs",
+      "git_blob": "50bb792ef217d5ceb2bd3ae0200ae137cb9de06af3ff046cbae7f4eecf19acfe"
+    },
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests/lod_pose/reference.rs",
+      "git_blob": "f89402721df01d8fe04af360fabba058b49dda88066a01cc13cf00d2ade6a405"
+    }
+  ],
+  "fixture": {
+    "selection": [
+      "A",
+      "B",
+      "A"
+    ],
+    "A": {
+      "vertices": 6,
+      "indices": [
+        0,
+        1,
+        5,
+        0,
+        5,
+        2,
+        1,
+        2,
+        5,
+        2,
+        3,
+        4,
+        2,
+        4,
+        5
+      ],
+      "palette": [
+        0,
+        1,
+        2
+      ]
+    },
+    "B": {
+      "vertices": 4,
+      "indices": [
+        2,
+        1,
+        0,
+        1,
+        3,
+        0
+      ],
+      "palette": [
+        2,
+        0,
+        1
+      ]
+    },
+    "initial_hip_z_degrees": 90,
+    "model_yaw_degrees": 90,
+    "model_translation": [
+      4,
+      1.25,
+      -3
+    ],
+    "ground_y": 1.25,
+    "pose_samples": 3,
+    "character_frames_validated": 9
+  },
+  "reference": {
+    "position_tolerance": 0.00002,
+    "measured_max_vertex_component_error": 5.349756042605236e-7,
+    "independent_cross_check": "Compose two authored links using separate scalar rotations and apply exact +90-degree yaw and translation",
+    "phases": [
+      {
+        "t": 0,
+        "support": [
+          4.25,
+          1.25,
+          -2
+        ],
+        "hip": [
+          4,
+          3.25,
+          -4
+        ],
+        "knee": [
+          4,
+          2.25,
+          -4
+        ],
+        "toe": [
+          4.5,
+          1.25,
+          -4
+        ],
+        "clearance": 0,
+        "palette": null,
+        "stale": null
+      },
+      {
+        "t": 0.5,
+        "support": [
+          4.25,
+          1.25,
+          -2
+        ],
+        "hip": [
+          4,
+          3.25,
+          -4
+        ],
+        "knee": [
+          4,
+          2.284074173710932,
+          -4.258819045102521
+        ],
+        "toe": [
+          4.5,
+          1.418048769926493,
+          -4.758819045102521
+        ],
+        "clearance": 0.1680487699264931,
+        "palette": 0.24118095489747926,
+        "stale": 0.7588190451025207
+      },
+      {
+        "t": 1,
+        "support": [
+          4.25,
+          1.25,
+          -2
+        ],
+        "hip": [
+          4,
+          3.25,
+          -4
+        ],
+        "knee": [
+          4,
+          2.383974596215561,
+          -4.5
+        ],
+        "toe": [
+          4.5,
+          1.8839745962155612,
+          -5.366025403784438
+        ],
+        "clearance": 0.6339745962155612,
+        "palette": 0.3660254037844386,
+        "stale": 0.6072063586819176
+      }
+    ]
+  },
+  "measurements": {
+    "description": "Each A/B/A triplet contains max position error, support foot clearance, and moving toe clearance",
+    "common_marker_world_match": "same positions and same model for all selections",
+    "return_a_vertex_bits_and_indices": "PASS",
+    "phases": [
+      {
+        "measures_a_b_a": [
+          [
+            2.384185791015625e-7,
+            0,
+            1.1920928955078125e-7
+          ],
+          [
+            2.384185791015625e-7,
+            0,
+            1.1920928955078125e-7
+          ],
+          [
+            2.384185791015625e-7,
+            0,
+            1.1920928955078125e-7
+          ]
+        ],
+        "name": "stance",
+        "revision": 1,
+        "time": 0
+      },
+      {
+        "measures_a_b_a": [
+          [
+            5.349756042605236e-7,
+            0,
+            0.16804909706115723
+          ],
+          [
+            5.349756042605236e-7,
+            0,
+            0.16804909706115723
+          ],
+          [
+            5.349756042605236e-7,
+            0,
+            0.16804909706115723
+          ]
+        ],
+        "name": "midstep",
+        "revision": 2,
+        "time": 0.5
+      },
+      {
+        "measures_a_b_a": [
+          [
+            4.327761375932937e-7,
+            0,
+            0.6339746713638306
+          ],
+          [
+            4.327761375932937e-7,
+            0,
+            0.6339746713638306
+          ],
+          [
+            4.327761375932937e-7,
+            0,
+            0.6339746713638306
+          ]
+        ],
+        "name": "raised",
+        "revision": 3,
+        "time": 1
+      }
+    ],
+    "mutants": [
+      {
+        "name": "midstep",
+        "palette_error": 0.24118083862058715,
+        "stale_error": 0.7588190451025207
+      },
+      {
+        "name": "raised",
+        "palette_error": 0.3660254037844384,
+        "stale_error": 0.6072063005434716
+      }
+    ]
+  },
+  "local": {
+    "targeted": {
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ownership_suite": {
+      "passed": 882
+    },
+    "gpu_lock": "not requested",
+    "outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu025",
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "workspace": {
+      "groups": 39,
+      "passed": 1551,
+      "failed": 0,
+      "ignored": 69
+    },
+    "release": "PASS",
+    "logs": [
+      {
+        "name": "fmt.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "clippy.log",
+        "sha256": "f2ae3721748459c3070bb0ac4f52e6b70f36e5582c6d3f76cfe896303253b030"
+      },
+      {
+        "name": "workspace.log",
+        "sha256": "d37b901fad8aa574762c6de5b0b9af164e1579009ea825dffd3265e1ddc512e4"
+      },
+      {
+        "name": "release.log",
+        "sha256": "debf2d1002a4713ee04329aa57d09dc21f15735c3cb047cc8c0af258ce1e66ab"
+      },
+      {
+        "name": "targeted.log",
+        "sha256": "ddf0ba2b788af8a0889f09722872e86951be37d87772d7695a2bde2a0464c705"
+      },
+      {
+        "name": "ownership-cases.log",
+        "sha256": "dd6fd14ab834c3b861f50c6d1eb5b435315868c525ebda31e81fa14d4fd31b74"
+      }
+    ]
+  },
+  "not_run": [
+    "Vulkan and visible windows locally; assignment is CPU-only",
+    "automatic distance-based and on-screen detail switching",
+    "original assets or the game"
+  ]
+}

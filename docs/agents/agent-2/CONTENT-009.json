@@ -1,0 +1,301 @@
+{
+  "task": "CONTENT-009",
+  "base": "40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553",
+  "tested_rust_head": "4ef8e20c2ec9d16beede34a95be8195f188eab87bc0269e9218648a564783a04",
+  "scope": "Metadata only; raw/numeric source reports remain in isolated Agent2 runtime",
+  "layout_reference": {
+    "layouts": [
+      {
+        "endian": 0,
+        "file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "fingerprint": "b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4",
+        "format": 22,
+        "is_stripped_type": false,
+        "old_type_hash": "c18fd529f71dbfc0f9b3cdbfb98ea7cd",
+        "platform": 19,
+        "script_id": null,
+        "script_type_index": -1,
+        "tree_nodes": 239,
+        "unity": "2022.3.62f3"
+      }
+    ],
+    "source": {
+      "bytes": 117317144,
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf"
+    },
+    "source_unchanged": true
+  },
+  "sources": [
+    {
+      "path": "Unturned_Data/resources.assets",
+      "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428",
+      "bytes": 64059360
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers.assets",
+      "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed",
+      "bytes": 910192
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers",
+      "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85",
+      "bytes": 348012
+    }
+  ],
+  "sources_verified_unchanged": true,
+  "reports": [
+    {
+      "name": "content-009-final-v1.json",
+      "bytes": 352704,
+      "sha256": "d4d972009933ae26ceee7eecaaaebaa47bed67ded47cde705634bac841f15b4e"
+    },
+    {
+      "name": "content-009-final-v2.json",
+      "bytes": 352704,
+      "sha256": "d4d972009933ae26ceee7eecaaaebaa47bed67ded47cde705634bac841f15b4e"
+    }
+  ],
+  "compatibility": {
+    "node_count": 30,
+    "legacy_projection_blockers_retained": 6,
+    "c008_report_bytes_unchanged": true,
+    "accepted_c008_sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e",
+    "clip_count": 2,
+    "rootBone_and_animation_untouched": true
+  },
+  "immutable_source": {
+    "raw_mesh_source_bytes": 54764,
+    "source_trait": "public unity_rs_core::source::Source",
+    "aggregate_cap_bytes": 134217728,
+    "RSS_measured": false,
+    "logical_bytes": 65317564,
+    "same_bytes_for_metadata_hash_preflight_decoder": true
+  },
+  "meshes": [
+    {
+      "identity": {
+        "serialized_file": "resources.assets",
+        "path_id": "1815",
+        "class_id": 43,
+        "object_bytes": 36360,
+        "object_sha256": "50498aa46cb0405891c3d509cb990057e27011801d13a449e7a2e2b21b465af4"
+      },
+      "layout": {
+        "unity_version": "2022.3.62f3",
+        "serialized_version": 22,
+        "endianness": 0,
+        "target_platform": 19,
+        "class_id": 43,
+        "old_type_hash_hex": "c18fd529f71dbfc0f9b3cdbfb98ea7cd",
+        "object_byte_start": 5085048,
+        "is_stripped_type": false,
+        "script_type_index": -1,
+        "type_tree_enabled": false
+      },
+      "consumed_bytes": 36360,
+      "exact_pin_guard_retained": true,
+      "decoder_calls": 1,
+      "geometry_sha256": "3faab38385093b294c5ab72f574f27071969106599125c3245fa97d77a7d6c52",
+      "vertices": 464,
+      "indices": 1464,
+      "bind_pose_count": 16,
+      "bone_hash_count": 16,
+      "bone_aabb_count": 16,
+      "variable_bone_weight_count": 0,
+      "mesh_compression": 0,
+      "readability_raw": [
+        1,
+        0,
+        0
+      ],
+      "index_format": 0,
+      "resident_vertex_bytes": 31552,
+      "skin": {
+        "legacy_skin_serialized": false,
+        "weights_present": true,
+        "indices_present": true,
+        "weight_dimension_raw": 2,
+        "index_dimension_raw": 2,
+        "weight_components": 2,
+        "index_components": 2,
+        "weight_value_count": 928,
+        "index_value_count": 928,
+        "projection_status": "unverified_no_padding_synthesis_or_palette_join_claimed"
+      },
+      "skin_channels": [
+        {
+          "ordinal": 12,
+          "stream": 2,
+          "offset": 0,
+          "format": 0,
+          "dimension_raw": 2,
+          "dimension": 2
+        },
+        {
+          "ordinal": 13,
+          "stream": 2,
+          "offset": 8,
+          "format": 10,
+          "dimension_raw": 2,
+          "dimension": 2
+        }
+      ],
+      "streams": [
+        {
+          "ordinal": 0,
+          "offset": 0,
+          "stride": 40
+        },
+        {
+          "ordinal": 1,
+          "offset": 18560,
+          "stride": 12
+        },
+        {
+          "ordinal": 2,
+          "offset": 24128,
+          "stride": 16
+        }
+      ],
+      "packed_packets": 10,
+      "packed_items_total": 0.0,
+      "packed_bytes_total": 0.0,
+      "stream_offset": 0,
+      "stream_size": 0,
+      "stream_path": "",
+      "usage": {
+        "auxiliary_bytes": 1472,
+        "string_bytes": 7,
+        "packed_items": 0,
+        "packed_source_bytes": 0,
+        "planned_decoded_bytes": 61056,
+        "work_units": 15298
+      }
+    },
+    {
+      "identity": {
+        "serialized_file": "resources.assets",
+        "path_id": "1818",
+        "class_id": 43,
+        "object_bytes": 18404,
+        "object_sha256": "95be07548f01a4725bc9fe44f9fd0c415668b9056802bb95f6ec72793ac78872"
+      },
+      "layout": {
+        "unity_version": "2022.3.62f3",
+        "serialized_version": 22,
+        "endianness": 0,
+        "target_platform": 19,
+        "class_id": 43,
+        "old_type_hash_hex": "c18fd529f71dbfc0f9b3cdbfb98ea7cd",
+        "object_byte_start": 5183264,
+        "is_stripped_type": false,
+        "script_type_index": -1,
+        "type_tree_enabled": false
+      },
+      "consumed_bytes": 18404,
+      "exact_pin_guard_retained": true,
+      "decoder_calls": 1,
+      "geometry_sha256": "ec752fb1d5639844e52ac94272ed5552de562347802f8abffc0601c43d2737dc",
+      "vertices": 188,
+      "indices": 366,
+      "bind_pose_count": 16,
+      "bone_hash_count": 16,
+      "bone_aabb_count": 16,
+      "variable_bone_weight_count": 0,
+      "mesh_compression": 0,
+      "readability_raw": [
+        1,
+        1,
+        1
+      ],
+      "index_format": 0,
+      "resident_vertex_bytes": 15792,
+      "skin": {
+        "legacy_skin_serialized": false,
+        "weights_present": true,
+        "indices_present": true,
+        "weight_dimension_raw": 4,
+        "index_dimension_raw": 4,
+        "weight_components": 4,
+        "index_components": 4,
+        "weight_value_count": 752,
+        "index_value_count": 752,
+        "projection_status": "unverified_no_padding_synthesis_or_palette_join_claimed"
+      },
+      "skin_channels": [
+        {
+          "ordinal": 12,
+          "stream": 2,
+          "offset": 0,
+          "format": 0,
+          "dimension_raw": 4,
+          "dimension": 4
+        },
+        {
+          "ordinal": 13,
+          "stream": 2,
+          "offset": 16,
+          "format": 10,
+          "dimension_raw": 4,
+          "dimension": 4
+        }
+      ],
+      "streams": [
+        {
+          "ordinal": 0,
+          "offset": 0,
+          "stride": 40
+        },
+        {
+          "ordinal": 1,
+          "offset": 7520,
+          "stride": 12
+        },
+        {
+          "ordinal": 2,
+          "offset": 9776,
+          "stride": 32
+        }
+      ],
+      "packed_packets": 10,
+      "packed_items_total": 0.0,
+      "packed_bytes_total": 0.0,
+      "stream_offset": 0,
+      "stream_size": 0,
+      "stream_path": "",
+      "usage": {
+        "auxiliary_bytes": 1472,
+        "string_bytes": 7,
+        "packed_items": 0,
+        "packed_source_bytes": 0,
+        "planned_decoded_bytes": 23568,
+        "work_units": 5926
+      }
+    }
+  ],
+  "checks": {
+    "valid_unknown_raw_cannot_remove_pins": true,
+    "workspace_failed": 0,
+    "workspace_ignored": 26,
+    "workspace_passed": 873,
+    "fmt": "PASS",
+    "callback_failure_tests_recompute_source_hash": true,
+    "release": "PASS workspace --release --locked, 1m59s",
+    "ownership_policy_cases": 46,
+    "new_unit_tests": 34,
+    "existing_character_regressions": 35,
+    "targeted_passed": 69,
+    "no_default": "149 PASS/0fail, existing feature-graph regression",
+    "clippy_workspace_all_targets_D_warnings": "PASS",
+    "targeted_ignored": 1,
+    "original_two_fresh_imports": "PASS9.59s"
+  },
+  "remaining": [
+    "C008 projection remains separate and conservatively Unsupported; raw presence now proven in companion",
+    "renderer rootBone and animation evaluation outside scope",
+    "unknown layout/streaming/compression remain Unsupported; exact pins retained",
+    "generic upstream preflight proposal in CONTENT-009.md; no vendor/private API/dependency changes"
+  ],
+  "final_documentation_head_and_ci": "Recorded in new CONTENT-009 draft PR after final notes commit; PR17 not reused"
+}

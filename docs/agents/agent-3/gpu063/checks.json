@@ -1,0 +1,124 @@
+{
+  "task": "GPU-063",
+  "base": "4aef1052bafe11f961feea45445658c37074e688cf03a7b29def33b194f25260",
+  "source_sha256_lf": {
+    "crates/client/src/renderer/item_emitters.rs": "8dcb06bf6380170f33560e0d20c1791eda16b5f16bf9a75120d84a40bca95d27",
+    "crates/client/src/renderer/item_emitters/tests.rs": "d4b4342ad132dc322ff95c93a4eca728ce4f04e051d93046b239a42345a78561",
+    "crates/client/tests/item_emitters.rs": "263d4d3aec7f139ee3a33538b99a74d25d684fbcfa33efc9937a19b56b6e2fb9"
+  },
+  "inputs": {
+    "receipts_sha256_lf": {
+      "docs/agents/agent-2/content063/checks.json": "4af71e7bb4b4ad9c376e8a3ad7543325d6a573be6a5e3171e8033ccc6b370b1f",
+      "docs/agents/agent-3/gpu061/checks.json": "4e9e21bde86b0c09434055b2d10f9c1a4e5ded1ca0035e287a7a14d46dee061e",
+      "docs/agents/agent-3/gpu062/checks.json": "164f04abf28b0fe477d15389e6db79d1d163497cbf1b25e774b76cf537e6a489"
+    },
+    "source_files_verified": 9,
+    "held_sha256": "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+    "clip_sha256": [
+      "23d0ef0aa858f7bed0351d99e301831264ee1a2d7d14548ac4fc8bb2b0f880ed",
+      "2d43cb6ffe6b20a870bc7101ffdb6219e827357d816241b849c996b8e3eb6c13"
+    ],
+    "sdk_line_checks": 52,
+    "sdk_sha256": {
+      "Managers/ItemManager.cs": "769ca8e857ca5826df5e3bad99126ef19dfe68ecc5ed23b5aa3710ecd2c2c7b6",
+      "Managers/ItemRegion.cs": "a99b792888ffeb15221b205e80a0472f5f6ead2d02c010109c57d81ca77b432d",
+      "Tools/ItemTool.cs": "5ec7ed8c0320cb66b78342e96a5973fb9c6494f391b6d436e278504d38398851",
+      "Player/PlayerEquipment.cs": "683af0d6a0894558cd003f0d0c04fdea8c8be0c5e02728211a634487f0547f5c",
+      "Player/PlayerAnimator.cs": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c",
+      "UI/Player/PlayerDashboardInventoryUI.cs": "3cfa69374c8b6ebb50487b851cc9d4d8a8e17bc8918151c7326a12bd17367010",
+      "Player/PlayerInventory.cs": "dd695f4fe45e5e90aa4431b32a9c52d24eb32a68bc550c2d5359baec39e4afe1",
+      "Useable/UseableConsumeable.cs": "08bcbbc245703b4a55bc9bc7b45da528123c0dc09a37a3f8e40e4eabfca53725"
+    },
+    "definitions": [
+      1931,
+      1938,
+      1978
+    ],
+    "source_sha256": {
+      "Stew_Vegetables.dat": "1a924f22333e455065437d3373bcf18b2d285a444680f6fb68e9f16426f579a6",
+      "Items/Food/Stew_Vegetables/Item.prefab": "0b9cdd740be95d8bc3761659884da9738e8a878fcddd4f3617d6c3c810e0cd17",
+      "Items/Food/Stew_Vegetables/Equipable.prefab": "02f9aa73e61140ce275a7de8a21ad80b5595a09078747dc2c9516aa7bb0ae864",
+      "Stew_Mushroom.dat": "4b70165ae5ca2f230b9e0fc8e920badf29eaea5960c2b699cd55db60e284afe9",
+      "Items/Food/Stew_Mushroom/Item.prefab": "ffb2dc6d4ab609d29fca09ce7f6d73afeeb0111a622d5733648a122042d6f62a",
+      "Items/Food/Stew_Mushroom/Equipable.prefab": "f3aff95b0fa6290e339bd17934de5d5acd61d2cbe633e20f7dba01345fd4f406",
+      "Stew_Seaweed.dat": "93b1294473d30b54341648db9e2cbff7b0021dec347cf053d01b1891b000e6e1",
+      "Items/Food/Stew_Seaweed/Item.prefab": "a8182679f36dc5ef197da3c7c1c7ae81292ccebf730de2c864deac70da1f7e46",
+      "Items/Food/Stew_Seaweed/Equipable.prefab": "3e6c06dce5a430a95bffbf88cb99e5455db40941e91d92ce564d7a309d56d983"
+    }
+  },
+  "checks": {
+    "environment_probe": true,
+    "fmt_client": true,
+    "clippy_target_deny_warnings": true,
+    "ordinary": 22,
+    "ordinary_ignored": 8,
+    "full_related_passes": [
+      28,
+      28
+    ],
+    "timing_tests_filtered": 2,
+    "release_emitters": 10,
+    "repeated_probes": 12,
+    "input_verifications": 2,
+    "real_views": 15,
+    "real_selections": 60,
+    "real_vertices": 168,
+    "reads_per_selection": 2,
+    "use": {
+      "ticks": [
+        608,
+        609,
+        610
+      ],
+      "sides": 2,
+      "signed_axes_at_609": [
+        "x",
+        "z"
+      ],
+      "collapse": 2,
+      "vertices": 24,
+      "fixed_rotation_rad_z": 0.17,
+      "replaced_elapsed_s": 0
+    },
+    "direct_comparison": "exact float field equality against GPU-061 and GPU-062 for equal inputs",
+    "stable_frames": 64,
+    "step_calls": 4096,
+    "camera_calls": 192,
+    "stable_allocation_calls": 0,
+    "ordinary_attempts": 1000,
+    "no_bank_attempts": 1000,
+    "allocation_calls_for_both": 0,
+    "dense_quads": 640,
+    "batches": [
+      128,
+      128,
+      128,
+      128,
+      128
+    ],
+    "short_buffer": 639,
+    "unmodified_after_failure": true
+  },
+  "memory_win64_bytes": {
+    "owner_includes_inline_bank": 416,
+    "profile_including_header": 1446,
+    "slot_including_quads": 3000,
+    "slots_full": 192000,
+    "slot_payload_cap": 196608,
+    "slots_growth_32_to_64": 288000,
+    "group": 96,
+    "groups_64": 6144,
+    "output_640": 102400,
+    "slot_heap_plus_one_caller_group_and_output_set": 300544
+  },
+  "not_run_locally": [
+    "game",
+    "actual skeleton integration",
+    "Vulkan",
+    "window",
+    "audio",
+    "workspace suite",
+    "FPS",
+    "allocator exhaustion"
+  ]
+}

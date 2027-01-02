@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "task": "INT040",
+  "date": "2026-12-16",
+  "base": "b25ddf7b85fd26a3c866091b58adb395820e8879e8f9a22ddd04f7c88925a896",
+  "merged": [
+    {
+      "pr": 80,
+      "head": "a611cc91656fa9c480f6961b0cb5b27c3ff983937a9667266d1871e72b4c0920",
+      "ci": 49736269235,
+      "ready_ci": 49736996215,
+      "merge": "a48ce922a51a8f6c8a122ba7313e65d6740326e9b5f1218ee289b4595c6230c6",
+      "runs": [
+        49741525302
+      ],
+      "tree": "79a6ffbe4e2395944cc10bd60a102846c6ed821ea98574fdc8ac1d64b35765dc"
+    },
+    {
+      "pr": 81,
+      "head": "4ca057e177c05988bf6a69408b876341bcdc7b9015a5be03435e5efd74c4cb77",
+      "ci": 49741866990,
+      "ready_ci": 49742775055,
+      "merge": "40780d1f498be45415fd175b210862e0f53cc6396d13d76bac082cb7339590a9",
+      "runs": [
+        49743824202
+      ],
+      "tree": "e5444fce11cf36189eff2da30833eadf28ddd9364a88dc53eb23a708a9123e9d"
+    }
+  ],
+  "source_commit": "40780d1f498be45415fd175b210862e0f53cc6396d13d76bac082cb7339590a9",
+  "shared_tree": "e5444fce11cf36189eff2da30833eadf28ddd9364a88dc53eb23a708a9123e9d",
+  "candidate": "05df0cfaa73a525143e4a07db9c215d7dc1223cdd6bc09638270a88d352c8388",
+  "candidate_tree": "460cd38766614a71c1beed5b87a4ff3373db64e56b6fac8ef9b2ade1d08a87cf",
+  "checks": {
+    "ownership_cases": 1168,
+    "client_commit": "9ed0ad4303de6afe9679df9b2511ef3e46983ca662cc87471f3fbf766f89e0ff",
+    "workspace_passed": 1790,
+    "workspace_ignored": 78,
+    "workspace_failed": 0,
+    "local_validation": "2026-12-16-gesture-menu.md"
+  },
+  "limits": [
+    "The lead candidate includes the working client and documentation beyond the two report-only PRs.",
+    "Hardware input and pixel identity with a separate game are outside scripted checks."
+  ]
+}

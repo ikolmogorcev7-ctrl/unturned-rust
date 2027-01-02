@@ -1,0 +1,422 @@
+{
+  "task": "CONTENT-033",
+  "branch": "codex/agent-2-content",
+  "base": "a0538b6a9c67c15d6ac03b41d73019b7b3586465af78516c708bbab52e7461a2",
+  "previous_head": "ce9e038f6fa7af5e7b0458508d77edcd5190c62139cbd611aec1c421e62d22ab",
+  "tested_contract": "NATIVE_JOINT_CLIP_V1",
+  "final_head_and_ci": "Recorded in the draft PR",
+  "scope": "Metadata only. Supplied input and derived clip remain local.",
+  "input": {
+    "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sources": [
+      {
+        "sdk_path": "Assets/Resources/Characters/Player_Client.prefab",
+        "bytes": 49107,
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      {
+        "sdk_path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx",
+        "bytes": 646194,
+        "git_blob": "5db07a989a433600b4fce252fe21a096869f52ca",
+        "sha256": "b1f2c4bb1a5816a7164e30b0af16470690f8c08ae3644d853df83d0ff856d685"
+      },
+      {
+        "sdk_path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx.meta",
+        "bytes": 23025,
+        "git_blob": "884fe7b5e2472f1ba5b46a04dbcc8b6d1ea786f3",
+        "sha256": "8214e5476e01cf305b3ee70e0d7cc86eb6fa256626edb4eee29d45e8193f722b"
+      },
+      {
+        "sdk_path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs",
+        "bytes": 58318,
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      {
+        "sdk_path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs",
+        "bytes": 4470,
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      }
+    ],
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "positions_sha256": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "walk_sha256": "c66e4b91d803ed059945275a28b267773edef1277cf2abe10adbbb5ee5a798ac",
+    "source_take": "Gesture_Wave",
+    "animation_component": 11100000,
+    "third_slot_zero_based": 19,
+    "guid": "a15425b0cf0adb946ba9171959956cf5",
+    "file_id": 7400008,
+    "source_fps": 30,
+    "source_frame_range": [
+      0,
+      39
+    ],
+    "source_axes": 153,
+    "source_axis_keys": 737,
+    "static_axes": 133,
+    "multi_key_axis_points": 604,
+    "identical_endpoint_groups": 51,
+    "max_local_element_at_40_source_frames": 7.345221744725627e-8,
+    "last_frame_element_error": 5.376735218165507e-8
+  },
+  "binding": {
+    "cache_nodes": 30,
+    "graph_matched_byte_for_byte": true,
+    "root": 0,
+    "animated_nodes": 17,
+    "animation_branch_roots": [
+      12,
+      13,
+      14
+    ],
+    "recursive_paths": [
+      [
+        12,
+        23,
+        26,
+        28
+      ],
+      [
+        13,
+        24,
+        27,
+        29
+      ],
+      [
+        14,
+        25
+      ]
+    ],
+    "selected_with_no_track": [
+      25
+    ],
+    "selected_with_constant_groups": [
+      12,
+      26,
+      28,
+      29
+    ],
+    "varying_axes_inside": {
+      "13": [
+        "RY"
+      ],
+      "14": [
+        "RZ"
+      ],
+      "23": [
+        "RZ"
+      ],
+      "24": [
+        "RX",
+        "RY",
+        "RZ"
+      ],
+      "27": [
+        "RX",
+        "RY",
+        "RZ"
+      ]
+    },
+    "varying_axes_outside": {
+      "7": [
+        "TX",
+        "TY",
+        "RZ"
+      ],
+      "8": [
+        "TX",
+        "TY",
+        "RZ"
+      ],
+      "9": [
+        "TX",
+        "TY",
+        "RZ"
+      ],
+      "10": [
+        "RZ"
+      ],
+      "11": [
+        "RZ"
+      ]
+    },
+    "selected_max_rest_errors_translation_m_angle_deg_scale": [
+      5.722198492819089e-8,
+      6.223293924528393e-7,
+      0
+    ],
+    "excluded_fbx_default_translation_z_m_vs_prefab": {
+      "nodes": [
+        7,
+        8,
+        9
+      ],
+      "difference_m": -0.5,
+      "first_take_translation_distance_m_below": 5e-8
+    },
+    "nodes": {
+      "4": {
+        "name": "Skeleton",
+        "parent": 1,
+        "transform": 400036,
+        "owner": 100036
+      },
+      "7": {
+        "name": "Left_Hip",
+        "parent": 4,
+        "transform": 400024,
+        "owner": 100032
+      },
+      "8": {
+        "name": "Right_Hip",
+        "parent": 4,
+        "transform": 400026,
+        "owner": 100028
+      },
+      "9": {
+        "name": "Spine",
+        "parent": 4,
+        "transform": 400034,
+        "owner": 100026
+      },
+      "10": {
+        "name": "Left_Leg",
+        "parent": 7,
+        "transform": 400010,
+        "owner": 100014
+      },
+      "11": {
+        "name": "Right_Leg",
+        "parent": 8,
+        "transform": 400006,
+        "owner": 100010
+      },
+      "12": {
+        "name": "Left_Shoulder",
+        "parent": 9,
+        "transform": 400030,
+        "owner": 100024
+      },
+      "13": {
+        "name": "Right_Shoulder",
+        "parent": 9,
+        "transform": 400032,
+        "owner": 100022
+      },
+      "14": {
+        "name": "Skull",
+        "parent": 9,
+        "transform": 400028,
+        "owner": 100020
+      },
+      "19": {
+        "name": "Left_Foot",
+        "parent": 10,
+        "transform": 400008,
+        "owner": 100012
+      },
+      "20": {
+        "name": "Right_Foot",
+        "parent": 11,
+        "transform": 400002,
+        "owner": 100008
+      },
+      "23": {
+        "name": "Left_Arm",
+        "parent": 12,
+        "transform": 400014,
+        "owner": 100006
+      },
+      "24": {
+        "name": "Right_Arm",
+        "parent": 13,
+        "transform": 400012,
+        "owner": 100002
+      },
+      "25": {
+        "name": "Spot",
+        "parent": 14,
+        "transform": 400100,
+        "owner": 100100
+      },
+      "26": {
+        "name": "Left_Hand",
+        "parent": 23,
+        "transform": 400022,
+        "owner": 100034
+      },
+      "27": {
+        "name": "Right_Hand",
+        "parent": 24,
+        "transform": 400020,
+        "owner": 100030
+      },
+      "28": {
+        "name": "Left_Hook",
+        "parent": 26,
+        "transform": 400018,
+        "owner": 100018
+      },
+      "29": {
+        "name": "Right_Hook",
+        "parent": 27,
+        "transform": 400016,
+        "owner": 100016
+      }
+    }
+  },
+  "clip": {
+    "file": "wave.json",
+    "sha256": "058f34d441408bd1e0311471a03f7755bcfd929b3e188aa0121ca266054eb4c2",
+    "bytes": 55440,
+    "schema": 3,
+    "playback": "once",
+    "duration_ticks": 78,
+    "ticks_per_second": 60,
+    "sign_mode": "preserve",
+    "scalar_tracks": 0,
+    "rotation_tracks": 17,
+    "vector_tracks": 34,
+    "rotation_keys": 453,
+    "vector_keys": 122,
+    "track_count": 51,
+    "grouped_key_count": 575,
+    "max_keys_per_track": 79,
+    "additional_interpolated_samples_on_node_24": 39,
+    "loop_seam_adjustment": false,
+    "limits": {
+      "bytes": 65536,
+      "tracks": 64,
+      "keys_per_track": [
+        2,
+        1024
+      ],
+      "combined_keys": 2048
+    }
+  },
+  "local": {
+    "implementation": "Standalone CPU reference on Windows, CPython 3.13.14",
+    "wrapper": "tools/dev.ps1 -Agent 2 -EnvironmentProbe",
+    "check": "python -B -X utf8 verify_wave.py verify",
+    "verifier_sha256": "26b1156c1834f593da2d05751ba0178ba6c7dc2854824624bd17caab5f4341f9",
+    "local_receipt_sha256": "b705a760138efb55054133c0b264c1187e38494f54b41908771fe45c0a6c1bb6",
+    "two_runs_identical": true,
+    "inputs_unchanged": true,
+    "rejected_count": 11,
+    "rejected_by_local_verifier": [
+      "wrong generation",
+      "wrong duration",
+      "wrong schema",
+      "loop",
+      "root",
+      "duplicate rotation",
+      "wrong end tick",
+      "zero quaternion",
+      "zero scale",
+      "65537 bytes",
+      "duplicate field"
+    ],
+    "direct_rotation": {
+      "sample_count": 313,
+      "tick_step": 0.25,
+      "max_local_element": 0.000004407885709323267,
+      "max_rotation_deg": 0.00034914844401005775,
+      "worst_rotation_node_tick": [
+        24,
+        8.5
+      ]
+    },
+    "walk_comparison": {
+      "sample_ticks": "0 through 78 every 0.5 tick, plus 79 and 90 with the gesture explicitly disabled",
+      "walk_clock": "t mod 58",
+      "controls_meaning": "maximum vertex distance in metres to same-phase walk at full overlay, after explicit disable at t > 78",
+      "outside_mask_local_and_world_equal": true,
+      "leg_skin_matrices_equal": true,
+      "feet_equal": true,
+      "weight_zero_identical": true,
+      "sample_count": 159,
+      "weights": [
+        0,
+        0.5,
+        1
+      ],
+      "walk_period_ticks": 58,
+      "static_max_local_vs_walk": 0.3407188680556441,
+      "max_world_element_vs_direct": 0.000005106661664644463,
+      "meshes": [
+        {
+          "vertices": 464,
+          "any_selected": 219,
+          "mixed": 24,
+          "only_outside": 245,
+          "leg_without_mask": 114,
+          "legs_also_selected": 0,
+          "feet": 66,
+          "max_mixed_legs_m": 0,
+          "max_selected_m": 1.618587109681731,
+          "max_direct_delta_m": 0.000004948693483241775,
+          "max_legs_m": 0,
+          "max_outside_m": 0,
+          "max_off_m": 0,
+          "unmasked_control_legs_m": 0.46722407317351433,
+          "peak_tick": 30,
+          "controls": {
+            "0.0": 0.451447325,
+            "0.5": 0.442506821,
+            "9.0": 0.744429347,
+            "19.5": 1.55948452,
+            "39.0": 1.599151128,
+            "58.0": 1.31319506,
+            "58.5": 1.300367292,
+            "77.5": 0.337277269,
+            "78.0": 0.35046937,
+            "79.0": 0,
+            "90.0": 0
+          },
+          "post_once_off_m": 0
+        },
+        {
+          "vertices": 188,
+          "any_selected": 120,
+          "mixed": 52,
+          "only_outside": 68,
+          "leg_without_mask": 58,
+          "legs_also_selected": 16,
+          "feet": 26,
+          "max_mixed_legs_m": 0.05193690433010402,
+          "max_selected_m": 1.6299870668155978,
+          "max_direct_delta_m": 0.000004913912702692076,
+          "max_legs_m": 0,
+          "max_outside_m": 0,
+          "max_off_m": 0,
+          "unmasked_control_legs_m": 0.4709504967078497,
+          "peak_tick": 30,
+          "controls": {
+            "0.0": 0.45328456,
+            "0.5": 0.444279044,
+            "9.0": 0.749151042,
+            "19.5": 1.569847346,
+            "39.0": 1.60697863,
+            "58.0": 1.322961079,
+            "58.5": 1.30999774,
+            "77.5": 0.333706388,
+            "78.0": 0.346775898,
+            "79.0": 0,
+            "90.0": 0
+          },
+          "post_once_off_m": 0
+        }
+      ]
+    }
+  },
+  "not_run_locally": [
+    "Rust workspace and release",
+    "client binding and playback",
+    "Vulkan",
+    "Unity",
+    "Steam assets",
+    "user build"
+  ]
+}

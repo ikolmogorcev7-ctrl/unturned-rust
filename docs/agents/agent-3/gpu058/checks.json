@@ -1,0 +1,107 @@
+{
+  "schema": "gpu058-inspect-projection-v1",
+  "task": "GPU-058",
+  "base": "49752c70e46fb2bd428c87193e182d210df6f3533af4db2bee6e954d4b71b611",
+  "scope": "Isolated CPU module with a test-only entry point",
+  "sources": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_files_verified": 29,
+    "gpu057_index_sha256": "c4c9053d0568e248f7cd37498495309cee1d16f88621ac8a9b33a2a5bd6977d4",
+    "controls": {
+      "points.json": {
+        "bytes": 1182632,
+        "sha256": "d532b609080e3299894ae67ee0584351034c7ff34bcf8554c53c0d2957dc3843"
+      },
+      "labels.json": {
+        "bytes": 146410,
+        "sha256": "5159647937529f36ff52cee1fd57402bc8b3c284d41a8e7caa2cc2ebbd09d8d1"
+      },
+      "manifest.json": {
+        "bytes": 302,
+        "sha256": "c27de31f1bfcea54691aa7ac3223da60273beda6e1ab2aa3bd533e55da1d2c35"
+      }
+    }
+  },
+  "local": {
+    "synthetic_pass": 8,
+    "ignored_in_default": 1,
+    "separate_passes": 2,
+    "points_per_pass": 5667,
+    "source_poses": 59,
+    "variants_per_pose": 48,
+    "extra_anchor_cases": 3,
+    "preparation_passes": 2,
+    "identical_inputs": true,
+    "identical_counters_and_maxima": true,
+    "summary_sha256": "0de05fb890098062be38ba52b1c1141de167a8b6bfe5e1f40902e1d92e4c2e93",
+    "errors": {
+      "project_px": {
+        "max_abs": 8.56337621826242e-05,
+        "tolerance": 0.025,
+        "row_zero_based": 138,
+        "witness": "115/Equip/14.25/3_30/hook"
+      },
+      "matrix_px": {
+        "max_abs": 0.00013333538038295956,
+        "tolerance": 0.025,
+        "row_zero_based": 150,
+        "witness": "115/Equip/14.25/4_30/hook"
+      },
+      "view_z_m": {
+        "max_abs": 2.792171249765829e-07,
+        "tolerance": 5e-05,
+        "row_zero_based": 5578,
+        "witness": "79/Use/542/0_90/hook"
+      },
+      "depth": {
+        "max_abs": 2.9746175855827062e-08,
+        "tolerance": 1e-06,
+        "row_zero_based": 481,
+        "witness": "115/Use/69.25/0_0/center"
+      },
+      "matrix_depth": {
+        "max_abs": 1.4364176248449212e-07,
+        "tolerance": 1e-06,
+        "row_zero_based": 2219,
+        "witness": "14/Equip/0/0_90/center"
+      },
+      "ray_offset_m": {
+        "max_abs": 4.77433388823556e-07,
+        "tolerance": 5e-05,
+        "row_zero_based": 47,
+        "witness": "115/Equip/0/3_90/center"
+      }
+    },
+    "distinguishing_points": {
+      "z_unreflected": 5667,
+      "negative_turns": 2832,
+      "without_depth_support": 3543,
+      "fixed_anchor": 3,
+      "linear_depth": 5667
+    },
+    "mutation_rule": "Outside image or displacement > 1 pixel. For linear depth, absolute difference > 0.1.",
+    "projection_near_matrix_abs_limit": 0.0001,
+    "synthetic_uv_distance_limit": 1e-06,
+    "synthetic_box_abs_limit_m": 2e-06,
+    "monotonic_depth_samples": 8200,
+    "far_boundary": {
+      "view_z_m": 16.001,
+      "project": "outside",
+      "observed_f32_clip_z_over_w": 1.0,
+      "analytic_overrun": 3.908448653611174e-08
+    },
+    "cargo_args": [
+      "fmt --all -- --check",
+      "clippy --locked --offline -p native-client --test inspect_projection -- -D warnings",
+      "test --locked --offline -p native-client --test inspect_projection",
+      "test --locked --offline -p native-client --test inspect_projection -- --ignored --exact inspect_source_points --nocapture"
+    ]
+  },
+  "not_run": [
+    "Inventory integration",
+    "Original game and live comparison",
+    "Local Vulkan, window or audio",
+    "Local full workspace tests and release",
+    "Performance and allocation profiling"
+  ]
+}

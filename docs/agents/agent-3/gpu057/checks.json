@@ -1,0 +1,408 @@
+{
+  "schema": "gpu057-inventory-inspect-audit-v1",
+  "task": "GPU-057",
+  "base": "38f68ef8a8c5935a6dfb1e7d84a21fed9f615773fa59b83d62cf287903014346",
+  "scope": "Stock prefabs and local CPU controls for the inventory character",
+  "sources": {
+    "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_blobs": 29,
+    "inspect_prefab_sha256": "c51b3b99785cb3017a0c86723be0624c098c5172a9f74613fe68560a680f047e",
+    "unity": "2022.3.62f3",
+    "cab056_sha256": "7b38081cbd45f0ec94566c1f0cadb6dd1aa608e601fa4a5188da671fcc6a843b",
+    "bindings056_sha256": "d091de72e3fc3147bb50a0a889767dd717c36a7b32ae034829be7a75d127cb43",
+    "held050_sha256": "f17ac8456f938e6ca10358fcc1a65a5e0179a2e8f7dd0d0ef9c517ac5b677b3b",
+    "resources_asset_object_sha256": {
+      "1815": "50498aa46cb0405891c3d509cb990057e27011801d13a449e7a2e2b21b465af4",
+      "1953": "8e446792fda63dc67f664b509abacd49cf0e95f20710c471b1b496d3fe8af7a8",
+      "3158": "70455a7b4632f42103e0d2ce062a083ecce24c999980ed8da92cd0e2f28b1135"
+    }
+  },
+  "inspect": {
+    "root_ids": [
+      2281,
+      2597
+    ],
+    "cameras": [
+      3158,
+      3168
+    ],
+    "lights": [
+      3467,
+      3476
+    ],
+    "common_transform_paths": 26,
+    "sdk_local_trs_max_abs_excluding_root": 3.325347908145204e-8,
+    "shared_clips_with_third": 28,
+    "body": {
+      "bones": 16,
+      "vertices": 464,
+      "indices": 1464
+    },
+    "camera": {
+      "mask": 9728,
+      "layers": [
+        9,
+        10,
+        13
+      ],
+      "near_m": 0.01,
+      "far_m": 16,
+      "fov_y_deg": 45,
+      "down_deg": 20,
+      "radius_m": 3.5
+    }
+  },
+  "coverage": {
+    "definitions": 169,
+    "clips": 78,
+    "enabled": 357,
+    "layer13": 605,
+    "mirror_true": 169,
+    "Aid": 15,
+    "Equip": 169,
+    "LeftHook": 16,
+    "Refill": 4,
+    "RightHook": 153,
+    "Use": 169,
+    "bound": 73,
+    "box": 169,
+    "holes": 60,
+    "inertia_flag": 95,
+    "lod0": 481,
+    "lod1": 124,
+    "static": 95,
+    "unique": 168,
+    "unmatched": 1,
+    "disabled_aid_id": 1129,
+    "unmatched_root_id": 573,
+    "unsupported_shader_id": 1708,
+    "shared_range_ids": [
+      471,
+      1431
+    ],
+    "lod0_overlapping_id_counts": {
+      "opaque_textured": 103,
+      "opaque_color": 28,
+      "cutout_supported": 48,
+      "unsupported": 1,
+      "mixed_branches": 16,
+      "cutout_including_unsupported_by_threshold": {
+        "0.125": 4,
+        "0.2": 4,
+        "0.4": 2,
+        "0.5": 39
+      }
+    }
+  },
+  "budgets": {
+    "scope": "Packed items only. Excludes legacy prefix, resident atlas, alignment, allocator overhead and frames in flight. Offline full survey includes the blocked model.",
+    "counts": "v, i, max_v and max_i are element counts. tails excludes base levels.",
+    "bytes": "static, indices, table, range_bytes, pose, packets. The latter is the current worst-case UI triangle payload alone.",
+    "pilot_ids": [
+      13,
+      14,
+      15,
+      95,
+      337,
+      462,
+      463
+    ],
+    "pilot": {
+      "i": 1608,
+      "ids": 7,
+      "indices": 6432,
+      "materials": 8,
+      "max_i": 618,
+      "max_v": 234,
+      "packets": 26368,
+      "parts": 13,
+      "pose": 2808,
+      "range_bytes": 112,
+      "slots": 7,
+      "static": 13088,
+      "table": 736,
+      "tails": 13,
+      "textures": 8,
+      "v": 818
+    },
+    "survey": {
+      "i": 99834,
+      "ids": 169,
+      "indices": 399336,
+      "materials": 136,
+      "max_i": 5460,
+      "max_v": 2136,
+      "packets": 232960,
+      "parts": 475,
+      "pose": 25632,
+      "range_bytes": 2688,
+      "slots": 168,
+      "static": 725056,
+      "table": 10560,
+      "tails": 115,
+      "textures": 115,
+      "v": 45316
+    }
+  },
+  "controls": {
+    "model": "CPU authored paths, neutral front Inspect pose. Idle_Stand first sample for uncovered bones. At full Equip last key, Use complete keys. No claim about runtime blend/timing. Coordinates relative to origin, meters.",
+    "limits": {
+      "abs_world_m": 0.00005,
+      "abs_uv_px": 0.002,
+      "abs_depth_m": 0.00005,
+      "abs_project_px": 0.025,
+      "abs_ray_px": 0.000001,
+      "abs_mask_depth_m": 0.000001,
+      "alpha_tolerance": 1e-8
+    },
+    "grids": [
+      [
+        3440,
+        1440,
+        1
+      ],
+      [
+        1920,
+        1080,
+        1
+      ],
+      [
+        1280,
+        720,
+        1
+      ],
+      [
+        3440,
+        1440,
+        1.25
+      ],
+      [
+        3440,
+        1440,
+        1.5
+      ],
+      [
+        1920,
+        1080,
+        0.75
+      ],
+      [
+        3440,
+        1440,
+        2
+      ],
+      [
+        1366,
+        768,
+        1.25
+      ]
+    ],
+    "yaw_deg": [
+      0,
+      30,
+      90,
+      180,
+      270,
+      360
+    ],
+    "expanded_ids": [
+      13,
+      14,
+      79,
+      471,
+      1431,
+      115,
+      573,
+      1708
+    ],
+    "results": {
+      "body_xyz": 502048,
+      "item_xyz": 292947,
+      "poses": 1082,
+      "projections": 4009983,
+      "views": 3855
+    },
+    "max_abs_with_witness": {
+      "body": [
+        6.123304978622457e-7,
+        "460/Use/111.25"
+      ],
+      "depth": [
+        8.281262422471514e-7,
+        [
+          "1977/Equip/30",
+          [
+            3440,
+            1440,
+            1
+          ],
+          0
+        ]
+      ],
+      "item": [
+        8.200453631701521e-7,
+        "1975/Use/334.25"
+      ],
+      "proj": [
+        0.00033691471168140197,
+        [
+          "1975/Use/334.25",
+          [
+            3440,
+            1440,
+            1
+          ],
+          0
+        ]
+      ],
+      "uv": [
+        0,
+        "13/Equip/0"
+      ]
+    },
+    "views": "Front at 3440x1440 scale 1. Neutral stand, source ticks at 60 Hz. No runtime measurements.",
+    "ray_model": "Fixed before runs. Centered square, no apparel, no skin, no camera smoothing in steady state. Alpha at texture L0, Repeat/Clamp and Point/Bilinear. Default double-sided diagnostic excluding ties. Compare interior rays away from edges. Rounded screen size not used for projection.",
+    "ray_views": 20,
+    "ray_results": {
+      "body_before_other": 2273,
+      "cut": 22,
+      "item_before_other": 9731,
+      "item_only": 1593,
+      "uv": 11324
+    },
+    "ray_checks_non_overlapping": 13597,
+    "ray_max_abs": {
+      "depth": 1.5987211554602254e-14,
+      "uv": 3.694822225952521e-13
+    },
+    "negative_fields": [
+      "id",
+      "slot",
+      "first_vertex",
+      "vertex_count",
+      "first_index",
+      "index_count",
+      "hook",
+      "model",
+      "role",
+      "clip"
+    ],
+    "switch": [
+      "13/Equip/30",
+      "14/Equip/28",
+      "79/Equip/32",
+      "471/Equip/30",
+      "1431/Equip/30",
+      null,
+      "13/Equip/30"
+    ],
+    "depth_boundary_m": [
+      0.009,
+      0.01,
+      0.011,
+      15.999,
+      16,
+      16.001
+    ],
+    "alpha_checks": [
+      {
+        "u": 0.5,
+        "v": 1.5,
+        "alpha": 0,
+        "keep": false,
+        "keep_if_threshold_half": false
+      },
+      {
+        "u": 0.624,
+        "v": 1.5,
+        "alpha": 0.124,
+        "keep": false,
+        "keep_if_threshold_half": false
+      },
+      {
+        "u": 0.625,
+        "v": 1.5,
+        "alpha": 0.125,
+        "keep": true,
+        "keep_if_threshold_half": false
+      },
+      {
+        "u": 0.75,
+        "v": 1.5,
+        "alpha": 0.25,
+        "keep": true,
+        "keep_if_threshold_half": false
+      },
+      {
+        "u": 1,
+        "v": 1.5,
+        "alpha": 0.5,
+        "keep": true,
+        "keep_if_threshold_half": true
+      },
+      {
+        "u": 1.5,
+        "v": 1.5,
+        "alpha": 1,
+        "keep": true,
+        "keep_if_threshold_half": true
+      }
+    ],
+    "no_texture_115_authored_color": [
+      0.67058825,
+      0.41568628,
+      0.64705884,
+      1
+    ],
+    "part_uv_tests": {
+      "samples": 400,
+      "below_0_125": 60,
+      "from_0_125_below_0_5": 66,
+      "at_least_0_5": 274,
+      "interior_example_alpha": 0.44356101054513886,
+      "on_screen": false
+    }
+  },
+  "local": {
+    "passes": 2,
+    "identical": true,
+    "sha256": {
+      "inside.json": "54d9f135bbf95b4984f0d66372d24cc60e82a0ecc4c1e1e6e8daf6aa89d175f8",
+      "criteria.json": "99cf5d08d23b26ef5d1f0a63c797c8de2c656c049d384dccea0d832a1c58ba84",
+      "pinned.json": "6b0a212f32042b8b349981751a7f3db00fcc44fbdfec64a57a6a3c88eceec1db",
+      "bundle/index.json": "c4c9053d0568e248f7cd37498495309cee1d16f88621ac8a9b33a2a5bd6977d4"
+    },
+    "files": {
+      "grid.json": {
+        "bytes": 2247,
+        "sha256": "7f072f43ac8b840f6db0e81a1778e7cee8f817973e01428b381aa82cbbc3955c"
+      },
+      "metrics.json": {
+        "bytes": 951,
+        "sha256": "3c0ecb181917de111c0679c5433beaaa0aab59ef5f063c2d5bcada1f8c07497d"
+      },
+      "poses.json": {
+        "bytes": 1359151,
+        "sha256": "1a9850a3cf5b25b928d915d413bd4b0f08bd820b5e31c6ae6176aeb83a64e380"
+      },
+      "rays.json": {
+        "bytes": 20488,
+        "sha256": "186f1b7c38e8fbcb7add454a4aad53c19d144fced685816aa58c989e3347c6c1"
+      },
+      "sources.json": {
+        "bytes": 139328,
+        "sha256": "6e7427a896602e6126eb690622ed169a1089094501ae389b8a5633b16515e176"
+      },
+      "tables.json": {
+        "bytes": 6270,
+        "sha256": "bae31077437729c24e6c5d80c9f04987d1063c533604cece0aecf68323222947"
+      }
+    }
+  },
+  "not_run": [
+    "Live comparison",
+    "Rust builds or tests locally",
+    "Vulkan or audio locally",
+    "FPS or allocator measurements"
+  ]
+}

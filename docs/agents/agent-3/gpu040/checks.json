@@ -1,0 +1,194 @@
+{
+  "task": "GPU-040",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "base_branch": "codex/native-foundation",
+  "branch_before_ff": "bab946ad7f6190509099477748a95d73bdd545e96563e92d0af0f99f41f7f59d",
+  "base": "8b3d5157aaaa58017fc87ff453294e536c1aea44528bd822fabb3e03339419ef",
+  "tested_source_commit": "69b7fab1a2e6d5ff8b8e7eb97d8070a74d9323848a4e843a91afc3a754b7318c",
+  "delivery": "PR description records final head and exact GitHub Actions run. Only notes follow the tested source commit.",
+  "source_blobs_sha256": {
+    "crates/client/src/gesture_menu/layout.rs": "a280b893805cd075897e795cbf262b6f65e53b45a11e28f1ec320ff54c481de5",
+    "crates/client/tests/gesture_layout.rs": "ec47127113992afc9ca6feeda5def932c8723c8a852beb5dc4c65fab9554c790"
+  },
+  "provenance": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_root": "Assets/Runtime/Assembly-CSharp/Unturned",
+    "sdk_git_blob_sha1": {
+      "UI/Player/PlayerLifeUI.cs": "62a3600712dd85da98c7cec6e71ef0fb26fd9102",
+      "Menu/Customization.cs": "8de7c9765b0362173979e6575affde41772b8cb2"
+    },
+    "check": "Read-only comparison of supplied files by git hash-object --no-filters with the corresponding pinned git rev-parse entries",
+    "notices_sha256": {
+      "LICENSE.txt": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+      "THIRDPARTYNOTICES.txt": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb"
+    }
+  },
+  "local": {
+    "os": "Windows",
+    "kind": "CPU only",
+    "commands": {
+      "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+      "apply_format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client')",
+      "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+      "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--test','gesture_layout','--','--nocapture','--test-threads=1')",
+      "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--test','gesture_layout','--no-deps','--','-D','warnings')"
+    },
+    "environment_probe": "PASS",
+    "format_check": "PASS",
+    "target_clippy_deny_warnings": "PASS",
+    "gesture_layout": {
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 0,
+      "log": "final.log",
+      "log_sha256": "4cbae96edd1bab8e1ff51c46bea21f4392dba2ba2d64f5771336e1fb5f68fad8"
+    },
+    "artifacts": "D:/UnturnedRust/agents/agent-3/outputs/gpu040"
+  },
+  "coverage": {
+    "standard_subsets": 128,
+    "orders": [
+      "forward",
+      "reverse"
+    ],
+    "face_counts": [
+      0,
+      32
+    ],
+    "standard_layout_iterations": 512,
+    "exact_unscaled_ring_centres_per_extent": 32,
+    "exact_ring_extents": [
+      [
+        1024,
+        576
+      ],
+      [
+        1280,
+        720
+      ],
+      [
+        1920,
+        1080
+      ],
+      [
+        3440,
+        1440
+      ],
+      [
+        711,
+        1199
+      ]
+    ],
+    "physical_resize_dpi": [
+      1,
+      1.25,
+      1.5,
+      2,
+      1
+    ],
+    "mixed_gesture_range_inclusive": [
+      1,
+      32
+    ],
+    "mixed_layout_iterations_without_reverse": 448,
+    "extra_geometry_only_count": 48,
+    "standard_min_extent_with_faces": [
+      212,
+      212
+    ],
+    "min_button_height_px": 12,
+    "min_face_width_px": 16,
+    "half_open_bounds": true,
+    "checks": [
+      "all pairs positively separated",
+      "centre and floored centre clear",
+      "each inside edge, outside edge and centre",
+      "gap left by missing slots",
+      "invalid counts, extents, blank and duplicate IDs",
+      "nonfinite input",
+      "resize and return"
+    ]
+  },
+  "measurements": {
+    "condition": "32 gestures including custom IDs plus 32 faces, output rounded to 0.01 physical px",
+    "columns": [
+      "width",
+      "height",
+      "button_width",
+      "button_height",
+      "face_side"
+    ],
+    "rows": [
+      [
+        1024,
+        576,
+        135.24,
+        27.05,
+        36.06
+      ],
+      [
+        1280,
+        720,
+        150,
+        30,
+        40
+      ],
+      [
+        1920,
+        1080,
+        150,
+        30,
+        40
+      ],
+      [
+        3440,
+        1440,
+        150,
+        30,
+        40
+      ],
+      [
+        320,
+        568,
+        84.85,
+        16.97,
+        22.63
+      ],
+      [
+        577,
+        1023,
+        150,
+        30,
+        40
+      ],
+      [
+        1536,
+        384,
+        110.59,
+        22.12,
+        29.49
+      ]
+    ]
+  },
+  "not_run_locally": [
+    "workspace suite and release build",
+    "client window and actual DPI or input",
+    "GPU or Vulkan validation",
+    "font and icon drawing",
+    "performance and allocator profiling"
+  ],
+  "follow_up": [
+    {
+      "priority": "P1",
+      "when": "before menu acceptance",
+      "verify": "Compare pixels and real cursor picks across DPI, resize, cancellation and cursor capture changes. Invalidate stale rectangles on failure."
+    },
+    {
+      "priority": "P2",
+      "when": "before smaller windows, additional face profiles or longer localized labels ship",
+      "verify": "Check legibility and pagination or scaling with no overlap, centre miss and stable IDs."
+    }
+  ]
+}

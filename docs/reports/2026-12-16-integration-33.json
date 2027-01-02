@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "task": "INT033",
+  "date": "2026-12-16",
+  "base": "a0538b6a9c67c15d6ac03b41d73019b7b3586465af78516c708bbab52e7461a2",
+  "merged": [
+    {
+      "pr": 66,
+      "head": "6f8364142a5d68550ce8de6ce418097e99c82f949f8b8ea6747602b902358cc9",
+      "ci": 49589635315,
+      "ready_ci": 49596560686,
+      "merge": "7196b1e6dd7976ea5f83e76090961c345a40331084f77ceb1b9b29ad4ba3f256",
+      "runs": [
+        49599064582,
+        49599048064
+      ]
+    },
+    {
+      "pr": 67,
+      "head": "41f58830d72652b0af5e14a1fa4dcc28d7d0175a1142ced4d1f7aa06e4542e6a",
+      "ci": 49590434447,
+      "ready_ci": 49596572445,
+      "merge": "c7ad7ed04deb26593b42851f5c1ab3b97ea4ac342a09aaf3c0b6ea59c2015386",
+      "runs": [
+        49601437061
+      ]
+    }
+  ],
+  "candidate": "c8864d5f41e502f44fac6f94b6c19be46e6cc21130f555fb0652bdd097df6ed8",
+  "shared_tree": "dafba3b7649d6e0a85f1037912f7e31120d2b8678ead7582f2b8fbe1e65902c5",
+  "source_commit": "c7ad7ed04deb26593b42851f5c1ab3b97ea4ac342a09aaf3c0b6ea59c2015386",
+  "source_push": "PR67 was documentation only; push checks exclude docs/**. Exact PR checks passed all four jobs.",
+  "checks": {
+    "mask_and_base": 24,
+    "with_ground_probe": 26,
+    "all_14_ground_measurements_repeated": true,
+    "clippy": "pass",
+    "ownership_cases": 1063
+  },
+  "source": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "verified_blobs": 5,
+    "anchors": [
+      12,
+      13,
+      14
+    ],
+    "clip": "Gesture_Wave",
+    "wave_sha256": "058f34d441408bd1e0311471a03f7755bcfd929b3e188aa0121ca266054eb4c2",
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2"
+  },
+  "limits": [
+    "This run bound the single unmasked clip, with a fixed observer and an unlit surface. The root mask is test-only.",
+    "Only mesh zero was rendered. Both skins were evaluated. No gait blending, gesture controls or camera changes in the desktop launcher."
+  ],
+  "capture": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "width": 960,
+    "height": 540,
+    "presented_frames": 30,
+    "validation_enabled": true,
+    "validation_errors": 0,
+    "validation_warnings": 0,
+    "png_sha256": "4cd94cbab7dcf918f1aad4d5ab7ef3491202f425bccc6619e00e13f1c5202dd9",
+    "clip": {
+      "bound_nodes": 17,
+      "duration_ticks": 78,
+      "time_ticks": 30.0,
+      "evaluated_skins": 2,
+      "playback": "once"
+    }
+  }
+}

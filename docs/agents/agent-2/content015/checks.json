@@ -1,0 +1,39 @@
+{
+  "task": "CONTENT-015",
+  "assigned_base": "f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca",
+  "tested_rust_head": "ab98347636a2635de02d0952bd3573d2304cef5d78eebf234c436709f3d5e1d9",
+  "environment": "tools/dev.ps1 -Agent 2; runtime D:/UnturnedRust/agents/agent-2",
+  "commands": [
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('check','-p','native-assets','--lib','--locked')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--lib','bundle::character::face_resources','--locked')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('fmt','--all','--','--check')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('test','--workspace','--locked')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "tools/tests/check-ownership.Tests.ps1"
+  ],
+  "results": {
+    "production_check": "PASS",
+    "targeted_passed": 42,
+    "targeted_ignored": 1,
+    "original_harness_passed": 1,
+    "original_imports": 2,
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "workspace_passed_invocations": 1284,
+    "workspace_ignored": 49,
+    "workspace_suite_results": 36,
+    "release": "PASS",
+    "policy_cases": 345
+  },
+  "original_report": "original-report.json",
+  "original_receipt": "original-receipt.json",
+  "boundary": "Texture UniqueTexture2D, Emission MissingContainer, closure_complete=false; no pixels/runtime/default proof",
+  "not_run": [
+    "Old C008-C014 original harnesses",
+    "Unity",
+    "local GPU",
+    "texture/mesh/animation decode"
+  ],
+  "final_head": "Exact final documentation head, final ownership/link/diff result and CI in NEW PR and Agent2 outputs/content015-handoff.json"
+}

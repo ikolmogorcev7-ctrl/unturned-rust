@@ -1,0 +1,503 @@
+{
+  "task": "CONTENT-040",
+  "base": "b25ddf7b85fd26a3c866091b58adb395820e8879e8f9a22ddd04f7c88925a896",
+  "previous_head": "aadb2540435505827fae8b940b8c8577f151d2f7d951af587ab79b8f64e90a1f",
+  "branch": "codex/agent-2-content",
+  "head_and_ci": "Draft PR for this task",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "files": [
+      {
+        "path": "Assets/Resources/Characters/Player_Client.prefab",
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "bytes": 49107,
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx",
+        "git_blob": "5db07a989a433600b4fce252fe21a096869f52ca",
+        "bytes": 646194,
+        "sha256": "b1f2c4bb1a5816a7164e30b0af16470690f8c08ae3644d853df83d0ff856d685"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx.meta",
+        "git_blob": "884fe7b5e2472f1ba5b46a04dbcc8b6d1ea786f3",
+        "bytes": 23025,
+        "sha256": "8214e5476e01cf305b3ee70e0d7cc86eb6fa256626edb4eee29d45e8193f722b"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs",
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "bytes": 58318,
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs",
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "bytes": 4470,
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/UI/Player/PlayerLifeUI.cs",
+        "git_blob": "62a3600712dd85da98c7cec6e71ef0fb26fd9102",
+        "bytes": 76877,
+        "sha256": "387d3a410c83bde0c811dbb8f713feced46b55550d082a22ae14e8b5df182bcc"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Items/Barricades/Mannequin/Barricade_0.fbx",
+        "git_blob": "5a8f9197cc1ee2b330c9614ec8792dcd63bd2511",
+        "bytes": 308631,
+        "sha256": "7b49cf088b1f25c44e959f6e397660cc403f2362d36bdbba74d3f636df860134"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Items/Barricades/Mannequin/Barricade_0.fbx.meta",
+        "git_blob": "f9fb8503472a298bd4d1bbe64581b08628dacf57",
+        "bytes": 20112,
+        "sha256": "2ba4d26bb8712a52ebb71b4f1a7b9d31b8806af5c7abfa5ba9d7a5c1c299c809"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerStance.cs",
+        "git_blob": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+        "bytes": 28433,
+        "sha256": "9e79e5b1bab70c8397f495daa18d0945ec7dfd510cd8d065ae332db979ad2bd6"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs",
+        "git_blob": "e359666da5b4d6ecff9a43d2ec9dba62643e10d3",
+        "bytes": 64079,
+        "sha256": "4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerInput.cs",
+        "git_blob": "6a65871b4aefbb5b80c61367c38e1dd0dd5643d5",
+        "bytes": 65244,
+        "sha256": "cadb49bd594e08405cca67ca5714e01a0b7292c60aeacfd8a153c3d6b4ed0511"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerUI.cs",
+        "git_blob": "3356fd04c36cfca96dd5e04111b02be6e426d497",
+        "bytes": 77664,
+        "sha256": "3c16c33b4820d09b8233e582e2c77822e79cc5a36c9d4b0aa1b7143ea5a46623"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/HumanAnimator.cs",
+        "git_blob": "96c1aaa934a85aff2c052c94d88153de51abe965",
+        "bytes": 2548,
+        "sha256": "cb8b9eb9ab675efa8f8c191a5f1abacb9da3005faf7351d45f8d1c1829eaaa33"
+      }
+    ],
+    "third_owner": 100040,
+    "animation": 11100000,
+    "zero_based_slots": true,
+    "fbx_hz": 30,
+    "legacy_animation_type": 1,
+    "wrap_mode": 2,
+    "loop_time": 0,
+    "loop": 0,
+    "events": 0
+  },
+  "rig": {
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "positions_sha256": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "node_count": 30,
+    "root": 0,
+    "vertices_by_ordinal": [
+      464,
+      188
+    ]
+  },
+  "wire": {
+    "schema": 3,
+    "hz": 60,
+    "playback": "loop",
+    "layer": 1,
+    "max_bytes": 65536,
+    "total_bytes": 54572,
+    "max_tracks": 64,
+    "max_keys_per_track": 1024,
+    "max_keys_per_clip": 2048
+  },
+  "clips": [
+    {
+      "id": "surrender",
+      "filename": "anim_surrender.json",
+      "sha256": "920b9d9c7401ef1f76a0598f9145339426792c38b7bcde7ca9e0e98cb5cb6314",
+      "bytes": 23790,
+      "roots": [
+        12,
+        13
+      ],
+      "mask_nodes": 8,
+      "targets": 8,
+      "take": "Gesture_Surrender",
+      "guid": "a15425b0cf0adb946ba9171959956cf5",
+      "slot": 17,
+      "file_id": 7400006,
+      "frames": [
+        0,
+        59
+      ],
+      "duration_ticks": 118,
+      "entry_ticks_at_60hz": 15,
+      "source_channels": 153,
+      "source_keys": 489,
+      "singleton_frame": 1,
+      "changing_axes": {
+        "23": [
+          "RX",
+          "RY",
+          "RZ"
+        ],
+        "24": [
+          "RX",
+          "RY",
+          "RZ"
+        ]
+      },
+      "rotation_tracks": 17,
+      "vector_tracks": 34,
+      "rotation_keys": 148,
+      "vector_keys": 68,
+      "keys_total": 216,
+      "max_keys_per_track": 59,
+      "endpoints": {
+        "last_frame_element_error": 4.4400155094215243e-8,
+        "matching_endpoint_groups": 51,
+        "max_local_element_on_source_frames": 7.831899041799151e-8,
+        "multi_key_axis_points": 342,
+        "static_axes": 147
+      },
+      "local_samples": 945,
+      "local_max_element_error": 7.831899041799151e-8,
+      "local_max_rotation_error_deg": 0.000004910630489655363,
+      "invalid_files_rejected": 13,
+      "mesh_groups": [
+        {
+          "all": 464,
+          "inside": 90,
+          "mixed": 24,
+          "outside": 350
+        },
+        {
+          "all": 188,
+          "inside": 24,
+          "mixed": 52,
+          "outside": 112
+        }
+      ],
+      "raw_rust_loop": {
+        "samples": 237,
+        "error_m_by_skin": [
+          8.574033477587219e-7,
+          8.837275735809364e-7
+        ]
+      },
+      "reference_overlay": [
+        {
+          "name": "idle",
+          "sha256": "0087b53281829f773aac2cbb89fb39efb780b266b0402cd828dfa64636d1c680",
+          "duration_ticks": 118,
+          "samples": 246,
+          "max_error_m": [
+            6.11749570671827e-8,
+            6.110942498930531e-8
+          ],
+          "wrong_mask_max_delta_m": [
+            0.03890253251267696,
+            0.03861373867915056
+          ]
+        },
+        {
+          "name": "walk",
+          "sha256": "c66e4b91d803ed059945275a28b267773edef1277cf2abe10adbbb5ee5a798ac",
+          "duration_ticks": 58,
+          "samples": 246,
+          "max_error_m": [
+            6.117495697348065e-8,
+            6.110942495400912e-8
+          ],
+          "wrong_mask_max_delta_m": [
+            0.46722407317351433,
+            0.4709504967078497
+          ]
+        },
+        {
+          "name": "climb_idle",
+          "sha256": "68a7283179b2997600e20369d7c8e04e5c1c0d26e55bb5c12b69f19b00babff1",
+          "duration_ticks": 118,
+          "samples": 246,
+          "max_error_m": [
+            6.11749570671827e-8,
+            6.110942498930531e-8
+          ],
+          "wrong_mask_max_delta_m": [
+            0.03890253251267696,
+            0.03861373867915056
+          ]
+        },
+        {
+          "name": "climb_move",
+          "sha256": "048b9e0503754e1d5d586e075c7efc3022618f828d086f5a7e5497ada8b6024e",
+          "duration_ticks": 58,
+          "samples": 246,
+          "max_error_m": [
+            6.11749570671827e-8,
+            6.110942498930531e-8
+          ],
+          "wrong_mask_max_delta_m": [
+            0.08145315243258654,
+            0.08135360678965357
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rest",
+      "filename": "anim_rest.json",
+      "sha256": "985494d10346ac37da29565a7862fc686619d826ee8d449fcecbfec0e76c2c19",
+      "bytes": 24905,
+      "roots": [
+        4
+      ],
+      "mask_nodes": 24,
+      "targets": 17,
+      "take": "Gesture_Rest",
+      "guid": "a15425b0cf0adb946ba9171959956cf5",
+      "slot": 23,
+      "file_id": 7400016,
+      "frames": [
+        0,
+        59
+      ],
+      "duration_ticks": 118,
+      "entry_ticks_at_60hz": 15,
+      "source_channels": 153,
+      "source_keys": 503,
+      "singleton_frame": 1,
+      "changing_axes": {
+        "23": [
+          "RX",
+          "RY",
+          "RZ"
+        ],
+        "24": [
+          "RX",
+          "RY",
+          "RZ"
+        ]
+      },
+      "rotation_tracks": 17,
+      "vector_tracks": 34,
+      "rotation_keys": 150,
+      "vector_keys": 68,
+      "keys_total": 218,
+      "max_keys_per_track": 60,
+      "endpoints": {
+        "last_frame_element_error": 5.173689632265166e-8,
+        "matching_endpoint_groups": 51,
+        "max_local_element_on_source_frames": 5.965513225070218e-8,
+        "multi_key_axis_points": 356,
+        "static_axes": 147
+      },
+      "local_samples": 945,
+      "local_max_element_error": 5.965513225070218e-8,
+      "local_max_rotation_error_deg": 0.000003491427774942072,
+      "invalid_files_rejected": 13,
+      "mesh_groups": [
+        {
+          "all": 464,
+          "inside": 464,
+          "mixed": 0,
+          "outside": 0
+        },
+        {
+          "all": 188,
+          "inside": 188,
+          "mixed": 0,
+          "outside": 0
+        }
+      ],
+      "raw_rust_loop": {
+        "samples": 237,
+        "error_m_by_skin": [
+          5.462885585837458e-7,
+          5.85854320472085e-7
+        ]
+      },
+      "reference_overlay": [
+        {
+          "name": "crouch_idle",
+          "sha256": "2352e7e9a1fcb887d9a324ad430f635ff87c099440e925134233be4d0dfbc8fc",
+          "duration_ticks": 118,
+          "samples": 246,
+          "max_error_m": [
+            5.550389571168019e-8,
+            5.565872004559541e-8
+          ],
+          "wrong_mask_max_delta_m": [
+            1.4969762071259316,
+            1.5072618409742116
+          ]
+        },
+        {
+          "name": "crouch_move",
+          "sha256": "0492f3c8f5cf0976db580f8b3c63157fdcd74840c120e28ba3102ea250e517e4",
+          "duration_ticks": 58,
+          "samples": 246,
+          "max_error_m": [
+            5.550389571168019e-8,
+            5.565872004559541e-8
+          ],
+          "wrong_mask_max_delta_m": [
+            1.322350069191483,
+            1.3323050749447463
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t_pose",
+      "filename": "anim_t_pose.json",
+      "sha256": "532a810079076e8cf71772007c7a210e963f83c410fc9f413e81b72f5a511eec",
+      "bytes": 5877,
+      "roots": [
+        4
+      ],
+      "mask_nodes": 24,
+      "targets": 17,
+      "take": "T",
+      "guid": "832617e3a2cbf6746b6f2b15e8fe3faf",
+      "slot": 27,
+      "file_id": 7400002,
+      "frames": [
+        0,
+        1
+      ],
+      "duration_ticks": 2,
+      "entry_ticks_at_60hz": 0,
+      "source_channels": 153,
+      "source_keys": 153,
+      "singleton_frame": 0,
+      "changing_axes": {},
+      "rotation_tracks": 17,
+      "vector_tracks": 34,
+      "rotation_keys": 34,
+      "vector_keys": 68,
+      "keys_total": 102,
+      "max_keys_per_track": 2,
+      "endpoints": {
+        "last_frame_element_error": 5.960463766996327e-8,
+        "matching_endpoint_groups": 51,
+        "max_local_element_on_source_frames": 5.960463766996327e-8,
+        "multi_key_axis_points": 0,
+        "static_axes": 153
+      },
+      "local_samples": 17,
+      "local_max_element_error": 5.960463766996327e-8,
+      "local_max_rotation_error_deg": 5.2298126894211084e-8,
+      "invalid_files_rejected": 13,
+      "mesh_groups": [
+        {
+          "all": 464,
+          "inside": 464,
+          "mixed": 0,
+          "outside": 0
+        },
+        {
+          "all": 188,
+          "inside": 188,
+          "mixed": 0,
+          "outside": 0
+        }
+      ],
+      "raw_rust_loop": {
+        "samples": 5,
+        "error_m_by_skin": [
+          4.5599406073354864e-7,
+          4.1420561102485085e-7
+        ]
+      },
+      "reference_overlay": [
+        {
+          "name": "idle",
+          "sha256": "0087b53281829f773aac2cbb89fb39efb780b266b0402cd828dfa64636d1c680",
+          "duration_ticks": 118,
+          "samples": 15,
+          "max_error_m": [
+            1.1793270750069463e-8,
+            1.1703823691312475e-8
+          ],
+          "wrong_mask_max_delta_m": [
+            0.012684479270717905,
+            0.012590315800090781
+          ]
+        },
+        {
+          "name": "walk",
+          "sha256": "c66e4b91d803ed059945275a28b267773edef1277cf2abe10adbbb5ee5a798ac",
+          "duration_ticks": 58,
+          "samples": 15,
+          "max_error_m": [
+            1.1793270750069463e-8,
+            1.1703823691312475e-8
+          ],
+          "wrong_mask_max_delta_m": [
+            0.45786286062605835,
+            0.4616142904176375
+          ]
+        }
+      ]
+    }
+  ],
+  "independent_cpu": {
+    "python": "3.13.14",
+    "byte_identical_repeat": true,
+    "local_sample_step_ticks": 0.125,
+    "mesh_sample_step_ticks": 0.5,
+    "base_start_tick": 17,
+    "stop_test_ticks": 240.125,
+    "outside_and_mixed_other_contributions_unchanged": true,
+    "late_stop_restores_base": true,
+    "invalid_branch_lists_rejected": 6,
+    "anchors": 73,
+    "model_grid_cases": 36,
+    "model_special_cases": 29,
+    "full_weight_only": true,
+    "unity_crossfade_not_evaluated": true
+  },
+  "rust": {
+    "inputs": "16 unchanged CPU client modules with native-assets and native-engine from base, no window",
+    "all_channels_without_mask": true,
+    "first_and_10000th_seam_exact": true,
+    "recursive_mask_matches_source": true,
+    "install_gestures_rejected_all_three": "Gesture clip must play once",
+    "focused_tests": {
+      "client": {
+        "command": "./tools/dev.ps1 -Agent 2 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','animation_set::','character_cpu::bridge::tests::ground::','character_cpu::bridge::tests::clip::','character_cpu::bridge::tests::vector::','character_cpu::bridge::tests::rotation::','character_capture::world::gestures::tests::','character_capture::gesture_clock::tests::','character_capture::gesture_mask::tests::')",
+        "passed": 53,
+        "failed": 0,
+        "filtered": 415
+      },
+      "engine": {
+        "command": "./tools/dev.ps1 -Agent 2 -Jobs 2 -CargoArgs @('test','--locked','-p','native-engine','--lib','animation_clip::')",
+        "passed": 20,
+        "failed": 0,
+        "filtered": 170
+      }
+    }
+  },
+  "local_tool_sha256": {
+    "stage.py": "d55b4597d99f1b593a219ebdcc7f51679b5795b88d1e902a01a2aa03fc2822b7",
+    "rules.py": "b8afe6f7c28dd146da0b36317411fe04eb745ac28e407b63b635eb66e626b667",
+    "cpu/main.rs": "7acca7c6fedc2f7066b043b0f69753afdbe6d91cb74970b449d0955d3e23d4b7",
+    "verify.py": "399093c7f5bf93386297eb5ba36810194c06e2a16f8f5e59bf91c3d103a4c6e7",
+    "reference.py": "84848948c1dea2e68d96d71842386f347ff8652594bc1126563910853bbb0646"
+  },
+  "not_run_here": [
+    "integrated menu",
+    "GPU",
+    "Unity",
+    "multiplayer",
+    "user launch"
+  ]
+}

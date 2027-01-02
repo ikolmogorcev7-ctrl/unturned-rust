@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "SKINNED_UPDATE_V1",
+  "source_commit": "f8f40a0d9a7d1b44014d0dfd53082fe638f53117cbf8c51af3c9a0c17a2c639a",
+  "source_tree": "6a5be0ab5cb53ac05016e686c6573fc5eae548301840c04362274e79278c41d3",
+  "tested_commit": "9a190ac279b8fff734085a05ab018a23d789c99b25378a7b03b214d759748090",
+  "tested_tree": "0f997196e94c7a14cec515354e55ca2ca7bbf225ee6cfc29b14606b58378231e",
+  "tests": {
+    "workspace": {
+      "passed": 1459,
+      "unique_names": 1313,
+      "failed": 0,
+      "ignored": 60
+    },
+    "ownership_cases": 806,
+    "fmt": true,
+    "clippy_all_targets_deny_warnings": true,
+    "release_workspace": true,
+    "ignored_cli_capture_second_mesh": true
+  },
+  "semantics": {
+    "revision": "Local count of successful publications per rig instance, starting at one. CPU state only. It is not a displayed frame, a simulation tick or a clock.",
+    "selection": "Explicit nodes from pending pose, or explicit renderer matrices supplied by caller.",
+    "slot_ownership": "Caller pairs slot, geometry and generation. Binding identity and counts checked."
+  },
+  "cases": {
+    "reused_updates": 96,
+    "serial_parallel_bits_equal": true,
+    "subsequent_failure": "Invalid renderer node at revision 96. Overflow at the last vertex of the second mesh tested before and after the first successful publication.",
+    "recovery": "After a failed update the committed revision stays fixed, and the next output matches a fresh instance except for revision.",
+    "parent_and_child_motion": true
+  },
+  "memory": {
+    "extra_sampling_pose_logical_bytes": 0,
+    "selected_stack_indices": 2,
+    "heap_vertex_storage": "Visible plus scratch, reused. No new position buffer per sample."
+  },
+  "measurement": {
+    "profile": "release",
+    "meshes": 2,
+    "vertices": 514,
+    "warmup_per_mode": 256,
+    "updates_per_mode": 4096,
+    "observations": {
+      "serial": {
+        "median_ns": 2600,
+        "p99_ns": 2800
+      },
+      "rayon3": {
+        "median_ns": 4400,
+        "p99_ns": 5600
+      }
+    },
+    "limits": "CPU microbenchmark on synthetic data. Pool construction, asset I/O, presentation and GPU excluded. No performance threshold or crossover size inferred."
+  },
+  "synthetic_static_world": [
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "frames": 20,
+      "completed": 20,
+      "vertices": 48,
+      "extent": [
+        512,
+        384
+      ],
+      "index_uploads": 1,
+      "position_uploads": 20,
+      "swapchain_builds": 3,
+      "forced_recreate": true,
+      "world_checksum": "2375639644408031492",
+      "png": {
+        "bytes": 5016,
+        "sha256": "c36b4a08cc7cb9c340191e275337799d1db791872f307e5a6cca7d11b951e378",
+        "tint_candidates": 2467
+      },
+      "same_as_previous_static_marker_on_same_device": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    {
+      "gpu": "SwiftShader Device (Subzero)",
+      "frames": 20,
+      "completed": 20,
+      "vertices": 48,
+      "extent": [
+        512,
+        384
+      ],
+      "index_uploads": 1,
+      "position_uploads": 20,
+      "swapchain_builds": 3,
+      "forced_recreate": true,
+      "world_checksum": "2375639644408031492",
+      "png": {
+        "bytes": 5032,
+        "sha256": "2808097af97eac174963a46a85cec330bf096090f349730be47de18aac16184a",
+        "tint_candidates": 2467
+      },
+      "same_as_previous_static_marker_on_same_device": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    }
+  ],
+  "limits": [
+    "Static test marker and separate second mesh capture. No GPU recovery, continuous animation, automatic root selection, material selection or third-person controls inferred.",
+    "No change to the installed release or to the default desktop entrypoint."
+  ]
+}

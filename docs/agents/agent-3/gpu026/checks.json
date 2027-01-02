@@ -1,0 +1,512 @@
+{
+  "task": "GPU-026",
+  "base": "5c53570ee7c4f66682c62aa5e06a24c3c625c00f679e6b71966a22b7d257dd93",
+  "initial_clean_head": "5e42541d27e877e2ae824323b47eb92dea02b18b02d9c847956c62de0fb36bba",
+  "verified_source": "2107ee73c51ff91f23921922eabcd895103511173532bc76498ad5ce8be1a5aa",
+  "delivery_head_location": "draft PR metadata and local delivery receipt",
+  "base_ci": {
+    "pull_request": {
+      "run_id": 49154653694,
+      "success": 4
+    },
+    "push": {
+      "run_id": 49154648690,
+      "success": 3
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "fast_forward": "git merge --ff-only 5c53570ee7c4f66682c62aa5e06a24c3c625c00f679e6b71966a22b7d257dd93",
+    "targeted": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::character_framing::gpu_tests::pose_blend::','--','--nocapture')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "ownership_cases": "./tools/tests/check-ownership.Tests.ps1",
+    "scope": "./tools/check-ownership.ps1 -BaseRef 5c53570ee7c4f66682c62aa5e06a24c3c625c00f679e6b71966a22b7d257dd93 -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-026'",
+    "whitespace": "git diff --check 5c53570ee7c4f66682c62aa5e06a24c3c625c00f679e6b71966a22b7d257dd93 HEAD"
+  },
+  "source_git_blobs": [
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests.rs",
+      "git_blob": "b6e776aaf5df2d67c5f4209d3467735dbca3648080089ceb4239c403ce3f04f6"
+    },
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests/pose_blend.rs",
+      "git_blob": "6bf0d820a8fb7d82ea7535f8091d81d65333b123118157fca0b6c508703d793d"
+    },
+    {
+      "path": "crates/client/src/camera/character_framing/gpu_tests/pose_blend/reference.rs",
+      "git_blob": "1592872f23d0b0527ca866ba356c08904a34ef13978c420764200a179a60778a"
+    }
+  ],
+  "fixture": {
+    "clips": 2,
+    "channels_per_joint": [
+      "rx",
+      "ry",
+      "rz",
+      "tx",
+      "ty",
+      "tz"
+    ],
+    "sample_tick_for_each_clip": 2,
+    "weights": [
+      0,
+      0.25,
+      0.5,
+      0.75,
+      1
+    ],
+    "directions": [
+      "A to B",
+      "B to A"
+    ],
+    "joints": 2,
+    "vertices": 4,
+    "rigid_pair": [
+      0,
+      1
+    ],
+    "mixed_vertex": {
+      "index": 2,
+      "hip": 0.375,
+      "knee": 0.625
+    }
+  },
+  "reference": {
+    "precision": "f64",
+    "component_and_length_tolerance": 0.00003,
+    "rigid_length": 1.25,
+    "raw_endpoint_dot": [
+      0.4231648455409994,
+      -0.0036274425399136223
+    ],
+    "secondary_method": "Hamilton products with weighted-sine spherical interpolation",
+    "secondary_midpoint_world": [
+      [
+        2.24784154529,
+        -0.03695220008,
+        4.87328866461
+      ],
+      [
+        2.89031260225,
+        0.90827009422,
+        5.37953539826
+      ],
+      [
+        2.32851868764,
+        -0.02047145767,
+        4.04342336664
+      ],
+      [
+        2.99809547826,
+        -1.17715959674,
+        3.83104834748
+      ]
+    ]
+  },
+  "measurement_summary": {
+    "vertex_error": 9.199573884899337e-7,
+    "joint_error": 6.622393806665627e-7,
+    "length_error": 4.339525574437175e-7,
+    "reverse_error": 0,
+    "mutation_min": {
+      "reversed_axes": 1.127173818632492,
+      "euler_lerp": 1.1645205097191123,
+      "long_arc": 1.007382393941285,
+      "post_skin_lerp": 0.8987140313776742
+    }
+  },
+  "measurements": {
+    "poses": [
+      {
+        "from": 0,
+        "joint_error": 5.532369176108887e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.2499995660474426,
+        "to": 1,
+        "vertex_error": 4.09971454118363e-7,
+        "vertices": [
+          [
+            3.558818817138672,
+            -0.29260993003845215,
+            3.606330394744873
+          ],
+          [
+            2.678981304168701,
+            0.3740050792694092,
+            4.1928534507751465
+          ],
+          [
+            3.203051805496216,
+            -0.7844901084899902,
+            3.2460763454437256
+          ],
+          [
+            3.482396125793457,
+            -1.3379071950912476,
+            2.8491063117980957
+          ]
+        ],
+        "weight": 0
+      },
+      {
+        "from": 0,
+        "joint_error": 6.563089574029846e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.2499999354526363,
+        "to": 1,
+        "vertex_error": 2.6834881294846014e-7,
+        "vertices": [
+          [
+            3.0354413986206055,
+            -0.15737104415893555,
+            4.399837493896484
+          ],
+          [
+            2.7459375858306885,
+            1.0586228370666504,
+            4.393035888671875
+          ],
+          [
+            2.720179319381714,
+            -0.4557380676269531,
+            3.7503931522369385
+          ],
+          [
+            3.3398032188415527,
+            -1.2320306301116943,
+            3.3971407413482666
+          ]
+        ],
+        "weight": 0.25
+      },
+      {
+        "from": 0,
+        "joint_error": 5.581147775046702e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.249999824555413,
+        "to": 1,
+        "vertex_error": 2.2339156746653543e-7,
+        "vertices": [
+          [
+            2.2478413581848145,
+            -0.03695225715637207,
+            4.873288631439209
+          ],
+          [
+            2.890312433242798,
+            0.9082698822021484,
+            5.37953519821167
+          ],
+          [
+            2.3285186290740967,
+            -0.02047145366668701,
+            4.043423175811768
+          ],
+          [
+            2.9980955123901367,
+            -1.1771596670150757,
+            3.8310482501983643
+          ]
+        ],
+        "weight": 0.5
+      },
+      {
+        "from": 0,
+        "joint_error": 2.0402290079601926e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.2500003458903368,
+        "to": 1,
+        "vertex_error": 4.3894483248152483e-7,
+        "vertices": [
+          [
+            1.3884170055389404,
+            0.17643189430236816,
+            4.950373649597168
+          ],
+          [
+            1.844909906387329,
+            0.001333475112915039,
+            6.1007890701293945
+          ],
+          [
+            2.040139675140381,
+            0.3332357406616211,
+            4.392437934875488
+          ],
+          [
+            2.5348567962646484,
+            -1.112239956855774,
+            4.0639519691467285
+          ]
+        ],
+        "weight": 0.75
+      },
+      {
+        "from": 0,
+        "joint_error": 6.622393806665627e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.2499996567077216,
+        "to": 1,
+        "vertex_error": 9.199573884899337e-7,
+        "vertices": [
+          [
+            0.6705162525177002,
+            0.5602388381958008,
+            4.680635452270508
+          ],
+          [
+            0.22544646263122559,
+            -0.4823799133300781,
+            5.2072834968566895
+          ],
+          [
+            1.592667579650879,
+            0.4773068428039551,
+            4.694619655609131
+          ],
+          [
+            2.0656981468200684,
+            -0.9793606996536255,
+            4.0718674659729
+          ]
+        ],
+        "weight": 1
+      },
+      {
+        "from": 1,
+        "joint_error": 6.622393806665627e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.2499996567077216,
+        "to": 0,
+        "vertex_error": 9.199573884899337e-7,
+        "vertices": [
+          [
+            0.6705162525177002,
+            0.5602388381958008,
+            4.680635452270508
+          ],
+          [
+            0.22544646263122559,
+            -0.4823799133300781,
+            5.2072834968566895
+          ],
+          [
+            1.592667579650879,
+            0.4773068428039551,
+            4.694619655609131
+          ],
+          [
+            2.0656981468200684,
+            -0.9793606996536255,
+            4.0718674659729
+          ]
+        ],
+        "weight": 0
+      },
+      {
+        "from": 1,
+        "joint_error": 2.0402290035193005e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.2500003458903368,
+        "to": 0,
+        "vertex_error": 4.3894483248152483e-7,
+        "vertices": [
+          [
+            1.3884170055389404,
+            0.17643189430236816,
+            4.950373649597168
+          ],
+          [
+            1.844909906387329,
+            0.001333475112915039,
+            6.1007890701293945
+          ],
+          [
+            2.040139675140381,
+            0.3332357406616211,
+            4.392437934875488
+          ],
+          [
+            2.5348567962646484,
+            -1.112239956855774,
+            4.0639519691467285
+          ]
+        ],
+        "weight": 0.25
+      },
+      {
+        "from": 1,
+        "joint_error": 5.581147775046702e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.249999824555413,
+        "to": 0,
+        "vertex_error": 2.2339156746653543e-7,
+        "vertices": [
+          [
+            2.2478413581848145,
+            -0.03695225715637207,
+            4.873288631439209
+          ],
+          [
+            2.890312433242798,
+            0.9082698822021484,
+            5.37953519821167
+          ],
+          [
+            2.3285186290740967,
+            -0.02047145366668701,
+            4.043423175811768
+          ],
+          [
+            2.9980955123901367,
+            -1.1771596670150757,
+            3.8310482501983643
+          ]
+        ],
+        "weight": 0.5
+      },
+      {
+        "from": 1,
+        "joint_error": 6.563089556266277e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.2499999354526363,
+        "to": 0,
+        "vertex_error": 2.6834881294846014e-7,
+        "vertices": [
+          [
+            3.0354413986206055,
+            -0.15737104415893555,
+            4.399837493896484
+          ],
+          [
+            2.7459375858306885,
+            1.0586228370666504,
+            4.393035888671875
+          ],
+          [
+            2.720179319381714,
+            -0.4557380676269531,
+            3.7503931522369385
+          ],
+          [
+            3.3398032188415527,
+            -1.2320306301116943,
+            3.3971407413482666
+          ]
+        ],
+        "weight": 0.75
+      },
+      {
+        "from": 1,
+        "joint_error": 5.532369167227102e-7,
+        "reverse_error": 0,
+        "rigid_length": 1.2499995660474426,
+        "to": 0,
+        "vertex_error": 4.09971454118363e-7,
+        "vertices": [
+          [
+            3.558818817138672,
+            -0.29260993003845215,
+            3.606330394744873
+          ],
+          [
+            2.678981304168701,
+            0.3740050792694092,
+            4.1928534507751465
+          ],
+          [
+            3.203051805496216,
+            -0.7844901084899902,
+            3.2460763454437256
+          ],
+          [
+            3.482396125793457,
+            -1.3379071950912476,
+            2.8491063117980957
+          ]
+        ],
+        "weight": 1
+      }
+    ],
+    "mutants": [
+      {
+        "euler_lerp": 1.1645205097191123,
+        "long_arc": 1.3171942170921005,
+        "post_skin_lerp": 0.8987140313776742,
+        "post_skin_rigid_length": 0.989245906956713,
+        "reversed_axes": 1.127173818632492,
+        "weight": 0.25
+      },
+      {
+        "euler_lerp": 1.635064365729008,
+        "long_arc": 1.7213368359167167,
+        "post_skin_lerp": 1.438098718851633,
+        "post_skin_rigid_length": 0.8854247673534923,
+        "reversed_axes": 2.205366364195516,
+        "weight": 0.5
+      },
+      {
+        "euler_lerp": 1.5057685550970845,
+        "long_arc": 1.007382393941285,
+        "post_skin_lerp": 1.1471126458482583,
+        "post_skin_rigid_length": 0.9892459642353479,
+        "reversed_axes": 2.9812209474272287,
+        "weight": 0.75
+      }
+    ]
+  },
+  "local": {
+    "targeted": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ownership_suite": {
+      "passed": 900
+    },
+    "gpu_lock": "not requested",
+    "outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu026",
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "workspace": {
+      "groups": 39,
+      "passed": 1564,
+      "failed": 0,
+      "ignored": 69
+    },
+    "release": "PASS",
+    "logs": [
+      {
+        "name": "fmt.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "clippy.log",
+        "sha256": "39e139a8eeb20b70fbec127f37bd18aa68571da66e82464d60092ea98697ccf5"
+      },
+      {
+        "name": "workspace.log",
+        "sha256": "98acc2a0d69cf162de24f24a7bd3c63ac9036ec253d567f37af12e6d1474c2ea"
+      },
+      {
+        "name": "release.log",
+        "sha256": "84f539a9a5d037d69a1f2e3b90d63f6cb5d6ac562e29b5b1a51b50664f213957"
+      },
+      {
+        "name": "targeted.log",
+        "sha256": "398d78bbae0132a3104c3b5fd1c888abfd4965a63205fb5c230e9d1511f48066"
+      },
+      {
+        "name": "ownership-cases.log",
+        "sha256": "fa9fc8d11b8e338b3cab4bc242794e5875304f78df6fc584c08092f435fb8d11"
+      }
+    ]
+  },
+  "not_run": [
+    "Vulkan, GPU verification or windows locally; assignment is CPU-only",
+    "XYZW input, nonunit scale, original assets or gameplay"
+  ]
+}

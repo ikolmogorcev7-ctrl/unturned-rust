@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "source": "200403bce28fe7d54537a7196ceb22686bc2098d1705d0443b8ff5781366b44a",
+  "tree": "8e857591dedffcc9f21250e8f90125407503ed2e8495a5850fce927c4b409ecb",
+  "base": "ebe1f5ee114f929640ddd03dc23c6996478f37b5bead97937c7c2fa3e5b2b041",
+  "test_commands": [
+    {
+      "command": "test --locked -p native-engine --lib motion_audio::tests::",
+      "passed": 11
+    },
+    {
+      "command": "test --locked -p native-client --bin native-client -- character_cpu::bridge::clip::walk::steps:: character_cpu::bridge::tests::locomotion:: character_capture::world:: audio::route::tests::",
+      "passed": 20
+    },
+    {
+      "command": "test --locked -p native-client --test character_cpu_cli -- preview_descriptor_ world_requires_ capture_requires_ character_cache_conflicts_directly_with_each_existing_runtime_option",
+      "passed": 6
+    },
+    {
+      "command": "clippy --locked -p native-client --bin native-client --tests -- -D warnings"
+    },
+    {
+      "command": "build --locked --release -p native-client --bin native-client"
+    }
+  ],
+  "runs": [
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        3440,
+        1440
+      ],
+      "live": true,
+      "frames": 18,
+      "ticks": 18,
+      "step_sync": "footstep_requests",
+      "walk_time": 20.0,
+      "weight": 1.0,
+      "audio": {
+        "due_checks": 1,
+        "footstep_requests": 1,
+        "landing_requests": 0,
+        "logically_handled": 0
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        1280,
+        720
+      ],
+      "live": true,
+      "frames": 27,
+      "ticks": 27,
+      "step_sync": "footstep_requests",
+      "walk_time": 18.88888931274414,
+      "weight": 1.0,
+      "audio": {
+        "due_checks": 0,
+        "footstep_requests": 0,
+        "landing_requests": 1,
+        "logically_handled": 1
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "surface": {
+        "Tile_Static": 18
+      },
+      "scheduled": 1,
+      "mixer_completed": 0,
+      "non_silent_frames": 6240,
+      "backend_errors": 0,
+      "xruns": 0
+    },
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        1280,
+        720
+      ],
+      "live": true,
+      "frames": 28,
+      "ticks": 28,
+      "step_sync": "footstep_requests",
+      "walk_time": 20.0,
+      "weight": 1.0,
+      "audio": {
+        "due_checks": 1,
+        "footstep_requests": 1,
+        "landing_requests": 1,
+        "logically_handled": 2
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "surface": {
+        "Tile_Static": 19
+      },
+      "scheduled": 2,
+      "mixer_completed": 0,
+      "non_silent_frames": 6720,
+      "backend_errors": 0,
+      "xruns": 0
+    },
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        1280,
+        720
+      ],
+      "live": true,
+      "frames": 460,
+      "ticks": 137,
+      "step_sync": "footstep_requests",
+      "walk_time": null,
+      "weight": 0.0,
+      "audio": {
+        "due_checks": 6,
+        "footstep_requests": 2,
+        "landing_requests": 2,
+        "logically_handled": 4
+      },
+      "interpolation": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "surface": {
+        "Tile_Static": 98
+      },
+      "scheduled": 4,
+      "mixer_completed": 4,
+      "non_silent_frames": 55976,
+      "backend_errors": 0,
+      "xruns": 0
+    },
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        512,
+        384
+      ],
+      "live": false,
+      "frames": 12,
+      "ticks": 12,
+      "step_sync": null,
+      "walk_time": 12.0,
+      "weight": 0.800000011920929,
+      "audio": {
+        "due_checks": 0,
+        "footstep_requests": 0,
+        "landing_requests": 0,
+        "logically_handled": 0
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "identical_to_int027": "9376d00935a773d3a620e8863c1598e52865994282efb78d73bdba5d7238186b"
+    },
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        960,
+        540
+      ],
+      "live": false,
+      "frames": 2,
+      "ticks": 2,
+      "step_sync": "footstep_requests",
+      "walk_time": null,
+      "weight": 0.0,
+      "audio": {
+        "due_checks": 0,
+        "footstep_requests": 0,
+        "landing_requests": 0,
+        "logically_handled": 0
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    }
+  ],
+  "scope": "Authored walker, fixed observer, scripted input. One loop for both speeds. No hardware latency, foot locking, original gait or manual control claim."
+}

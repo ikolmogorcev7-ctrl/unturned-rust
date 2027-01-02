@@ -1,0 +1,202 @@
+{
+  "task": "CONTENT-055",
+  "base": "8b4b1933aad92a9e46f9385d02cb8d40552ab0cf20c0704a013b9406dcf888b5",
+  "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "settings": {
+    "skills": 0,
+    "mode": "normal",
+    "locale": "English",
+    "live_verified": false
+  },
+  "validation": {
+    "bytes": 3587402,
+    "cases": {
+      "aid": 848,
+      "boundary": 291,
+      "explosion_samples": 48,
+      "repair": 96,
+      "use": 2806
+    },
+    "clocks": {
+      "combined": 6,
+      "vision": 48,
+      "warmth": 36
+    },
+    "corrections": [
+      1510
+    ],
+    "negative": [
+      "bad_quality",
+      "bad_id",
+      "heat_scaled",
+      "vision_sum",
+      "no_infection",
+      "early_spend",
+      "dead_spend",
+      "veto_rollback",
+      "lost_reward",
+      "wrong_dish",
+      "free_before_grant",
+      "flag_increment",
+      "blast_before_remove",
+      "unsafe_start",
+      "aid_disabled",
+      "miss",
+      "solid_ack",
+      "server_occlusion",
+      "late_raycast",
+      "stale_target",
+      "round_one",
+      "overpay",
+      "rep_missing",
+      "double",
+      "aid_veto",
+      "wrong_clip_time",
+      "vision_clock",
+      "heat_clock"
+    ],
+    "scope": {
+      "cards": 660,
+      "clips": 33,
+      "focus": 41,
+      "groups": {
+        "aid": 15,
+        "explosion": 1,
+        "oxygen": 3,
+        "pure_infection": 1,
+        "reward": 9,
+        "vision": 12,
+        "warmth": 4
+      },
+      "hud_icons": 9,
+      "ordinary_no_refill": 165,
+      "sdk_files": 42,
+      "sounds": 24
+    },
+    "sha256": "713b314a60e4da0e29de1f350cb3dc07c0161ae038ad8cf2650ff2e8270f6a8b"
+  },
+  "local_files": {
+    "audit.json": {
+      "bytes": 1205,
+      "sha256": "07b2d5821ec2455eed593395743b067b61a80cfd02346820561395d270ab18c5"
+    },
+    "effects.json": {
+      "bytes": 3587402,
+      "sha256": "713b314a60e4da0e29de1f350cb3dc07c0161ae038ad8cf2650ff2e8270f6a8b"
+    },
+    "repeat.json": {
+      "bytes": 3587402,
+      "sha256": "713b314a60e4da0e29de1f350cb3dc07c0161ae038ad8cf2650ff2e8270f6a8b"
+    }
+  },
+  "local_tools": {
+    "audit.py": "81f8b886c547f3b0451f06fff5b50d85cf92d42151b869632d5e1dfade1c072e",
+    "build.py": "95827d1d7535064159004628767497071775e867528c9be71f26443c2af04472",
+    "run.ps1": "e5028f465890b1c9ec4d6006fab39d8a4b3fda395ad34988fae57a783d836818"
+  },
+  "groups": {
+    "aid": [
+      15,
+      95,
+      96,
+      269,
+      387,
+      388,
+      389,
+      390,
+      391,
+      392,
+      393,
+      394,
+      395,
+      403,
+      404
+    ],
+    "explosion": [
+      1510
+    ],
+    "oxygen": [
+      571,
+      572,
+      573
+    ],
+    "pure_infection": [
+      75
+    ],
+    "reward": [
+      1706,
+      1931,
+      1938,
+      1942,
+      1943,
+      1946,
+      1974,
+      1975,
+      1978
+    ],
+    "vision": [
+      70,
+      115,
+      270,
+      271,
+      272,
+      273,
+      274,
+      275,
+      400,
+      571,
+      1080,
+      1934
+    ],
+    "warmth": [
+      1129,
+      1931,
+      1938,
+      1978
+    ]
+  },
+  "repair": [
+    14,
+    80,
+    91,
+    92,
+    93,
+    94,
+    462,
+    463,
+    465,
+    472,
+    473,
+    1159
+  ],
+  "aid_ticks": {
+    "78": [
+      15,
+      95,
+      96,
+      269,
+      387,
+      388,
+      393,
+      394,
+      395,
+      403
+    ],
+    "98": [
+      389,
+      390,
+      391,
+      392,
+      404
+    ]
+  },
+  "repeat_byte_identical": true,
+  "live_pending": [
+    "host pause and recovery",
+    "temperature in snow",
+    "random vision, input and reverb",
+    "receiver state, death and prediction on two clients",
+    "reward placement during consumption",
+    "effect and UI rendering"
+  ]
+}

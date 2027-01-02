@@ -1,0 +1,113 @@
+{
+  "task": "CONTENT-044",
+  "local_preparation_base": "d171f2696cf359511e5a87dd14ea73260f47885490678c0d0039a1e560e4daa2",
+  "base": "276d39b3a95fc5028c9ce2dc1a229fa8dc6a58fc06e44424db3b062b62dae73f",
+  "previous_head": "2b5ba282a0ec41acc353dea9a6a8859dfb9cdab44800413b0d9c551eb546b74c",
+  "common_crates_tree": "d897c452ffecbb1dedb732ab9317232f497dae8993a6413c069e85ee54a8d0c0",
+  "source": {
+    "sdk_pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "verified_files": 22,
+    "input_bytes": 2772738,
+    "verified_by": "Git blob at pinned SDK and SHA-256 on supplied files. Matching ordered GUID and fileID connections on three player prefabs.",
+    "base_clips": 28,
+    "excluded_existing": 16,
+    "new": 12,
+    "source_fps": 30,
+    "scalar_source_keys": 7427,
+    "asset_bytes_committed": false
+  },
+  "format": {
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "schema": 3,
+    "hz": 60,
+    "bytes_limit_per_clip": 65536,
+    "bytes_all_clips": 385389,
+    "largest_bytes": 65233,
+    "max_keys_per_track": 120,
+    "total_grouped_keys": 3536,
+    "tracks_per_clip": {
+      "rotation_xyzw": 17,
+      "translation_xyz": 17,
+      "scale_xyz": 17
+    },
+    "roots": "Rig-specific recursive branches. Empty list denotes base cycle, never an empty overlay mask.",
+    "inventory": {
+      "original_bytes": 101922,
+      "compact_bytes": 65233,
+      "key_times_preserved": 713,
+      "max_value_error_before_f32": 2e-06,
+      "max_vector_error_before_f32": 1e-07,
+      "slope_rule": "Absolute component rounding error <= 4e-5 / adjacent interval in ticks, 2 ticks at unpaired outer edge. Relative to initial serialization. No removed keys."
+    },
+    "end_corrections": {
+      "swim_idle": {
+        "T": 4.0205124e-08,
+        "R": 2.268351649999999e-06,
+        "S": 0.0
+      },
+      "reclined": {
+        "T": 0.0,
+        "R": 2.2011351800271806e-07,
+        "S": 0.0
+      }
+    }
+  },
+  "clip_columns": ["id", "source", "playback", "ticks", "fade_ticks", "roots", "selected_targets_count", "keys", "bytes", "sha256"],
+  "clips": [
+    ["pickup", "Gesture_Pickup", "once", 28, 0, [13], 4, 169, 17031, "a247e2093805ecd846deac42fb1d4ebcc4576ae76e8de2c505f4b3b986d5ba10"],
+    ["inventory", "Gesture_Inventory", "loop", 238, 15, [12, 13, 14], 9, 713, 65233, "ef51e8e0951ccbb4baaaa57ff477b23b9433466cc2559673da1e643b7c95dcd7"],
+    ["arrest", "Gesture_Arrest", "loop", 118, 15, [12, 13], 8, 216, 24278, "2c4a7f312ca5cec784cc1343ebde05be32261384a78797406d81696e0a7fd4c3"],
+    ["punch_left", "Punch_Left", "once", 38, 0, [12], 4, 219, 21878, "0e3954faea06bfae4de6582efc2166d4f6e116982feb8de3445038b7d2f34f35"],
+    ["punch_right", "Punch_Right", "once", 38, 0, [13], 4, 209, 20241, "d3ba580e18c770ba7fd9501b91388cd62471df0677c4ae0ffeb4c50eb7943922"],
+    ["swim_idle", "Idle_Swim", "loop", 118, 15, [], 17, 446, 52227, "c6dfe68f7fda37ff9ce7853b73c25a17e254f1badf3f71e5e78116e6b9d20dc2"],
+    ["swim_move", "Move_Swim", "loop", 58, 15, [], 17, 416, 49736, "252111d2b632ace7908f7b2bf7a2c2b397b2d3ffe56e35494b3da7a82f1e689f"],
+    ["sit", "Idle_Sit", "loop", 118, 15, [], 17, 216, 24382, "bc2952d0f13602cf9fb73b36ecf4a15360280c672b7fb18473b5e60a25eb2dfd"],
+    ["drive", "Idle_Drive", "loop", 118, 15, [], 17, 217, 24583, "8d8ed3cd763c1b38424ce356be1ca6ff72fd0550893ee9c461bbe2f2fdf5b23e"],
+    ["zip", "Idle_Zip", "loop", 118, 15, [], 17, 218, 25137, "80533c0d3dc25bbac2316f1ea11f50c1ada54bb1d95b4b02a9f0ed09ca9e94ca"],
+    ["reclined", "Idle_Reclined", "loop", 118, 15, [], 17, 218, 24903, "d33ef918f54d7ae364a7ad9fa52a3a9e6cdc1e5c61cd33cf2dce243a528aa244"],
+    ["bicycle", "Idle_Bicycle", "loop", 78, 15, [], 17, 279, 35760, "7b56e3d4d19a1ef586ad947f0b2736f0f9ab3254b3596311b1a2e2b8cf0a62d8"]
+  ],
+  "checks": {
+    "python": "3.13.14",
+    "standalone_rust_client_modules": 19,
+    "mesh_vertices": [464, 188],
+    "sampling": "Direct FBX XYZ Euler matrices vs decoded native locals every 1/8 tick and Rust skinning every 1/2 tick through endpoint, plus masked layer at full weight over fixed idle.",
+    "local_times": 9500,
+    "max_abs_local_matrix_element": 1.9355508533644428e-05,
+    "max_angle_deg": 0.001152052617390521,
+    "native_full_times_per_mesh": 2384,
+    "native_masked_times_per_mesh": 865,
+    "vertex_comparisons": 2118348,
+    "max_full_position_error_m": [2.0357369725280056e-05, 2.045169120915107e-05],
+    "max_masked_position_error_m": [2.0441749896030674e-05, 2.0431754217391234e-05],
+    "loop_count": 9,
+    "late_cycle_index": 10000,
+    "synthetic_rejections": 132,
+    "negative_kind": "11 per clip in diagnostic validator: generation, schema, duration, mode, root, duplicate, vector kind, rotation value, derivative, scale and size. Distinct from Rust loader tests.",
+    "rust_rejections": ["cache generation", "clip hash", "root, duplicate, overlapping or out-of-range branches", "opposite playback and empty masks", "past once end", "set hash", "duplicate ID", "hold in actions", "unknown swim role", "33 overlays", "unknown speed field"],
+    "fragment": "3 actions loaded with an isolated single-cycle fixture and checked on both meshes, no client profile publication. Paths switched to the validated source folder after checking generated names.",
+    "identical_export_second_pass": true
+  },
+  "local_hashes": {
+    "SHA256SUMS": "c1fa212fd2ced5d550c682c317e39aa17cd910f32aee6175f3b81a7539ecf15b",
+    "catalog.json": "409f9653d9ea2f1f6063d0a59cfe4a38b530ed1505175b759cb1c7aef54ad838",
+    "actions.partial.json": "e26d4777bcec551157be6575159e27ade895a7f1cf8de4a4ded90c3cdc8babbb",
+    "README.md": "6744eb6ab4f8b466efac753092db8b4e71ef518abd0663d390167fb323f8dcf8",
+    "check.py": "f4216e3a287b182b46f2a36d480101c48a8fd03eee765f741c6a8eff8ad72163"
+  },
+  "diagnostic_hashes": {
+    "proof.json": "2802d256d36f1bc1f71d627b9add1e0a0c4e82e77faf504e688135ae1714ddd4",
+    "cpu-proof.json": "a2318fa82c1436e8d468882dff24251f3433ca7677650c55c34be07cc87f2fe0",
+    "prepare.py": "95bbb7a651655cab4afdefe3770d324ab8fe8df4859cd679529ffe9e6f5cdfb0",
+    "curves.py": "d6dd740ecffc938f57d41ddb3df42e131680e835e6a0f13091a1254b3b03681b",
+    "compact.py": "fdc708a2aec1c4d21fb2f11acb43f62732654d96c3d6dae5f66c1a0ddfdb0783",
+    "export.py": "ebb0e00f858c2de4d2e82c47170f1c8a8d32c276954f61a838be92ae2c020048",
+    "reference.py": "8f0c265f580b8a5e325c41a4bfe65d2fbbafc006f96d8732e6b3970cc3675f4a",
+    "stage.py": "c9846fdd772bbc51e23c10d84ed84e32c165a05b28747185e1f4332b6b3aaaac",
+    "cpu/main.rs": "77b5c7d434a8fcf9de5d6ac21e4aef3b8d7c8011b9afa41cbdbb27607adf7628",
+    "fixtures.py": "6f095830c13842b357ef02e900b8062189474874acf2b239b5bc549700d2d8b2",
+    "cpu/set.rs": "96be60de3a5b56af19bb24cf005cd03a8cbb1a09690102dc8e481fe2281110b9",
+    "catalog.py": "72e87c147cd5c75d423620524269a2bba48ab226437e94967ce6b632a1b62773"
+  },
+  "limits": ["Three once actions fit V1. Inventory and arrest need explicit ownership and stop rules outside the menu.", "Seven base cycles need state selection. Bicycle requires a signed speed policy.", "No item clips, game integration, GPU, camera, network, live timing or Unity comparison. Other rigs and first-person view need separate validation."]
+}

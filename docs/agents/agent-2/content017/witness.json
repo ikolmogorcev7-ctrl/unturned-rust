@@ -1,0 +1,221 @@
+{
+  "task": "CONTENT-017",
+  "source": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "path": "Assets/Resources/Characters/Player_Client.prefab",
+    "blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+    "bytes": 49107,
+    "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+  },
+  "method": "Local Git ls-tree, cat-file size and SHA-256 before authored prefab graph traversal",
+  "evidence": {
+    "hierarchy": {
+      "player": {
+        "name": "Player_Client",
+        "gameObject": {
+          "classID": "1",
+          "fileID": "100000",
+          "lines": [
+            3,
+            35
+          ]
+        },
+        "active": "1",
+        "transform": {
+          "classID": "4",
+          "fileID": "400000",
+          "lines": [
+            36,
+            52
+          ]
+        },
+        "father": "0",
+        "rootOrder": "0",
+        "children": [
+          "400040",
+          "400096"
+        ]
+      },
+      "third": {
+        "name": "Third",
+        "gameObject": {
+          "classID": "1",
+          "fileID": "100040",
+          "lines": [
+            1194,
+            1213
+          ]
+        },
+        "active": "0",
+        "transform": {
+          "classID": "4",
+          "fileID": "400040",
+          "lines": [
+            1214,
+            1231
+          ]
+        },
+        "father": "400000",
+        "rootOrder": "0",
+        "children": [
+          "400082",
+          "400036",
+          "400038"
+        ]
+      },
+      "skeleton": {
+        "name": "Skeleton",
+        "gameObject": {
+          "classID": "1",
+          "fileID": "100036",
+          "lines": [
+            1059,
+            1074
+          ]
+        },
+        "active": "0",
+        "transform": {
+          "classID": "4",
+          "fileID": "400036",
+          "lines": [
+            1075,
+            1092
+          ]
+        },
+        "father": "400040",
+        "rootOrder": "1",
+        "children": [
+          "400024",
+          "400026",
+          "400034"
+        ]
+      }
+    },
+    "group": {
+      "classID": "205",
+      "fileID": "20500000",
+      "lines": [
+        1310,
+        1332
+      ],
+      "owner": "100040",
+      "serializedVersion": "2",
+      "enabled": "1",
+      "localReferencePoint": {
+        "x": "0",
+        "y": "0.00000023841858",
+        "z": "-0.98500085"
+      },
+      "size": "3.0000048",
+      "fadeMode": "0",
+      "animateCrossFading": "0",
+      "lastLODIsBillboard": "0"
+    },
+    "levels": [
+      {
+        "level": 0,
+        "lines": [
+          1324,
+          1327
+        ],
+        "screenRelativeHeight": "0.29770532",
+        "fadeTransitionWidth": "NaN",
+        "model": {
+          "name": "Model_0",
+          "gameObject": {
+            "classID": "1",
+            "fileID": "100082",
+            "lines": [
+              1333,
+              1349
+            ]
+          },
+          "active": "1",
+          "transform": {
+            "classID": "4",
+            "fileID": "400082",
+            "lines": [
+              1350,
+              1364
+            ]
+          },
+          "father": "400040",
+          "rootOrder": "0",
+          "children": []
+        },
+        "renderer": {
+          "classID": "137",
+          "fileID": "13700004",
+          "lines": [
+            1365,
+            1433
+          ],
+          "owner": "100082",
+          "enabled": "0"
+        },
+        "mesh": {
+          "fileID": "4300004",
+          "guid": "246679131013f5246a6f32551d4f4b94",
+          "type": "3",
+          "line": 1410
+        }
+      },
+      {
+        "level": 1,
+        "lines": [
+          1328,
+          1331
+        ],
+        "screenRelativeHeight": "0",
+        "fadeTransitionWidth": "NaN",
+        "model": {
+          "name": "Model_1",
+          "gameObject": {
+            "classID": "1",
+            "fileID": "100038",
+            "lines": [
+              1093,
+              1109
+            ]
+          },
+          "active": "1",
+          "transform": {
+            "classID": "4",
+            "fileID": "400038",
+            "lines": [
+              1110,
+              1124
+            ]
+          },
+          "father": "400040",
+          "rootOrder": "2",
+          "children": []
+        },
+        "renderer": {
+          "classID": "137",
+          "fileID": "13700000",
+          "lines": [
+            1125,
+            1193
+          ],
+          "owner": "100038",
+          "enabled": "0"
+        },
+        "mesh": {
+          "fileID": "4300004",
+          "guid": "c6470f913a4209046bf90adeda681408",
+          "type": "3",
+          "line": 1170
+        }
+      }
+    ]
+  },
+  "unknown": [
+    "Installed bundle object identities",
+    "LOD threshold equality",
+    "Camera and quality bias",
+    "Culling and selected live LOD",
+    "Runtime mesh replacement",
+    "Renderer frame and deformation"
+  ]
+}

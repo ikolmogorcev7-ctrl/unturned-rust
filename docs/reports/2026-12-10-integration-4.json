@@ -1,0 +1,178 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "INT-004",
+  "implementation_commit": "50dc44deeafa96a3a01cde35046fa0ab46509d4064b12023bea8d5aaabfe7b26",
+  "tree": "83682d5da6df8adc8b22a60e288fee8953683332a6e5b9c4a12aac29cf868717",
+  "premerge_candidate_matches_github_merge_tree": true,
+  "independent_receipt_review": "no blocking discrepancies; exact log hashes/counts, source reports and preserved artifacts checked read-only",
+  "coordination_commit": "0627d735f5f76a083580584b5d2294db0926fb2185221a47cd6909ff10de7552",
+  "coordination_delta_from_implementation": "documentation, preserved dependency notice, ownership policy and policy regression tests only; no Rust source/build/lock/CI changes",
+  "accepted_prs": [
+    {
+      "pr": 8,
+      "task": "GPU-004",
+      "head": "a22ce4adc1c23d5d5266cb9877ebafb41250daa4ee28bea6b92253042890f60a",
+      "merge": "884d66b28093d60312722029bb723b9c75e53015964bbb8b511444fb6c98bed8",
+      "worker_ci": 48508338275,
+      "worker_jobs": "4/4 success",
+      "independent_review": "no blocking findings; production synthetic calibration, original shader parity excluded"
+    },
+    {
+      "pr": 9,
+      "task": "CONTENT-004",
+      "head": "1b8c15f2487a7bb657bd3121dcf476ff49e72185a4287ab8be3eba727da7a999",
+      "merge": "50dc44deeafa96a3a01cde35046fa0ab46509d4064b12023bea8d5aaabfe7b26",
+      "worker_ci": 48512478406,
+      "worker_jobs": "4/4 success",
+      "independent_review": "no blocking findings; bounded native decode audit, runtime playback excluded"
+    }
+  ],
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "release_workspace": "pass",
+    "ordinary_test_invocations": 477,
+    "repeated_module_tests": 40,
+    "independent_gpu_test_functions": 9,
+    "additional_isolated_gpu_child_invocations": 2,
+    "additional_ignored_cpu_geometry_profile": "pass; not accepted as a performance baseline; preparation_profile filter did not exclude benchmark_geometry_cache",
+    "gpu_top_level_test_invocations_including_cpu_profile": 10,
+    "ownership_policy_cases": 33,
+    "no_default_library_repeated": false,
+    "no_default_reason": "all new assets production modules are import-bundles gated; existing 85-test no-default library previously validated; no shared cache Rust change"
+  },
+  "gpu": {
+    "material_phases": 4,
+    "material_samples": 80,
+    "material_draws": 24,
+    "target": "B8G8R8A8_SRGB",
+    "rgb_tolerance_lsb": 2,
+    "alpha_tolerance_lsb": 1,
+    "texture_resources": 2,
+    "texture_array_layers": [
+      2,
+      2
+    ],
+    "logical_texture_bytes": 80,
+    "vertex_bytes": 1920,
+    "index_bytes": 576,
+    "geometry_uploads": 1,
+    "texture_transfers_per_resource": 1,
+    "generations_unchanged_after_repeated_recreate_resize": true,
+    "validation_errors": 0,
+    "encoding_probe_phases": 12,
+    "encoding_probe_layer_samples": 24,
+    "legacy_culling_rgba_comparisons": 16,
+    "legacy_comparisons_passed": true,
+    "scope": "synthetic native template version1, not source Standard shader/lighting parity; no FPS or VRAM improvement claimed"
+  },
+  "original_audio": {
+    "strict": "pass",
+    "source_version": "installed-version-unverified",
+    "sources": 27,
+    "surfaces": 24,
+    "bindings": 72,
+    "definitions": 29,
+    "clips": 367,
+    "movement_clips": 366,
+    "related_effects": 1,
+    "blockers": 0,
+    "sources_verified_unchanged": true,
+    "report_bytes": 877208,
+    "report_sha256": "d68d73e5978556ac7cddf19cb9ba437c18e11f2bade70a386ba98b299a0708c6",
+    "report_byte_identical_to_two_worker_runs": true,
+    "decode_attempts": 1,
+    "decoded_clip_name": "footstep_grass_walk_06",
+    "sample_rate": 48000,
+    "channels": 1,
+    "frames": 12078,
+    "duration_seconds": 0.251625,
+    "pcm_format": "signed_pcm16_le",
+    "pcm_bytes": 24156,
+    "pcm_sha256": "9d4c3be6eb232c31e9b76b368491ba98b573c6d16a69b3c8d5b61f71d805a7f0",
+    "finite_samples": true,
+    "full_catalogue_decoded": false,
+    "gameplay_playback_connected": false
+  },
+  "original_tutorial": {
+    "scenario": "release client, --frames 3 --player-smoke --workers 2 --width 640 --height 360 --validation; capture first presented frame",
+    "png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "byte_identical_to_accepted_gpu_003_and_gpu_004_baseline": true,
+    "validation_errors": 0,
+    "static_vertices": 98658,
+    "static_uploads": 1,
+    "dynamic_uploads": 0,
+    "texture_side": 512,
+    "texture_layers": 7,
+    "mip_levels": 10,
+    "logical_texture_bytes": 9786700,
+    "anisotropy": 8
+  },
+  "ci": {
+    "run_id": 48519087375,
+    "event": "push",
+    "head_sha": "0627d735f5f76a083580584b5d2294db0926fb2185221a47cd6909ff10de7552",
+    "status": "success",
+    "jobs": [
+      {
+        "id": 149057902762,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 149057903180,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 149057903365,
+        "name": "Rust / ubuntu-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 149057905199,
+        "name": "Task and path ownership",
+        "conclusion": "skipped"
+      }
+    ],
+    "ownership_skip_reason": "PR-only job; exact worker-head jobs passed4/4 each,33 policy regressions passed locally and in ordinary CI jobs"
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_log_sha256": {
+    "int-004-tests.log": "86632ce748b4b593aa9ce07210911c7205b938b9b48b9392f9179aa1af7800f1",
+    "int-004-clippy.log": "bf400494f616d7593c6eaa7ecaeb057c9a9a0ca595b420b94fda4b8346d291d6",
+    "int-004-release.log": "efa9bbed6c74d76d0c2f9bfe6e3f884034536492d6dd96bbd3f865332ffaaba8",
+    "int-004-gpu.log": "ecfcfd5775e330661763d5f8cd01287e1208b3fa0f1a9c60368ab520aaf687d2",
+    "int-004-original-audio.log": "23e46fc43ef232df46cc99291e3b8de8d42b645bd6926bfce8417e6f2d449307",
+    "int-004-original-audio.json": "d68d73e5978556ac7cddf19cb9ba437c18e11f2bade70a386ba98b299a0708c6",
+    "int-004-original-tutorial.log": "19d5eb74b1ce6ee3feb12456e93c59be73ef1c45f6960ef33aac25dd8035fb0f",
+    "int-004-original-tutorial.json": "506f807b7732015ca7a4bcd37b5c36b350746f05c49a5c3f47139ca46b1636b2"
+  },
+  "preserved": {
+    "cargo_lock_sha256": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840",
+    "license_sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_notices_sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "published_release": "D:\\UnturnedRust\\releases\\fps-audio-54e247b",
+    "published_client_sha256": "68adbdc0c714d3e44c3d5b6e0cb0c3bcfb0820f8f83f18655a0eaa7d235269f7",
+    "published_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "original_core_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "scene_schema": 2,
+    "new_dependencies": false,
+    "main_merged": false,
+    "user_binary_promoted": false,
+    "worker_checkouts_modified_by_lead": false,
+    "raw_original_payload_committed": false
+  },
+  "next_assignments": {
+    "agent2": "CONTENT-005 source collider/terrain physics surfaces; independent import intermediate",
+    "agent3": "GPU-006 explicit synthetic rectangular textures/samplers; GPU-005 source lighting remains queued",
+    "lead": "AUDIO-001B bounded PCM bridge/cache, complete surface definition closure, source selection/3D/contact integration"
+  },
+  "limits": [
+    "No original gameplay sound or Standard lighting parity claimed",
+    "Movement catalogue366 clips exceeds current bank cap256; complete selected surface closure or separately justified budget required; no truncation",
+    "No benchmark performance conclusion from these checks",
+    "Worker source exports lib.rs/bundle.rs stay with Agent2; audio modules/assets CLI/cache with lead during next wave"
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "INT-008 / BRDF-PROBE-001",
+  "integration": {
+    "source_commit": "c26a2fd194c46c81739cb506ebb835465a0c45877d42c7af9171161b55f00850",
+    "source_tree": "a039d72b7631d0769e14c80cbccc0530b0062cf97b22bcc8c38f844507622f0e",
+    "candidate_commit": "7fe2a4ce298b57e824522fbd6e0ff9265ba46fc87c1ffd7f198f6a0b47f492f4",
+    "actual_tree_equals_tested_candidate": true,
+    "root_base": "903770bec3ee81e0d2fa81d90cd0dc4bc1add2a3f04e976dacf77b366fc0bb34",
+    "ordinary_invocations": 819,
+    "unique_names": 735,
+    "reused_module_invocations": 84,
+    "fmt": "pass",
+    "clippy": "pass23.20s",
+    "release_workspace": "pass2m09s",
+    "changed_paths": 21,
+    "original_policy_cases": 40,
+    "source_CI": 48685147504,
+    "conclusion": "success; Windows/Ubuntu24.04-Vulkan/MSRV1.88; PR-only ownership skipped on push",
+    "new_local_GPU_or_performance_run": false,
+    "new_legacy_frozen_frame_run": false
+  },
+  "content": {
+    "PR": 17,
+    "head": "b0f7fa1d300f11528885d56742335c8ceabb527a357ee91b99185f2140426b8c",
+    "merge": "c26a2fd194c46c81739cb506ebb835465a0c45877d42c7af9171161b55f00850",
+    "worker_CI": 48680625166,
+    "ready_CI": 48684629470,
+    "both_CI": "4/4success",
+    "independent_review": "no P1/P2; secondary snapshot/graph review and metadata projection match",
+    "new_synthetic_tests": 35,
+    "source_files": 3,
+    "nodes": 30,
+    "meshes": 2,
+    "vertices": 652,
+    "bones_per_palette": 16,
+    "animation_components": 1,
+    "animation_references": 28,
+    "selected_clips": 2,
+    "sample_rate": 30,
+    "explicit_length_seconds": 1,
+    "fresh_original_root_test": "pass7.47s; two imports/source unchanged; report byte-equal to both worker reports",
+    "report1": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int008-character-root-v1.json",
+      "bytes": 307170,
+      "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e"
+    },
+    "report2": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int008-character-root-v2.json",
+      "bytes": 307170,
+      "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e"
+    },
+    "expected_report_sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e",
+    "explicit_blockers": 6,
+    "root_bones_resolved": false,
+    "raw_skin_channel_presence_verified": false,
+    "animation_decoded": false,
+    "decoder_guard": "two exact verified Mesh objectSHA+size pins before core0.6.3 packed-vector decoder",
+    "general_unknown_content_packed_preflight": false,
+    "raw_numeric_payload_in_git": false,
+    "source_version": "installed-version-unverified"
+  },
+  "graphics": {
+    "PR": 16,
+    "head": "a5bfec4b7b33209fda7cc453dce37722c2dc5efb5704a1d044b403d8422d42ab",
+    "merge": "cf66a32911be1b05acb507dddb7506feda734c5f30f38d8bbabf70e477df67ae",
+    "worker_CI": 48678562245,
+    "ready_CI": 48684282223,
+    "both_CI": "4/4success",
+    "independent_review": "no P1/P2; actual matching2022.3.62f3 includes/source branches compared",
+    "oracle_unique_tests": 8,
+    "oracle_test_entrypoints": 2,
+    "independent_cases": 28,
+    "terms_per_entrypoint": 952,
+    "root_Decimal_helper": "readonly pass; max absolute/scaled regeneration error0; five source size/hash checks",
+    "manifest_include_hashes": 8,
+    "manifest_hash_check": "pass",
+    "Rust_f64_max_absolute_error": 4.547473508864641E-13,
+    "Rust_tolerance": "2e-10 + 2e-10*abs(expected); not GPU tolerance",
+    "production_shader_changed": false,
+    "original_Standard_parity": false
+  },
+  "root_probe": {
+    "task": "BRDF-PROBE-001",
+    "test_only": true,
+    "version": 1,
+    "case_count": "1..64",
+    "workgroup_size": 64,
+    "header_bytes": 16,
+    "input_stride_bytes": 112,
+    "output_stride_bytes": 320,
+    "active_named_components": 34,
+    "max_input_bytes": 7168,
+    "max_output_bytes": 20480,
+    "semantics": "f64 validator before allocation; explicit f32 quantization/no repair; exact length/all80finitewords/46canonical+0padding before retained readback allocation",
+    "shader_dispatch_and_GPU_tolerance_implemented": false,
+    "new_unique_tests": 10,
+    "test_entrypoints": 2,
+    "ordinary_invocations": 839,
+    "unique_names": 745,
+    "reused_module_invocations": 94,
+    "fmt": "pass",
+    "clippy": "pass3.59s",
+    "independent_review": "no P1/P2",
+    "initial_Clippy": "two chunks_exact_to_as_chunks style errors; fixed using Rust1.88 as_chunks, no warning suppression",
+    "repeated_release_GPU_output_run": false,
+    "reason": "only cfg(test) codec/oracle visibility changed after verified integration",
+    "source_files": [
+      {
+        "path": "D:\\UnturnedRust\\repo\\crates\\client\\src\\renderer\\brdf_probe_contract.rs",
+        "bytes": 12658,
+        "sha256": "5d49712d840e53d6a3c2c83b339729b435d714b70d7571b4a4a3294931636d5d"
+      },
+      {
+        "path": "D:\\UnturnedRust\\repo\\crates\\client\\src\\renderer\\brdf_probe_contract\\tests.rs",
+        "bytes": 13863,
+        "sha256": "9f9b4fb6dc0f43a2dc599524ad72db47ae2098e249c860ddb307cee12dffd7be"
+      }
+    ],
+    "code_commit": "40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553",
+    "code_tree": "d06fbdcd4127749a203e6880c5367d0d6163f02f67ed05ee02656d9a02fec649",
+    "push_CI": 48687095964,
+    "PR_CI": 48687102060,
+    "CI_conclusion": "success; exact PR4/4 ownership/Windows/Ubuntu24.04-Vulkan/MSRV1.88"
+  },
+  "coordination": {
+    "error": "lead sent completed CONTENT008/GPU009 assignments again",
+    "remedy": "mark historical assignments complete; require fresh workerSTATUS/PR/head before issuing task; separate new IDs/files/scopes",
+    "closed_tasks": [
+      "CONTENT-008",
+      "GPU-009"
+    ],
+    "new_tasks": [
+      "CONTENT-009",
+      "GPU-010"
+    ],
+    "current_policy_cases": 46,
+    "closed_task_reuse_rejected": true,
+    "root_probe_and_oracle_not_owned_by_GPU010": true,
+    "worker_checkouts_modified_by_lead": false,
+    "final_scope_docs": "TASKS broad historical ownership paragraph replaced by exact CONTENT009/GPU010 whitelist; source40 unchanged"
+  },
+  "preserved": {
+    "published_release": "D:\\UnturnedRust\\releases\\audio-contacts-d4dad7e",
+    "published_client_sha256": "2cedd7fa944f5405193f4dc1fe1e6ea3eb16cfcc42cdc118619288a96a5eed5b",
+    "entrypoint_sha256": "37a4ca42f954ea1857501246a142e48de192fd47524c238543966719512a5d7e",
+    "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "audio_bank_sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+    "cargo_lock_sha256": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840",
+    "SDK_license_sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "new_dependencies": false,
+    "main_merged": false,
+    "PR1_draft": true,
+    "user_binary_promoted": false
+  },
+  "logs": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int008-fmt.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int008-clippy.log",
+      "bytes": 218,
+      "sha256": "27493cc03ec033aa721ace8e0979540d9acc3aa6643f6b9b48cdcfc906c5d249"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int008-tests.log",
+      "bytes": 92805,
+      "sha256": "2bb5e308f11129c3566bc62fbaabe6a5df292126d70e1523ed480bbb80fe6784"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int008-release.log",
+      "bytes": 208,
+      "sha256": "0426f0e7e9d36253ba67d92f3e6c476e857c18bd41cbb6daa4a3a15d335e2fa9"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int008-original-character.log",
+      "bytes": 1361,
+      "sha256": "74490d7f2088b034416a31ffda1d6520a69bf032efa87a29f3677141436546e7"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\brdf-probe-001-clippy-fixed.log",
+      "bytes": 217,
+      "sha256": "3add93130627c4663338e524571a6596e7d2879d9d132186a5953beb15ece81c"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\brdf-probe-001-tests.log",
+      "bytes": 95108,
+      "sha256": "5eb673dc4d24c7edf91678a18ad4ea6ce62d9289612afddbb666e8d01ae63a77"
+    }
+  ],
+  "next": "CONTENT009 bounded raw Mesh preflight; GPU010 controlled compute/readback; native rootBone/animation evaluation and original shader/golden remain prerequisites"
+}

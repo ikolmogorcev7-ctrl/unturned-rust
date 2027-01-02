@@ -1,0 +1,293 @@
+{
+  "task": "GPU-049",
+  "foundation": "5c490a9bdcbbb5978681d149a8e5c5c8055eaf365b200c4c19b6de1a2d35d4b1",
+  "date": "2026-12-18",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "scope": "Food 13 default appearance. CPU only. Offline pack and independent verification, no client changes.",
+  "runtime": {
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "pillow": "13.0.0"
+  },
+  "source_sha256": {
+    "Albedo_169.png": "45d3712f927db3e7542913d6a9defc37cb84237db024e265dc23a7718f2959cb",
+    "Animations.prefab": "8c8b06f867667cbb98a2e6cf21982b5e10cd741b2d1072049cb755c14d750996",
+    "CanL_Part_0.asset": "a3d6a1e682f20a5d5db5f801bf2c2920b9b5fc489ca286cfdb24558744d504f0",
+    "CanL_Part_1.asset": "72943a295f5ac63472e5a36dfa52e90baedbd348d132ba42743209d52e28664f",
+    "CanL_Part_2.asset": "7af5f57003cace37565c1fdcb58f54cc2765feeb56eb0d34444dd98ec7c89545",
+    "CanL_Part_3.asset": "b6f4f6bd847518e3a3cf2540887600e2ea07ace37bb75c1e1216ae562961940a",
+    "CanL_Part_4.asset": "76009e19be9c08f853dbb2c256ce1b63e88776e2ee44c0ad8ffda00716b2b85f",
+    "CanL_Part_5.asset": "1a41d4af4d81d23dbec5cf38fcf050853531f19fca7699e60786c705c771d923",
+    "Canned_Beans.dat": "e27506cd6bdb41add8ab6ea0703139d18ce2dee2d43740c1398e34d45845beed",
+    "Equip_24.anim": "bf0a6ac50d050a901a25fe6c9eb318ae71d1ce05da1607017cc9057152af89ff",
+    "Equipable.prefab": "c07061d000b250e819a71e99f00169ae721f55f5554649d648ef07c73ad33a90",
+    "Item.prefab": "6ef10aaed30088f386e4fe66ce8906d310dac31e12f77e3df35b7ade0ff1571d",
+    "Material_1203.mat": "39cacdcdc1718df617f77b007dd9de24c31437eda764f7b1ef73db42753a4e0a",
+    "Material_Can_Beans_Filling.mat": "fbf076b75e1cd7c02780bd96aef94b5f4eaaeb8faeedc5ad08b539c44103c1be",
+    "Texture_Can_Beans_Filling.png": "6a1b00e9daa154e70668ee0f719f0e469af154867d6a0e74e744745dca70e0df",
+    "Use_27.anim": "0a1a429a63847274d358e035d7a2bd11e8e4eec252715d057cb6dc6b139ff6b0",
+    "core.masterbundle.manifest": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193"
+  },
+  "control_048_sha256": {
+    "Equip.json": "30df86bb6ff32bf3fa20306928b361b2c443153a5e3eda4f7190435f2da3fc1b",
+    "Use.json": "d35ffbb32967b8938f31ac3ee23ec1c4964dcd8deea56ebad895aab5326a37e7",
+    "guide.json": "f12d2744535eea38bde7d82ca00e9d94e0af4c6115937d0393d9b96f20f3ef26",
+    "nodes.json": "61477f88a6b5a788ed1be6532a53430bf86e64e992b807b1939a92c1599af325",
+    "audit.json": "a688f9caa33c460297690b124b2300703b98a8016b1756d867a90ad5c45bdffc",
+    "matrices.json": "7c5739b15fc5456ca94ee56b6f3e849a7f61e590bf12d772d245720de145b4a5",
+    "Player_Server.json": "33a3111b26b38cafb9aea2c90191ee9d699c47cb00fdbe935a566500d5c73ab0"
+  },
+  "local_tool_sha256": {
+    "src49.py": "3abc8dbc96d52992e148413c059e7e32c1d79a73e1d86aade6aa2afbfe46d0d6",
+    "build.py": "2f708909b764d4d6680c72ebae2087964c53f7e948fd4053446bd5fdf1c4c0ce",
+    "validate.py": "88760eaa7736cece255954bb3eb12015d68c66eb8cfc7c48eb1a18b6d593b965",
+    "numeric.py": "e4f7ecca88b48688a94e545762d6bff98d5d4520d20f8d810821b7e8d3d16e3c",
+    "split.py": "2c34091f542b43a314262da2a4c4e6930b916141df62393a174a8ccda5ba95b6",
+    "verify.py": "7ebd382d68df298c2000857cbf6fd1594163f3f505cbf99b8a60cb1480594941",
+    "README.md": "6a40874f6b2d16182831563f53c968b94b037dbeeff115640377b996b22cbdc4"
+  },
+  "repeat": {
+    "builds": 2,
+    "identical_files": 6,
+    "bundle_files_sha256": {
+      "Albedo_169.png": "45d3712f927db3e7542913d6a9defc37cb84237db024e265dc23a7718f2959cb",
+      "Albedo_169.rgba": "0db5597f9c05c2029fa29c1667b2e5acc81e03915d12406c4752509fd0f3fc26",
+      "parts.json": "5752975ae713f5268c55441b03ae891b7f204e808aeadd64a00bf0a6ad056354",
+      "sha256.json": "773b2fe2cb9f28fa7cec269fdd98063d5398e4c24acdfbe058a0a847958a5968",
+      "Texture_Can_Beans_Filling.png": "6a1b00e9daa154e70668ee0f719f0e469af154867d6a0e74e744745dca70e0df",
+      "Texture_Can_Beans_Filling.rgba": "5e8be69bdf307202844b072d2c461f3f0c15fa11c34172c23faf71a552a1bba1"
+    },
+    "parts_json_bytes": 593427,
+    "total_bundle_bytes": 603555,
+    "geometry_and_animation_numeric_payload_plus_rgba_bytes": 209832,
+    "excludes": "object headers, strings, binding metadata, temporary buffers, runtime allocator, GPU and duplicate source PNGs"
+  },
+  "counts": {
+    "instance_vertices": 234,
+    "instance_indices": 618,
+    "unique_vertices": 198,
+    "unique_indices": 528,
+    "channel_rows": 4806,
+    "trs_floats": 48060,
+    "time_scalars": 356,
+    "raw_bytes": 8192,
+    "nodes": 12,
+    "meshes": 6,
+    "materials": 2,
+    "actions": [
+      {
+        "name": "Equip",
+        "duration_ticks": 30,
+        "item_tracks": 8,
+        "time_grids": 2
+      },
+      {
+        "name": "Use",
+        "duration_ticks": 322,
+        "item_tracks": 8,
+        "time_grids": 2
+      }
+    ]
+  },
+  "equipment_control": {
+    "kit": "life-3a8752b",
+    "both_profiles_equal": true,
+    "kit_sha256": "19389b02365060d4f01aa727ff6ea0706ffebc6b30e2cacce823743400a2753d",
+    "atlas_sha256": "b9748a7085e68205d1d5710032b9442411b0b80377a9aeb33ad87cfbfe1abaca",
+    "max_position": 5.000000000143778e-08,
+    "max_uv_texels": 7.738593751582812e-06,
+    "pixels": 2774,
+    "mismatched_pixels": 0
+  },
+  "comparison": {
+    "tolerances": {
+      "xyz_m": 2e-05,
+      "px_if_in_frustum_and_depth_ge_0.15": 0.1,
+      "key_phase_ticks": 5e-05,
+      "negative_minimum_abs": 1e-06
+    },
+    "phase": "60 Hz presentation tick divided by two. Hermite derivative interval taken from the source grid in seconds. First and third cameras fixed as in GPU-048.",
+    "coverage": {
+      "Equip": {
+        "duration_ticks": 30,
+        "nominal": 31,
+        "extra_samples": 209,
+        "extrema": 471,
+        "zero_count": 0,
+        "negative_minima": 0
+      },
+      "Use": {
+        "duration_ticks": 322,
+        "nominal": 323,
+        "extra_samples": 2949,
+        "extrema": 4418,
+        "zero_count": 24,
+        "negative_minima": 12
+      }
+    },
+    "max_abs_negative_minimum_error": 1.0293336114020057e-09,
+    "metrics": {
+      "hook_local": {
+        "max": 4.154035316839e-07,
+        "points": 3512,
+        "worst": [
+          "Use",
+          "Right_Hook",
+          "interior"
+        ]
+      },
+      "hook_grid": {
+        "max": 9.249202181926819e-08,
+        "points": 82836,
+        "worst": [
+          "Use",
+          "Model_3",
+          "grid"
+        ]
+      },
+      "root_grid": {
+        "max": 2.709907147568913e-07,
+        "points": 82836,
+        "worst": [
+          "Use",
+          "Bone_1",
+          "grid"
+        ]
+      },
+      "old_reference": {
+        "max": 9.159339953157541e-16,
+        "points": 82836,
+        "worst": [
+          "Use",
+          "Model_0",
+          "grid"
+        ]
+      },
+      "first_grid": {
+        "max": 0.0016186486807328038,
+        "points": 94152,
+        "worst": [
+          "Use",
+          "Model_0",
+          "grid"
+        ]
+      },
+      "third_grid": {
+        "max": 0.00017423552162654232,
+        "points": 165672,
+        "worst": [
+          "Equip",
+          "Bone_0",
+          "grid"
+        ]
+      },
+      "hook_interior": {
+        "max": 1.1986615933157196e-07,
+        "points": 738972,
+        "worst": [
+          "Use",
+          "Model_3",
+          "interior"
+        ]
+      },
+      "root_interior": {
+        "max": 2.752711854014933e-07,
+        "points": 738972,
+        "worst": [
+          "Use",
+          "Model_3",
+          "interior"
+        ]
+      },
+      "first_interior": {
+        "max": 0.0016926489545312506,
+        "points": 856458,
+        "worst": [
+          "Use",
+          "Model_0",
+          "interior"
+        ]
+      },
+      "third_interior": {
+        "max": 0.0001982316628073022,
+        "points": 1477944,
+        "worst": [
+          "Use",
+          "Bone_2",
+          "interior"
+        ]
+      }
+    }
+  },
+  "scale_control_only": {
+    "Equip": {
+      "hook_scale_range": [
+        0.8999998569488525,
+        0.900000158522999
+      ],
+      "split_difference_m": 5.960464477539063e-08,
+      "double_scale_error_m": 0.018246933817863464,
+      "missing_scale_error_m": 0.020274370908737183,
+      "split_samples": 56,
+      "view_triplets": 8,
+      "camera_path_error_m": 4.440892098500626e-16,
+      "forced_scale_cases": 3
+    },
+    "Use": {
+      "hook_scale_range": [
+        0.0009999870089814067,
+        0.91608474293489
+      ],
+      "split_difference_m": 1.1920928955078125e-07,
+      "double_scale_error_m": 0.0884132981300354,
+      "missing_scale_error_m": 0.3568112850189209,
+      "split_samples": 592,
+      "view_triplets": 23,
+      "camera_path_error_m": 4.440892098500626e-16,
+      "forced_scale_cases": 3
+    }
+  },
+  "invalid_inputs_expected_rejected": 31,
+  "invalid_inputs_rejected": {
+    "cycle": "cycle/parent",
+    "back_edge": "cycle/parent",
+    "future": "cycle/parent",
+    "orphan": "cycle/parent",
+    "material": "render link",
+    "mesh": "render link",
+    "index": "index",
+    "name": "duplicate node/name",
+    "unknown_hook": "hook",
+    "short_duration": "list length",
+    "fractional_duration": "duration",
+    "zero": "duration",
+    "grid_ref": "grid reference",
+    "grid_time": "grid",
+    "track_dup": "duplicate/unknown track",
+    "missing_node": "duplicate/unknown track",
+    "action_dup": "actions",
+    "nan": "finite vector",
+    "inf": "finite vector",
+    "bad_type": "finite vector",
+    "bad_norm": "quaternion",
+    "traversal": "file",
+    "hash": "digest",
+    "too_many": "list length",
+    "bad_key_count": "key count",
+    "dims": "dimensions",
+    "version": "profile",
+    "boolean_index": "render link",
+    "duplicate_property": "duplicate field",
+    "nan_literal": "bad number: NaN",
+    "inf_literal": "bad number: Infinity"
+  },
+  "not_run": [
+    "Original or port game",
+    "SDK or Unity runtime",
+    "Local Rust build or tests",
+    "GPU, audio or recording",
+    "Full bundle decoding",
+    "Comparison with owner footage",
+    "Integration, action start and inventory consumption"
+  ]
+}

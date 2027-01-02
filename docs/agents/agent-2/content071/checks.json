@@ -1,0 +1,94 @@
+{
+  "task": "CONTENT-071",
+  "base": "f6444793a9bb0e66d6a2729b5a739d8122c00298a7a23eff5c2dd317dd4e34d3",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "inputs": [
+    "CONTENT-056",
+    "CONTENT-068",
+    "CONTENT-070"
+  ],
+  "signature_checks": {
+    "source_files": 14,
+    "source_lines": 75,
+    "installed_methods": 18,
+    "ordered_markers": 102
+  },
+  "candidate": {
+    "files_read": 4,
+    "files_changed": 0,
+    "definitions": 171,
+    "names_descriptions_sizes_rarities_matched": 171,
+    "ttf_bytes": 350200,
+    "cmap_matches": 96,
+    "face_fields": 18,
+    "source_glyphs": 250,
+    "source_characters": 250,
+    "source_pairs": 104,
+    "packed_pairs": 96,
+    "packed_codes": 96,
+    "visible_regions": 95,
+    "matching_texels": 442857,
+    "unused_texels": 81431,
+    "wrong_y_mismatches": 304864,
+    "missing_required_codes": 0
+  },
+  "comparison": {
+    "unique_runs": 532,
+    "used_text_codes": 74,
+    "used_pairs": 24,
+    "changed_texts": 7,
+    "description_ids": 62,
+    "description_variants": 130,
+    "description_count_changed": 4,
+    "description_count_id": 468,
+    "title_count_id": 1932,
+    "two_line_titles": 9,
+    "projected_description_overflows": 134
+  },
+  "examples": {
+    "locale": "English",
+    "skills": 0,
+    "ids": [
+      1931,
+      14,
+      1975,
+      1431,
+      1510,
+      337,
+      468,
+      1932
+    ],
+    "scales": [
+      1,
+      1.25
+    ],
+    "views": 28,
+    "text_rows": 244,
+    "style_spans": 308,
+    "glyph_marks": 546,
+    "word_ends": 776,
+    "pair_occurrences": 56
+  },
+  "local": {
+    "files": 7,
+    "bytes": 157828,
+    "spacing_bytes": 3057,
+    "spacing_sha256": "e173bb28f3179c21887d54fd36b46e14f099872c8e33355c9b6f096145c70fda",
+    "manifest_sha256": "f44765cde925e43495c17faba79f2cbfa46c10188ef456b6260cf9ae55d319c0",
+    "matches_early_spacing": true,
+    "identical_builds": 3,
+    "recomputed": true,
+    "rejected_mutations": 39
+  },
+  "pending": [
+    "client_origin",
+    "actual_theme",
+    "glyph_raster",
+    "shadow_edges",
+    "wrap_468_1932",
+    "scenario_availability"
+  ],
+  "game_launched": false,
+  "local_gpu": false,
+  "local_audio": false
+}

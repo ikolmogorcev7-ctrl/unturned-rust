@@ -1,0 +1,105 @@
+{
+  "task": "GPU-014",
+  "base": "b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df",
+  "scope": "Compiled SPIR-V fingerprints; old build output cross-check is hash evidence, no old GPU replay",
+  "shaders": [
+    {
+      "name": "brdf_probe_cs_main.spv",
+      "bytes": 6768,
+      "sha256": "44af03f19f0346bfec97e934b64ba2723a49130da99c9944a9fb9bddb659851a",
+      "preexisting_debug_output_sha256": "44af03f19f0346bfec97e934b64ba2723a49130da99c9944a9fb9bddb659851a",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "brdf_raster_fs_main.spv",
+      "bytes": 8132,
+      "sha256": "640a6690f9a825deaad6f5ea3eb5c668bb45635df81dd9a5ffcca0c68f6426f3",
+      "preexisting_debug_output_sha256": "640a6690f9a825deaad6f5ea3eb5c668bb45635df81dd9a5ffcca0c68f6426f3",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "brdf_raster_vs_main.spv",
+      "bytes": 7276,
+      "sha256": "88a9367cd9814c04010bc9a08ac2f68edde97d34c3c78e97c3ab9f9b4f69cf8e",
+      "preexisting_debug_output_sha256": "88a9367cd9814c04010bc9a08ac2f68edde97d34c3c78e97c3ab9f9b4f69cf8e",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "character_fs_main.spv",
+      "bytes": 684,
+      "sha256": "1f2f9ebd71588d1a772ce757c130e2080f85d8fd25df5f77bb2e7d8d6b9e91ed",
+      "preexisting_debug_output_sha256": null,
+      "unchanged_from_preexisting_output": null
+    },
+    {
+      "name": "character_vs_main.spv",
+      "bytes": 896,
+      "sha256": "7ec723228300997fc19ed3b8fe85fb53c5d4033531a7fb7adf4609fb31019874",
+      "preexisting_debug_output_sha256": null,
+      "unchanged_from_preexisting_output": null
+    },
+    {
+      "name": "fs_main.spv",
+      "bytes": 1800,
+      "sha256": "08b7493f11095bdcf666665b4a945e2259bf0711f3c4b11aa5910720031d040e",
+      "preexisting_debug_output_sha256": "08b7493f11095bdcf666665b4a945e2259bf0711f3c4b11aa5910720031d040e",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "lambert_fs_main.spv",
+      "bytes": 4776,
+      "sha256": "d3a3b058afb496b6ccf6bc14ffd6b30a96f72f3e7f60780651edfc60f751215c",
+      "preexisting_debug_output_sha256": "d3a3b058afb496b6ccf6bc14ffd6b30a96f72f3e7f60780651edfc60f751215c",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "lambert_vs_main.spv",
+      "bytes": 2196,
+      "sha256": "843ae826f99b76921da1951a9fcf753a326b0bd1993138c36395b238d9ba4a0d",
+      "preexisting_debug_output_sha256": "843ae826f99b76921da1951a9fcf753a326b0bd1993138c36395b238d9ba4a0d",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "material_fs_main.spv",
+      "bytes": 2184,
+      "sha256": "c229fe9889b151ee751433bdfe3d01e7a1383b6542a7b0bea5861fe4699ea7eb",
+      "preexisting_debug_output_sha256": "c229fe9889b151ee751433bdfe3d01e7a1383b6542a7b0bea5861fe4699ea7eb",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "material_vs_main.spv",
+      "bytes": 1572,
+      "sha256": "9a254223f13068972c0a88a3d795a06f206d6ad41bf6bd4b2ee04fa915bd6fbc",
+      "preexisting_debug_output_sha256": "9a254223f13068972c0a88a3d795a06f206d6ad41bf6bd4b2ee04fa915bd6fbc",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "skin_draw_fs_main.spv",
+      "bytes": 2084,
+      "sha256": "dadbfa8178996e40e37a0575fdb8af7571c44368d05b14aa3faebe9e0bc3be63",
+      "preexisting_debug_output_sha256": "dadbfa8178996e40e37a0575fdb8af7571c44368d05b14aa3faebe9e0bc3be63",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "skin_draw_vs_main.spv",
+      "bytes": 2544,
+      "sha256": "45f4cb0448a916302fad9fc9bd85f62d9f6e49d83ef1f49abbe83a0cb1311e92",
+      "preexisting_debug_output_sha256": "45f4cb0448a916302fad9fc9bd85f62d9f6e49d83ef1f49abbe83a0cb1311e92",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "skin_probe_cs_main.spv",
+      "bytes": 4080,
+      "sha256": "86a1af95ba32bf9789780248d0254bfa98dcdeaceed51b0a39b9818bfa88f687",
+      "preexisting_debug_output_sha256": "86a1af95ba32bf9789780248d0254bfa98dcdeaceed51b0a39b9818bfa88f687",
+      "unchanged_from_preexisting_output": true
+    },
+    {
+      "name": "vs_main.spv",
+      "bytes": 2124,
+      "sha256": "4c24220477d5424d437546bc5c176d02fde76ae528c9eb0b869cffaff194a366",
+      "preexisting_debug_output_sha256": "4c24220477d5424d437546bc5c176d02fde76ae528c9eb0b869cffaff194a366",
+      "unchanged_from_preexisting_output": true
+    }
+  ]
+}

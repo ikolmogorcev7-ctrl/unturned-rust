@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "task": "INT044",
+  "date": "2026-12-16",
+  "base": "3e831c3ab76cb14ad048386416f72e97bd589c026e87fb5f1304107d14c8133e",
+  "assignment_base": "276d39b3a95fc5028c9ce2dc1a229fa8dc6a58fc06e44424db3b062b62dae73f",
+  "merged": [
+    {
+      "pr": 88,
+      "task": "CONTENT-044",
+      "head": "6ea25ddb790654f20f2696608be5df574082a2ba1f44ca4f356a0f9907f6b5a2",
+      "ci": 49807298820,
+      "ready_ci": 49808261031,
+      "merge": "1594a7c2b98f6b2bbe647deee930390e4504177f6c4a3844cd78b40ae60e82fc",
+      "tree": "178a1cc72111b5fd2e9aecb75c7023f85e90a8a024aa270bd8d91851f3cebabd",
+      "ci_passed": 4,
+      "ready_passed": 4,
+      "files": 3
+    },
+    {
+      "pr": 89,
+      "task": "GPU-045",
+      "head": "db154bb89c30f244d5a4bd78354448e12ab7deeb36b0dc1f2d559c98052311f5",
+      "ci": 49807371564,
+      "ready_ci": 49808573399,
+      "merge": "cdcf8ba0f8636b1d2c5e7bed0235128be144ed46c2e5417cd017e3045ac73caa",
+      "tree": "d80da31020dae5248e92db4f3cccbfb5060a4157959e632afaee2fe0df9a4d1b",
+      "ci_passed": 4,
+      "ready_passed": 4,
+      "files": 3
+    }
+  ],
+  "combined_pr1": {
+    "run": 49810445075,
+    "result": "success",
+    "passed": 4
+  },
+  "content044": {
+    "catalog_sha256": "409f9653d9ea2f1f6063d0a59cfe4a38b530ed1505175b759cb1c7aef54ad838",
+    "sha256sums_sha256": "c1fa212fd2ced5d550c682c317e39aa17cd910f32aee6175f3b81a7539ecf15b",
+    "clips": 12,
+    "bytes": 385389,
+    "shipped": false
+  },
+  "gpu045": {
+    "sdk_files": 13,
+    "cases": 44,
+    "green_without_prompt": 16,
+    "use_without_request": 13
+  },
+  "client": "9702059c49671e79a463c6415b295bcb1e096d584d768de513a4e1729623123e",
+  "release": "ladder-9702059",
+  "rollback": "ladder-9de4cb7",
+  "workspace": {
+    "passed": 1838,
+    "failed": 0,
+    "ignored": 81
+  },
+  "diagnostic": {
+    "simulation_hz": 60,
+    "scenarios": [
+      {
+        "name": "static hover, before capability fallback",
+        "runs": 6,
+        "frames_each": 330,
+        "validation_errors": 0
+      },
+      {
+        "name": "stance, menu, release",
+        "runs": 6,
+        "frames_each": 130,
+        "validation_errors": 0
+      }
+    ],
+    "ultra_alpha_at_frames_1_7_15": [
+      0.06666666666666667,
+      0.4666666666666667,
+      1
+    ],
+    "quality": [
+      "low",
+      "medium",
+      "high",
+      "ultra"
+    ],
+    "physical_input": false,
+    "reference_pixels_verified": false
+  },
+  "desktop": {
+    "extent": [
+      3440,
+      1440
+    ],
+    "profile": "ultra",
+    "validation_errors": 0,
+    "pre_frames": 8,
+    "desktop_frames": 8,
+    "wave_frames": 30,
+    "salute_frames": 45
+  },
+  "hashes": {
+    "native-client.exe": "ba510de8a9a53321b8afc7f3201fa7c64a4ffb9d5e5776768f9aff479f27eb5f",
+    "play.cmd": "de43f6bcb8edbccb2d3d4a5eb978de388527900d66c2b032729f89175d27cf88",
+    "desktop-launch.cmd": "dfa4e04b3b5b90198b703c01eeec3c33a21432256a0664ea55cfbe91dd33a024",
+    "previous-launch.cmd": "8c2160e7cc0253b14d1677f4dd544a9ce2d07b6ce41077e3fd4370bb72ce3ffc",
+    "preview.json": "00ed3c516fea26bcd1e0807d23dfd686af9861e656e066a50ac404c1c146cf28",
+    "animations.json": "b114d377e02f0ca4887ec23343f878cbba67c9e8910627083e118fa7ef2987f7",
+    "viewmodel.json": "a51c383e66e659943974b7437fc6a71ce0315980b0574245afbac63efa479b2f",
+    "player.json": "f360174c1cd5b48f80abbcf30397a3d80d835934e52d70bd11df88e9088fd9d6",
+    "style.json": "c8e11d72ce306c87a68951bd9538450365856bc8bc9f5f93fb54457c8d730b97",
+    "atlas.rgba": "53193a35f45dcde931e8258dd8085d36edeb2ec76737ecb7bbfb3791e309f50e",
+    "tutorial-surface-fixes-v1.native-scene.json": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "movement.native-audio.bank": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+    "collision.native-surfaces.json": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367",
+    "effective.native-surfaces.json": "5ed7e40cfa6ace1d836d669a910d3ac6bef5d6cbf5ce58b50db1836f5d827259",
+    "terrain.native-surfaces.json": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0",
+    "Cargo.lock": "e28f30bcb0dabe63d58abdbd759e8830be6f73629c22a94fe7e10fec1653542f",
+    "crates": "948a21708a9a0d7e47e01bcc3e7a3a1685af4d858e04c4ceb3e784976e0f82a0"
+  },
+  "client_ci": {
+    "push": 49813175489,
+    "push_platforms_passed": 3,
+    "pr1": 49813186282,
+    "pr1_passed": 4
+  }
+}

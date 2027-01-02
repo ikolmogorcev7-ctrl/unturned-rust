@@ -1,0 +1,163 @@
+{
+  "task": "GPU-045",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "base": "276d39b3a95fc5028c9ce2dc1a229fa8dc6a58fc06e44424db3b062b62dae73f",
+  "delivery": "Exact head and CI on the draft PR",
+  "method": "Static SDK review and logical check of the table in GPU-045.md. Per-row expected outcomes compared with a separate evaluation of guards on synthetic inputs. Physical query results stipulated. No client or SDK execution.",
+  "source": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "tree": "https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/",
+    "checksum": "Git blob SHA-1 after CRLF to LF normalization. Prior read-only comparison reused.",
+    "matched": 13,
+    "files": [
+      {
+        "file": "Player/PlayerInteract.cs",
+        "blob": "ea0c08e934660a7b6033682a1e9a209c6833c39e",
+        "lines": "170–310, 409–488, 531–588"
+      },
+      {
+        "file": "Player/PlayerStance.cs",
+        "blob": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+        "lines": "19, 136–141, 438–443"
+      },
+      {
+        "file": "Player/PlayerUI.cs",
+        "blob": "3356fd04c36cfca96dd5e04111b02be6e426d497",
+        "lines": "193–200, 222–240, 900–903"
+      },
+      {
+        "file": "Interactable/InteractableLadder.cs",
+        "blob": "e8d8836a27001192894d64209aaf1ae9ca8617f9",
+        "lines": "12–115"
+      },
+      {
+        "file": "Interactable/Interactable.cs",
+        "blob": "bb54fa43e3b788c1eb7787fee604382f9ad95569",
+        "lines": "18–33"
+      },
+      {
+        "file": "Tools/HighlighterTool.cs",
+        "blob": "122b67288fa3c767ab96fe78df9e5beda364c36e",
+        "lines": "142–159"
+      },
+      {
+        "file": "Tools/HighlighterToolFallback.cs",
+        "blob": "7fcfae7c1a441d7a6824abf9eee61b81f7883d54",
+        "lines": "5–28"
+      },
+      {
+        "file": "Tools/HighlightFallback.cs",
+        "blob": "b3e6c314cd7307dfb4b7d2400a4a13d298f7ec84",
+        "lines": "5–84"
+      },
+      {
+        "file": "Settings/GraphicsSettings.cs",
+        "blob": "cbc6f15b85b5e0a566934d4c07908e7038c06a46",
+        "lines": "432–436, 889, 1177"
+      },
+      {
+        "file": "Settings/GraphicsSettingsData.cs",
+        "blob": "71a44e33879ad13ba584497eb4e27d1cd7f78df7",
+        "lines": "61, 115"
+      },
+      {
+        "file": "Settings/ControlsSettings.cs",
+        "blob": "48128cd8c70ee9edc20cf4cfe43162cea322c725",
+        "lines": "407"
+      },
+      {
+        "file": "Utils/RayMasks.cs",
+        "blob": "336d3f507b15b39e5282575b5273836ae8311ead",
+        "lines": "70, 91–93"
+      },
+      {
+        "file": "UI/Menu/Configuration/MenuConfigurationGraphicsUI.cs",
+        "blob": "5922dafaa6c69a018e9364846407c2fdcc5f4764",
+        "lines": "288–291, 374, 846–854"
+      }
+    ]
+  },
+  "matrix": {
+    "rows": 44,
+    "matched": 44,
+    "ladder_focus": 32,
+    "green_selected": 30,
+    "can_climb": 18,
+    "hint_call": 16,
+    "use_call": 21,
+    "climb_request": 8,
+    "green_without_hint": 16,
+    "use_without_request": 13
+  },
+  "interpretation": {
+    "green_selected": "Requested or retained state, not measured pixels.",
+    "hint_call": "Call site only. UI can still suppress the text.",
+    "can_climb": "Independent of cursor and window enabled flag. Evaluated as a condition, not a call count.",
+    "use_call": "Current focus on release of the tracked interaction key with cursor hidden.",
+    "climb_request": "Local eligibility to send a request. No server outcome observed."
+  },
+  "counterexamples": [
+    {
+      "rule": "Green requires a hint",
+      "rows": [
+        4,
+        10,
+        11,
+        27,
+        42
+      ]
+    },
+    {
+      "rule": "Enabling the UI restores highlight on unchanged focus",
+      "rows": [
+        31
+      ]
+    },
+    {
+      "rule": "Key down sends the request or locks the original target",
+      "rows": [
+        33,
+        35,
+        36,
+        37
+      ]
+    },
+    {
+      "rule": "Calling use guarantees a climb request",
+      "rows": [
+        20,
+        21,
+        25,
+        26,
+        44
+      ]
+    },
+    {
+      "rule": "Focus ray runs on every update",
+      "rows": [
+        38,
+        39,
+        42
+      ]
+    }
+  ],
+  "unconfirmed": [
+    "Retail effect renderer coverage",
+    "Pixel width and edge profile",
+    "Depth and occlusion policy",
+    "Fade or other temporal behavior",
+    "Quality to effect parameters"
+  ],
+  "not_run_locally": [
+    "Game or SDK execution",
+    "Physical raycasts",
+    "Runtime input or UI",
+    "Client build or workspace tests",
+    "GPU and full-game visual comparison"
+  ],
+  "follow_up": [
+    "P1 at integration. Check focus changes, independent prompt, release target and request count in both cameras.",
+    "P2 before visual parity claims. Compare coverage and outline at two resolutions across quality levels and occlusion cases."
+  ]
+}

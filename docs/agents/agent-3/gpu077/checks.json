@@ -1,0 +1,131 @@
+{
+  "task": "GPU-077",
+  "base": "7146d1d95e2a8e4a3d35e5e8a8d9715311d1ba9cd25d102f2dfaa8f3e4c12817",
+  "implementation": "636ccc2b00fa1175641bd31ccbd6956c8cf6d080870968d73f62a6837ec488d9",
+  "sourceSha256Utf8LfRelativeToFrameProbe": {
+    "secondary.rs": "c93b23d6c0f577108f60b7f75365267292190a9fad85b86d26fbd397baa7eb99",
+    "secondary/commands.rs": "b034befd3c028e407e4592ee374430e6f5747227bfbded31713928defcfbb31b",
+    "secondary/measure.rs": "56ca9faca1a3ff96916b94ce957233fa201e6f6641b56079cf103503a6797a7e"
+  },
+  "unchangedFromBase": [
+    "frame_probe.rs",
+    "frame_probe/commands.rs",
+    "frame_probe/pipeline.rs",
+    "frame_probe/shaders.wgsl"
+  ],
+  "local": [
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--test','imported_gpu','--','renderer::upload::','renderer::allocations::','--test-threads=1','--nocapture')",
+      "before": {
+        "passed": 23,
+        "failed": 0,
+        "ignored": 3
+      },
+      "after": {
+        "passed": 27,
+        "failed": 0,
+        "ignored": 4
+      },
+      "repeat": {
+        "passed": 27,
+        "failed": 0,
+        "ignored": 4
+      }
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--test','imported_gpu','--','--list','--ignored','--exact','renderer::upload::device_tests::frame_probe::secondary::compare_recording')",
+      "listed": 1,
+      "executed": 0
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--all-targets','--','-D','warnings','-D','clippy::undocumented_unsafe_blocks','-D','clippy::missing_safety_doc')",
+      "first": "duplicate_mod for the shared private GPU-076 pipeline builder",
+      "final": "PASS with documented module-local expectation"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+      "result": "PASS"
+    }
+  ],
+  "cpu": {
+    "profiles": 2,
+    "workers": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "drawsPerFrame": [
+      4,
+      1024
+    ],
+    "instancesPerFrame": 2048,
+    "frameInputs": 384,
+    "packetParametersCompared": 197376,
+    "mismatches": 0,
+    "checks": [
+      "ordered coverage",
+      "reordered segments detected",
+      "invalid pool width or section count",
+      "invalid workload, tags and profiles",
+      "full pixel oracle on CPU and replay",
+      "ABBA pair signs"
+    ]
+  },
+  "plannedDeviceWork": {
+    "quick": {
+      "warmup": 2,
+      "measured": 4,
+      "replay": 3,
+      "rounds": 1,
+      "series": 32,
+      "submissions": 288,
+      "measuredSubmissions": 128,
+      "readbackPayloadBytes": 1179648,
+      "checkedPixels": 9437184,
+      "draws": 148032,
+      "measuredDraws": 65792
+    },
+    "full": {
+      "warmup": 4,
+      "measured": 32,
+      "replay": 3,
+      "rounds": 4,
+      "series": 128,
+      "submissions": 4992,
+      "measuredSubmissions": 4096,
+      "readbackPayloadBytes": 5111808,
+      "checkedPixels": 163577856,
+      "draws": 2565888,
+      "measuredDraws": 2105344
+    }
+  },
+  "leadOnly": {
+    "command": ".\\tools\\dev.ps1 -Agent 1 -Jobs 2 -Gpu -CargoArgs @('test','--locked','--release','-p','native-client','--test','imported_gpu','--','--ignored','--exact','renderer::upload::device_tests::frame_probe::secondary::compare_recording','--test-threads=1','--nocapture')",
+    "fullEnv": {
+      "GPU077_PROFILE": "full"
+    },
+    "deadlineSeconds": {
+      "shortRelease": 10,
+      "shortDebug": 60,
+      "full": 180,
+      "fenceWait": 5
+    },
+    "expected": [
+      "1 test passed",
+      "8 GPU077_SERIES records",
+      "GPU077_VERIFIED_AFTER_TEARDOWN"
+    ],
+    "status": "NOT RUN locally by agent 3"
+  },
+  "notRunLocally": [
+    "GPU and software Vulkan",
+    "window, game or sound",
+    "workspace-wide test suite",
+    "device performance measurements"
+  ]
+}

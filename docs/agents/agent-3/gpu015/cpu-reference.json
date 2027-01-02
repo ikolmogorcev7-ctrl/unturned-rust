@@ -1,0 +1,794 @@
+[
+  {
+    "RGB_tolerance": 2,
+    "alpha": 255,
+    "capture_limit": 8,
+    "clear": [
+      162,
+      203,
+      230,
+      255
+    ],
+    "controls": [
+      {
+        "expected": [
+          162,
+          203,
+          230,
+          255
+        ],
+        "margin": 27.67766825169965,
+        "name": "clear",
+        "pixel": [
+          2,
+          2
+        ],
+        "visible": null
+      },
+      {
+        "expected": [
+          137,
+          225,
+          99,
+          255
+        ],
+        "margin": 3.6217735262128876,
+        "name": "side-resource",
+        "pixel": [
+          10,
+          33
+        ],
+        "visible": 2
+      },
+      {
+        "expected": [
+          225,
+          137,
+          99,
+          255
+        ],
+        "margin": 3.0574846169399237,
+        "name": "material-front-over-body",
+        "pixel": [
+          27,
+          26
+        ],
+        "visible": 1
+      },
+      {
+        "expected": [
+          71,
+          99,
+          188,
+          255
+        ],
+        "margin": 3.0265902353007235,
+        "name": "body-front-over-material",
+        "pixel": [
+          48,
+          28
+        ],
+        "visible": 3
+      },
+      {
+        "expected": [
+          188,
+          71,
+          99,
+          255
+        ],
+        "margin": 3.035083853041419,
+        "name": "second-body",
+        "pixel": [
+          62,
+          26
+        ],
+        "visible": 4
+      },
+      {
+        "expected": [
+          188,
+          71,
+          99,
+          255
+        ],
+        "margin": 3.247642533706204,
+        "name": "pose-change",
+        "pixel": [
+          58,
+          27
+        ],
+        "visible": 4
+      }
+    ],
+    "evidence_bound": 452704,
+    "lit": false,
+    "material_only": [
+      {
+        "expected": [
+          162,
+          203,
+          230,
+          255
+        ],
+        "margin": 27.67766825169965,
+        "name": "clear",
+        "pixel": [
+          2,
+          2
+        ],
+        "visible": null
+      },
+      {
+        "expected": [
+          137,
+          225,
+          99,
+          255
+        ],
+        "margin": 3.6217735262128876,
+        "name": "side-resource",
+        "pixel": [
+          10,
+          33
+        ],
+        "visible": 2
+      },
+      {
+        "expected": [
+          225,
+          137,
+          99,
+          255
+        ],
+        "margin": 3.0574846169399237,
+        "name": "material-front-over-body",
+        "pixel": [
+          27,
+          26
+        ],
+        "visible": 1
+      },
+      {
+        "expected": [
+          99,
+          137,
+          225,
+          255
+        ],
+        "margin": 3.0265902353007235,
+        "name": "body-front-over-material",
+        "pixel": [
+          48,
+          28
+        ],
+        "visible": 0
+      },
+      {
+        "expected": [
+          99,
+          137,
+          225,
+          255
+        ],
+        "margin": 3.035083853041419,
+        "name": "second-body",
+        "pixel": [
+          62,
+          26
+        ],
+        "visible": 0
+      },
+      {
+        "expected": [
+          99,
+          137,
+          225,
+          255
+        ],
+        "margin": 3.247642533706204,
+        "name": "pose-change",
+        "pixel": [
+          58,
+          27
+        ],
+        "visible": 0
+      }
+    ],
+    "pose": 0
+  },
+  {
+    "RGB_tolerance": 2,
+    "alpha": 255,
+    "capture_limit": 8,
+    "clear": [
+      162,
+      203,
+      230,
+      255
+    ],
+    "controls": [
+      {
+        "expected": [
+          162,
+          203,
+          230,
+          255
+        ],
+        "margin": 27.67766825169965,
+        "name": "clear",
+        "pixel": [
+          2,
+          2
+        ],
+        "visible": null
+      },
+      {
+        "expected": [
+          137,
+          225,
+          99,
+          255
+        ],
+        "margin": 3.6217735262128876,
+        "name": "side-resource",
+        "pixel": [
+          10,
+          33
+        ],
+        "visible": 2
+      },
+      {
+        "expected": [
+          225,
+          137,
+          99,
+          255
+        ],
+        "margin": 3.012235522382234,
+        "name": "material-front-over-body",
+        "pixel": [
+          34,
+          26
+        ],
+        "visible": 1
+      },
+      {
+        "expected": [
+          71,
+          99,
+          188,
+          255
+        ],
+        "margin": 3.776878663099353,
+        "name": "body-front-over-material",
+        "pixel": [
+          45,
+          25
+        ],
+        "visible": 3
+      },
+      {
+        "expected": [
+          188,
+          71,
+          99,
+          255
+        ],
+        "margin": 3.1335133160015145,
+        "name": "second-body",
+        "pixel": [
+          67,
+          26
+        ],
+        "visible": 4
+      },
+      {
+        "expected": [
+          71,
+          99,
+          188,
+          255
+        ],
+        "margin": 3.4593479217533485,
+        "name": "pose-change",
+        "pixel": [
+          58,
+          27
+        ],
+        "visible": 3
+      }
+    ],
+    "evidence_bound": 452704,
+    "lit": false,
+    "material_only": [
+      {
+        "expected": [
+          162,
+          203,
+          230,
+          255
+        ],
+        "margin": 27.67766825169965,
+        "name": "clear",
+        "pixel": [
+          2,
+          2
+        ],
+        "visible": null
+      },
+      {
+        "expected": [
+          137,
+          225,
+          99,
+          255
+        ],
+        "margin": 3.6217735262128876,
+        "name": "side-resource",
+        "pixel": [
+          10,
+          33
+        ],
+        "visible": 2
+      },
+      {
+        "expected": [
+          225,
+          137,
+          99,
+          255
+        ],
+        "margin": 3.012235522382234,
+        "name": "material-front-over-body",
+        "pixel": [
+          34,
+          26
+        ],
+        "visible": 1
+      },
+      {
+        "expected": [
+          99,
+          137,
+          225,
+          255
+        ],
+        "margin": 3.776878663099353,
+        "name": "body-front-over-material",
+        "pixel": [
+          45,
+          25
+        ],
+        "visible": 0
+      },
+      {
+        "expected": [
+          99,
+          137,
+          225,
+          255
+        ],
+        "margin": 3.1335133160015145,
+        "name": "second-body",
+        "pixel": [
+          67,
+          26
+        ],
+        "visible": 0
+      },
+      {
+        "expected": [
+          99,
+          137,
+          225,
+          255
+        ],
+        "margin": 3.4593479217533485,
+        "name": "pose-change",
+        "pixel": [
+          58,
+          27
+        ],
+        "visible": 0
+      }
+    ],
+    "pose": 1
+  },
+  {
+    "RGB_tolerance": 2,
+    "alpha": 255,
+    "capture_limit": 8,
+    "clear": [
+      162,
+      203,
+      230,
+      255
+    ],
+    "controls": [
+      {
+        "expected": [
+          162,
+          203,
+          230,
+          255
+        ],
+        "margin": 27.67766825169965,
+        "name": "clear",
+        "pixel": [
+          2,
+          2
+        ],
+        "visible": null
+      },
+      {
+        "expected": [
+          99,
+          165,
+          71,
+          255
+        ],
+        "margin": 3.6217735262128876,
+        "name": "side-resource",
+        "pixel": [
+          10,
+          33
+        ],
+        "visible": 2
+      },
+      {
+        "expected": [
+          165,
+          99,
+          71,
+          255
+        ],
+        "margin": 3.0574846169399237,
+        "name": "material-front-over-body",
+        "pixel": [
+          27,
+          26
+        ],
+        "visible": 1
+      },
+      {
+        "expected": [
+          71,
+          99,
+          188,
+          255
+        ],
+        "margin": 3.0265902353007235,
+        "name": "body-front-over-material",
+        "pixel": [
+          48,
+          28
+        ],
+        "visible": 3
+      },
+      {
+        "expected": [
+          188,
+          71,
+          99,
+          255
+        ],
+        "margin": 3.035083853041419,
+        "name": "second-body",
+        "pixel": [
+          62,
+          26
+        ],
+        "visible": 4
+      },
+      {
+        "expected": [
+          188,
+          71,
+          99,
+          255
+        ],
+        "margin": 3.247642533706204,
+        "name": "pose-change",
+        "pixel": [
+          58,
+          27
+        ],
+        "visible": 4
+      }
+    ],
+    "evidence_bound": 452704,
+    "lit": true,
+    "material_only": [
+      {
+        "expected": [
+          162,
+          203,
+          230,
+          255
+        ],
+        "margin": 27.67766825169965,
+        "name": "clear",
+        "pixel": [
+          2,
+          2
+        ],
+        "visible": null
+      },
+      {
+        "expected": [
+          99,
+          165,
+          71,
+          255
+        ],
+        "margin": 3.6217735262128876,
+        "name": "side-resource",
+        "pixel": [
+          10,
+          33
+        ],
+        "visible": 2
+      },
+      {
+        "expected": [
+          165,
+          99,
+          71,
+          255
+        ],
+        "margin": 3.0574846169399237,
+        "name": "material-front-over-body",
+        "pixel": [
+          27,
+          26
+        ],
+        "visible": 1
+      },
+      {
+        "expected": [
+          71,
+          99,
+          165,
+          255
+        ],
+        "margin": 3.0265902353007235,
+        "name": "body-front-over-material",
+        "pixel": [
+          48,
+          28
+        ],
+        "visible": 0
+      },
+      {
+        "expected": [
+          71,
+          99,
+          165,
+          255
+        ],
+        "margin": 3.035083853041419,
+        "name": "second-body",
+        "pixel": [
+          62,
+          26
+        ],
+        "visible": 0
+      },
+      {
+        "expected": [
+          71,
+          99,
+          165,
+          255
+        ],
+        "margin": 3.247642533706204,
+        "name": "pose-change",
+        "pixel": [
+          58,
+          27
+        ],
+        "visible": 0
+      }
+    ],
+    "pose": 0
+  },
+  {
+    "RGB_tolerance": 2,
+    "alpha": 255,
+    "capture_limit": 8,
+    "clear": [
+      162,
+      203,
+      230,
+      255
+    ],
+    "controls": [
+      {
+        "expected": [
+          162,
+          203,
+          230,
+          255
+        ],
+        "margin": 27.67766825169965,
+        "name": "clear",
+        "pixel": [
+          2,
+          2
+        ],
+        "visible": null
+      },
+      {
+        "expected": [
+          99,
+          165,
+          71,
+          255
+        ],
+        "margin": 3.6217735262128876,
+        "name": "side-resource",
+        "pixel": [
+          10,
+          33
+        ],
+        "visible": 2
+      },
+      {
+        "expected": [
+          165,
+          99,
+          71,
+          255
+        ],
+        "margin": 3.012235522382234,
+        "name": "material-front-over-body",
+        "pixel": [
+          34,
+          26
+        ],
+        "visible": 1
+      },
+      {
+        "expected": [
+          71,
+          99,
+          188,
+          255
+        ],
+        "margin": 3.776878663099353,
+        "name": "body-front-over-material",
+        "pixel": [
+          45,
+          25
+        ],
+        "visible": 3
+      },
+      {
+        "expected": [
+          188,
+          71,
+          99,
+          255
+        ],
+        "margin": 3.1335133160015145,
+        "name": "second-body",
+        "pixel": [
+          67,
+          26
+        ],
+        "visible": 4
+      },
+      {
+        "expected": [
+          71,
+          99,
+          188,
+          255
+        ],
+        "margin": 3.4593479217533485,
+        "name": "pose-change",
+        "pixel": [
+          58,
+          27
+        ],
+        "visible": 3
+      }
+    ],
+    "evidence_bound": 452704,
+    "lit": true,
+    "material_only": [
+      {
+        "expected": [
+          162,
+          203,
+          230,
+          255
+        ],
+        "margin": 27.67766825169965,
+        "name": "clear",
+        "pixel": [
+          2,
+          2
+        ],
+        "visible": null
+      },
+      {
+        "expected": [
+          99,
+          165,
+          71,
+          255
+        ],
+        "margin": 3.6217735262128876,
+        "name": "side-resource",
+        "pixel": [
+          10,
+          33
+        ],
+        "visible": 2
+      },
+      {
+        "expected": [
+          165,
+          99,
+          71,
+          255
+        ],
+        "margin": 3.012235522382234,
+        "name": "material-front-over-body",
+        "pixel": [
+          34,
+          26
+        ],
+        "visible": 1
+      },
+      {
+        "expected": [
+          71,
+          99,
+          165,
+          255
+        ],
+        "margin": 3.776878663099353,
+        "name": "body-front-over-material",
+        "pixel": [
+          45,
+          25
+        ],
+        "visible": 0
+      },
+      {
+        "expected": [
+          71,
+          99,
+          165,
+          255
+        ],
+        "margin": 3.1335133160015145,
+        "name": "second-body",
+        "pixel": [
+          67,
+          26
+        ],
+        "visible": 0
+      },
+      {
+        "expected": [
+          71,
+          99,
+          165,
+          255
+        ],
+        "margin": 3.4593479217533485,
+        "name": "pose-change",
+        "pixel": [
+          58,
+          27
+        ],
+        "visible": 0
+      }
+    ],
+    "pose": 1
+  }
+]

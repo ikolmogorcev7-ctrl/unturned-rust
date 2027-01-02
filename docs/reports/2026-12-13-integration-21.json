@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "INT021",
+  "target_branch": "codex/native-foundation",
+  "assigned_base": "ffb8827604220590b740c8175f98535131d8c1fb100d352de5dd80798ea12c43",
+  "base": "d3993c9ed7520a9510ea7fce22d9aaf440d7a32b0e1135b7ac8a9afe283e455f",
+  "base_ci": [
+    {
+      "event": "pull_request",
+      "run": 49104992336,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49104992336",
+      "status": "4/4 SUCCESS"
+    },
+    {
+      "event": "push",
+      "run": 49104988158,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49104988158",
+      "status": "3/3 SUCCESS, PR ownership skipped"
+    }
+  ],
+  "clip_regression": {
+    "report": "docs/reports/2026-12-13-joint-clip.json",
+    "previous_head": "d299640c5c76a6fc46bc5caa47a7128ac95a541a5ea4451178466e7d0e1733f9",
+    "previous_ci": [
+      49104493186,
+      49104489576
+    ],
+    "finding": "Clippy 1.100 flagged an indexed test loop. The correction enumerates exactly the first two locals. No runtime change or lint suppression."
+  },
+  "source_commit": "3aa4835d4d2f6c43a289275dc58bb7d90a9048216935ce26b056c63850af98d2",
+  "source_tree": "54261112225e8a24a9fe575b7e411ad156f1176733741629a273c77b2b5526b5",
+  "tested_candidate": "fe42c8efd8dbfe8e9a16e28abbe6f11408909dde662e92dcb3895c00e443817e",
+  "tested_tree_equal": true,
+  "merges": [
+    {
+      "pr": 42,
+      "task": "CONTENT-021",
+      "base": "d3993c9ed7520a9510ea7fce22d9aaf440d7a32b0e1135b7ac8a9afe283e455f",
+      "head": "a1369257f29515a2ea29cacb1eef7c1eb1c1ee04ef7b876a3da59e409b278b1a",
+      "merge": "9f7cd8014dc657638ee23fda482c831ac4143e067a3a01e4b644a6208688b55e",
+      "tested_tree": "4e1646e5becc6bb6666f4a619af96acbedab87274d5a4e8775d73e196fb5a284",
+      "worker_ci": 49102792881,
+      "ready_ci": 49105104243,
+      "ownership_files": 6,
+      "merged_ci": [
+        {
+          "event": "pull_request",
+          "run": 49106062198,
+          "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49106062198",
+          "status": "4/4 SUCCESS"
+        },
+        {
+          "event": "push",
+          "run": 49106058393,
+          "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49106058393",
+          "status": "3/3 SUCCESS, PR ownership skipped"
+        }
+      ]
+    },
+    {
+      "pr": 43,
+      "task": "GPU-022",
+      "base": "9f7cd8014dc657638ee23fda482c831ac4143e067a3a01e4b644a6208688b55e",
+      "head": "e9ff399a1b12ad2afac151210fd2ca2bc497c39878d1d6780d16042f8b1deb9b",
+      "merge": "3aa4835d4d2f6c43a289275dc58bb7d90a9048216935ce26b056c63850af98d2",
+      "tested_tree": "54261112225e8a24a9fe575b7e411ad156f1176733741629a273c77b2b5526b5",
+      "worker_ci": 49104267410,
+      "ready_ci": 49106109586,
+      "ownership_files": 6,
+      "merged_ci": [
+        {
+          "event": "pull_request",
+          "run": 49106650123,
+          "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49106650123",
+          "status": "4/4 SUCCESS"
+        },
+        {
+          "event": "push",
+          "run": 49106645812,
+          "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49106645812",
+          "status": "3/3 SUCCESS, PR ownership skipped"
+        }
+      ]
+    }
+  ],
+  "local": {
+    "fmt": true,
+    "clippy_all_targets_deny_warnings": true,
+    "release": true,
+    "workspace": {
+      "passed": 1509,
+      "unique_names": 1363,
+      "failed": 0,
+      "ignored": 62
+    },
+    "ownership_cases": 824
+  },
+  "content": {
+    "assignment": "docs/assignments/CONTENT-021.md",
+    "focused_no_default_passed": 12,
+    "maximum": {
+      "meshes": 2,
+      "vertices_per_mesh": 50000,
+      "logical_temporary_uv_bytes": 800000,
+      "stream_bytes": 800092
+    },
+    "checked": "Cache generation, mesh identity and order, exact triangle indices, vertex source index, position bits and finite UV0 before collection. Existing encode and decode reused.",
+    "limit": "Changing finite UV values alone leaves the identity fields unchanged. The producer owns this association."
+  },
+  "gpu_test": "camera::character_framing::gpu_tests::occlusion::captures_two_mesh_depth_occlusion",
+  "gpu_method": "Exact ignored capture on each device. Verified six new PNG and RGBA hashes against worker records and independently intersected rays with z = +/-0.4*x on five 3x3 patches per frame. Cleared child mode, checked receipt and actual device name.",
+  "gpu": [
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "backend": "hardware",
+      "frames": [
+        {
+          "phase": "A",
+          "png_sha256": "fd8b740b19233d71a1da861f2746a1eb2b478b29a253cc321bb56b17fcdd47b0",
+          "rgba_sha256": "89771b1631b4018c02c2aa76cc381628e66eed3cb18c66734310362960dd6ae0",
+          "points_checked": 45,
+          "worst_rgba_difference": 0
+        },
+        {
+          "phase": "B",
+          "png_sha256": "62d88e6aed1dc02ba494cddd02000013ac22507aab95987fca85a81433bd9f21",
+          "rgba_sha256": "350e6d0a242f393b1d3d593c2804fbb33834effdc64c55ea8ac4d1a7f1fdbe13",
+          "points_checked": 45,
+          "worst_rgba_difference": 0
+        },
+        {
+          "phase": "A-restored",
+          "png_sha256": "fd8b740b19233d71a1da861f2746a1eb2b478b29a253cc321bb56b17fcdd47b0",
+          "rgba_sha256": "89771b1631b4018c02c2aa76cc381628e66eed3cb18c66734310362960dd6ae0",
+          "points_checked": 45,
+          "worst_rgba_difference": 0
+        }
+      ],
+      "worker_hashes_equal": true,
+      "validation_after_drop": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "stats": {
+        "completed_frames": 3,
+        "completed_draws": 6,
+        "index_uploads": 2,
+        "index_upload_bytes": 24,
+        "position_frame_uploads": 3,
+        "position_buffer_uploads": 6,
+        "position_upload_bytes": 216,
+        "buffer_count": 4,
+        "logical_bytes": 608,
+        "allocation_bytes": 632,
+        "pipeline_generation": 1
+      }
+    },
+    {
+      "device": "SwiftShader Device (Subzero)",
+      "backend": "software",
+      "frames": [
+        {
+          "phase": "A",
+          "png_sha256": "fd8b740b19233d71a1da861f2746a1eb2b478b29a253cc321bb56b17fcdd47b0",
+          "rgba_sha256": "89771b1631b4018c02c2aa76cc381628e66eed3cb18c66734310362960dd6ae0",
+          "points_checked": 45,
+          "worst_rgba_difference": 0
+        },
+        {
+          "phase": "B",
+          "png_sha256": "62d88e6aed1dc02ba494cddd02000013ac22507aab95987fca85a81433bd9f21",
+          "rgba_sha256": "350e6d0a242f393b1d3d593c2804fbb33834effdc64c55ea8ac4d1a7f1fdbe13",
+          "points_checked": 45,
+          "worst_rgba_difference": 0
+        },
+        {
+          "phase": "A-restored",
+          "png_sha256": "fd8b740b19233d71a1da861f2746a1eb2b478b29a253cc321bb56b17fcdd47b0",
+          "rgba_sha256": "89771b1631b4018c02c2aa76cc381628e66eed3cb18c66734310362960dd6ae0",
+          "points_checked": 45,
+          "worst_rgba_difference": 0
+        }
+      ],
+      "worker_hashes_equal": true,
+      "validation_after_drop": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "stats": {
+        "completed_frames": 3,
+        "completed_draws": 6,
+        "index_uploads": 2,
+        "index_upload_bytes": 24,
+        "position_frame_uploads": 3,
+        "position_buffer_uploads": 6,
+        "position_upload_bytes": 216,
+        "buffer_count": 4,
+        "logical_bytes": 608,
+        "allocation_bytes": 608,
+        "pipeline_generation": 1
+      }
+    }
+  ],
+  "limits": [
+    "Independent native data, no external assets, no in-game materials, gameplay camera or FPS claim.",
+    "Does not change the published desktop build or launcher."
+  ]
+}

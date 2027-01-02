@@ -1,0 +1,142 @@
+{
+  "task": "CONTENT-061",
+  "base": "49752c70e46fb2bd428c87193e182d210df6f3533af4db2bee6e954d4b71b611",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "unity": "2022.3.62f3",
+  "scope": "single_player_default_no_skills_no_animation_overrides",
+  "evidence": "static_sdk_dat_archive_export_and_offline_calculation",
+  "runtime_clip_length": null,
+  "live_verified": false,
+  "previous": "CONTENT-060",
+  "comparisons": {
+    "all_files_byte_equal": true,
+    "invalid_examples_rejected": 45,
+    "eligible_actions": 189,
+    "unavailable_slot": {
+      "id": 1129,
+      "action": "Aid",
+      "slot": 2
+    },
+    "time_step_f32": "3da3d70a",
+    "assumed_speed": 1,
+    "equip_counts_by_step": {
+      "6": 104,
+      "7": 59,
+      "8": 4,
+      "11": 3
+    },
+    "edge": {
+      "id": 1928,
+      "latest_key_f32": "3eccccce",
+      "rounded_f32": "3ecccccd",
+      "from_keys": 6,
+      "from_rounded": 5
+    },
+    "action_steps_differing_on_uniform_grid": 0,
+    "unmatched": {
+      "pie": 14,
+      "sandwich": 40,
+      "tracker": 6
+    }
+  },
+  "validation": {
+    "active": {
+      "Aid": 15,
+      "Equip": 170,
+      "Refill": 4,
+      "Use": 170
+    },
+    "branches": 50,
+    "changed": [
+      1928
+    ],
+    "clips": 80,
+    "clock_tests": 344,
+    "curves": 5088,
+    "files": 3,
+    "input_patterns": 8,
+    "items": 170,
+    "keys": 361952,
+    "later_clips": 26,
+    "later_starts": 1072,
+    "live_plans": 12,
+    "matched": 908,
+    "mismatches": 24,
+    "missing": 60,
+    "phases": 144,
+    "probes": 190,
+    "references": 28,
+    "rejected": [
+      "coverage",
+      "identity",
+      "instance",
+      "hook",
+      "owner",
+      "slot",
+      "clip_id",
+      "availability",
+      "binding",
+      "substitute_sandwich",
+      "substitute_tracker",
+      "item_gate",
+      "rate",
+      "unity_unknown",
+      "muscle_as_clip",
+      "end_bits",
+      "ticks",
+      "channel",
+      "equip_gate",
+      "rounded",
+      "adjacent",
+      "strict",
+      "equality",
+      "strict60",
+      "crosslink",
+      "pairs",
+      "stat",
+      "lod",
+      "sandwich",
+      "pie_Bone_0",
+      "pie_Bone_1",
+      "pie_Bone_2",
+      "pie_Bone_3",
+      "pie_Bone_5",
+      "pie_Bone_4",
+      "phase",
+      "uptime",
+      "capture",
+      "held",
+      "release",
+      "switch",
+      "refill_latch",
+      "retry",
+      "aid_latch",
+      "branch"
+    ],
+    "slots": 360,
+    "switches": 54,
+    "total_bytes": 681939
+  },
+  "local_tools": {
+    "audit.py": "7491a4ae286a0a2de6355dcb02fd46e065a71afa4b08af7025784bb99168e428",
+    "independent.py": "ebc9ef83b5acdf0cd0da3de7ddfa0d2efdf6b8e4db84d3aeeb6fd2af049371fb",
+    "rules.py": "1d490d261173ff9a530b68b23455df1064c7392d44c94b68e0229118e26af949",
+    "run.ps1": "cca0e214852de2a7219f1cd103acb0b4d27e0bcf83c183e07f063d8e2e46c109",
+    "scan.py": "5bc5f4d59c1223cb55b5bc2f77d4970e7e8fb1bf5a4fcab5a4224dbbd468b686"
+  },
+  "fileset_count": 3,
+  "local_files": {
+    "paths.json": {
+      "bytes": 27808,
+      "sha256": "2c4801b5d00414dfc56c9ce9c376f2ee1037438b032d004cd35fb33088dbe53a"
+    },
+    "scenarios.json": {
+      "bytes": 54795,
+      "sha256": "de460fb09e20fe7da6aaf34ff08d567297d141af7612f81fa21d8b29f88f5da3"
+    },
+    "timing.json": {
+      "bytes": 599336,
+      "sha256": "b376a9de7efa2d727c4bacc58d58786e3d2b98459ca0650b2aaf13be3e910eea"
+    }
+  }
+}

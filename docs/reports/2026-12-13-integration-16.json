@@ -1,0 +1,161 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "INT016",
+  "status": "ACCEPTED",
+  "target_branch": "codex/native-foundation",
+  "source_commit": "bbf5a09feeb8a7e8b98cb00c5fb5c2044e6b07b53e58d9d9f804f14288be3ddf",
+  "source_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/bbf5a09feeb8a7e8b98cb00c5fb5c2044e6b07b53e58d9d9f804f14288be3ddf",
+  "source_tree": "fb53eb1980cdac3252cbcf4499cb190739fc6e1a73571310bff964a0cdc4612a",
+  "source_tree_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/tree/bbf5a09feeb8a7e8b98cb00c5fb5c2044e6b07b53e58d9d9f804f14288be3ddf",
+  "tested_candidate": "945856f2fbeded2f748f8e7f0e790e3c2dbaa7fca361fb445166916de86323c6",
+  "tested_tree": "fb53eb1980cdac3252cbcf4499cb190739fc6e1a73571310bff964a0cdc4612a",
+  "tested_tree_equal": true,
+  "merges": [
+    {
+      "task": "GPU-017",
+      "pr_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/32",
+      "status": "MERGED",
+      "head": "dca5854f9972668699850f2027d4be79d4bc79be738d6a45e6b993a4d515c0a0",
+      "merge": "8ec15580d83adbeaee3c0b600541f302de51d8787a7e3ac03a09ce304640be4a",
+      "merge_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/8ec15580d83adbeaee3c0b600541f302de51d8787a7e3ac03a09ce304640be4a",
+      "worker_ci": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49010795270",
+      "ready_ci": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49033984987",
+      "worker_and_ready_status": "4/4 SUCCESS each"
+    },
+    {
+      "task": "CONTENT-016",
+      "pr_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/33",
+      "status": "MERGED",
+      "head": "f3787fcdd22ff5716b7d27de8487d3db0682ba8457d45edda8a03c445f06e849",
+      "merge": "bbf5a09feeb8a7e8b98cb00c5fb5c2044e6b07b53e58d9d9f804f14288be3ddf",
+      "merge_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/bbf5a09feeb8a7e8b98cb00c5fb5c2044e6b07b53e58d9d9f804f14288be3ddf",
+      "worker_ci": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49028164909",
+      "ready_ci": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49033988071",
+      "worker_and_ready_status": "4/4 SUCCESS each"
+    }
+  ],
+  "merged_source_pr_ci": {
+    "event": "pull_request",
+    "run": 49036284564,
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49036284564",
+    "status": "4/4 SUCCESS",
+    "jobs": {
+      "ownership": 150831806974,
+      "msrv_1_88": 150831867296,
+      "ubuntu": 150831867361,
+      "windows": 150831867380
+    }
+  },
+  "root_local": {
+    "receipt": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int016-root-acceptance.json",
+      "bytes": 6758,
+      "sha256": "f7a84621a1b6c569d8c3780f13bfb7750a1074a2a80167991bcfd662109fd885"
+    },
+    "workspace": {
+      "passed": 1388,
+      "failed": 0,
+      "ignored": 55,
+      "measured": 0,
+      "filtered_out": 0,
+      "result_groups": 37,
+      "unique_passed_test_names": 1242,
+      "repeated_passed_test_names": 146,
+      "passed_names_in_texture0": 28,
+      "passed_names_in_animation_curve": 11
+    },
+    "exit_codes": {
+      "fmt": 0,
+      "clippy": 0,
+      "workspace": 0,
+      "release": 0,
+      "original": 0
+    }
+  },
+  "content_review": {
+    "finding": "P2 на a79096d4 закрыт. m_MipsStripped обязателен при проверке схемы.",
+    "regression_test": "bundle::character::face_resources::texture0::tests::missing_required_header_field_stops_before_dynamic_texture_and_decode_calls",
+    "rejected_missing_fields": [
+      "m_MipsStripped",
+      "m_MipCount",
+      "m_Width",
+      "m_Height",
+      "m_CompleteImageSize",
+      "m_TextureFormat",
+      "m_ImageCount",
+      "m_TextureDimension"
+    ],
+    "dynamic_texture_decode_calls_per_rejection": [
+      0,
+      0,
+      0
+    ]
+  },
+  "original": {
+    "schema": "FACE0_TEXTURE0_SOURCE_V1",
+    "metadata_reads": 1,
+    "fresh_pixel_reads": 2,
+    "test_seconds": 87.52,
+    "format": "RGBA32",
+    "verified_mip": 0,
+    "pixels": {
+      "status": "DecodedInlineMip0SourceOnly",
+      "width": 16,
+      "height": 16,
+      "format_code": 4,
+      "mips": 5,
+      "mips_stripped": 0,
+      "encoded_bytes": 1364,
+      "encoded_sha256": "97fb7e53fcaa76ee395c0717a27ab3cb90e8c0e634901d068c35dbae2643ea8f",
+      "rgba_bytes": 1024,
+      "rgba_sha256": "0d30b33f8a0a9b732527b6b2517ddc85c2201bc2702d3e29e71a5e0299ea8907"
+    },
+    "emission": "MissingContainer",
+    "closure_complete": false,
+    "artifacts": {
+      "metadata.json": {
+        "bytes": 14199,
+        "sha256": "b96fe347d2b2e6af5bf7d0ec059c2480b41462edf16374bf31bbc72c89d2d7de",
+        "matches_agent_2_bytes": true
+      },
+      "a.json": {
+        "bytes": 16811,
+        "sha256": "039d0aa61615ba6c5f72832b08c9c337072de6905a488754ad50628978c3dfab",
+        "matches_agent_2_bytes": true
+      },
+      "b.json": {
+        "bytes": 16811,
+        "sha256": "039d0aa61615ba6c5f72832b08c9c337072de6905a488754ad50628978c3dfab",
+        "matches_agent_2_bytes": true
+      },
+      "mip0.rgba8": {
+        "bytes": 1024,
+        "sha256": "0d30b33f8a0a9b732527b6b2517ddc85c2201bc2702d3e29e71a5e0299ea8907",
+        "matches_agent_2_bytes": true
+      }
+    },
+    "root_reports_byte_equal": true,
+    "matches_committed_worker_report_blob": "c49c01250ff68de0ee48f1fea37f9a147c279d4027a3433071fc89833bc13027"
+  },
+  "native_hermite": {
+    "review": "P1/P2 не обнаружены",
+    "root_passed_test_names": 11,
+    "worker_probes": {
+      "analytic_comparisons": 733,
+      "maximum_absolute_error": 9.713349768958324E-08,
+      "search_queries": 4094,
+      "maximum_search_iterations": 11,
+      "keys": 1024,
+      "retained_key_bytes": 16384
+    },
+    "source": "docs/agents/agent-3/gpu017/local-checks.json"
+  },
+  "next": {
+    "owner": "№1",
+    "task": "CHAR-RIG-001B2B2C",
+    "scope": "Чтение позиционного кэша персонажа обычным клиентом на CPU до запуска Vulkan.",
+    "verified_input": "docs/reports/2026-12-13-character-export.json"
+  },
+  "limits": "CONTENT-016 подтверждает байты исходной текстуры. GPU-017 проверяет математику нативной кривой. Исходная анимация, вид персонажа в кадре и производительность игры остаются отдельными этапами."
+}

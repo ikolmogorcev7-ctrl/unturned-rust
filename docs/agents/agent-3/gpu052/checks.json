@@ -1,0 +1,165 @@
+{
+  "task": "GPU-052",
+  "date": "2026-12-18",
+  "foundation": "8b4b1933aad92a9e46f9385d02cb8d40552ab0cf20c0704a013b9406dcf888b5",
+  "profile": "Windows x64 test, native-client integration test held_surface",
+  "index_sha256": "f17ac8456f938e6ca10358fcc1a65a5e0179a2e8f7dd0d0ef9c517ac5b677b3b",
+  "reference": {
+    "stats": {
+      "vertex_taps": 45247,
+      "inside_taps": 67884,
+      "nearest": 84244,
+      "outside_domain": 351,
+      "zero_alpha": 1090,
+      "mixed_alpha": 1914,
+      "bilinear": 28887,
+      "vertices": 47452,
+      "packed_vertices": 45316,
+      "indices": 105294,
+      "packed_indices": 99834,
+      "parts": 481,
+      "packed_parts": 475,
+      "plain_parts": 28,
+      "authored_colors": 72,
+      "items": 169,
+      "models": 168,
+      "materials": 136,
+      "textures": 115,
+      "texels": 23794,
+      "repeated_or_clamped_ids": 22,
+      "enabled_mips": 89
+    },
+    "most_vertices": [
+      [
+        2136,
+        5460,
+        6,
+        471
+      ],
+      [
+        2136,
+        5460,
+        6,
+        1431
+      ]
+    ],
+    "max_parts": 10,
+    "max_indices": 5460,
+    "source_digest": "deb7ecbdb991b6cf878f4a5d9a545b94d9fa5eb786a8287504c9491becb88633",
+    "source_bytes": 3372342,
+    "control_digest": "be168f966363d6f9c67f563f0539fe14a7ed7a78ad4a95ba744df2598795820b",
+    "control_bytes": 3620200,
+    "tool_digest": "9221ae76ebbfe4f4d0fa21cbb96af37092d03abf4beaaf949b3078d3e92661fe"
+  },
+  "sheets": [
+    {
+      "side": 256,
+      "rows": 3,
+      "used_height": 128,
+      "bytes": 262144,
+      "sha256": "da546021147485b8520f96659dbb7989baebf655635bc7c47094430972dd0fca",
+      "retained_bytes": 1784577,
+      "charged_with_051": 9023689,
+      "one_prepare_debug_ms": 7.5841,
+      "taps": 113131,
+      "worst_abs": 2.220446049250313e-16,
+      "placement_equal": true,
+      "reversed_ids_equal": true
+    },
+    {
+      "side": 512,
+      "rows": 2,
+      "used_height": 96,
+      "bytes": 1048576,
+      "sha256": "f93d8fb00f72365c585f1214de56a639a85a89c9cfed0e24c843c8a921f5b0d1",
+      "retained_bytes": 2571009,
+      "charged_with_051": 9810121,
+      "one_prepare_debug_ms": 8.6148,
+      "taps": 113131,
+      "worst_abs": 2.220446049250313e-16,
+      "placement_equal": true,
+      "reversed_ids_equal": true
+    }
+  ],
+  "probe": {
+    "max_allowed_abs": 2e-06,
+    "id": 82,
+    "node": 7,
+    "zero_based_sample": 6091,
+    "channel": "red",
+    "level": 0,
+    "precision": "f64 normalized channels with per-vertex f32 pixel coordinates",
+    "weights": [
+      [
+        0.5,
+        0.25,
+        0.25
+      ],
+      [
+        0.125,
+        0.375,
+        0.5
+      ]
+    ],
+    "material_shader_evaluated": false
+  },
+  "budget": {
+    "retained_limit": 8388608,
+    "max_ids": 512,
+    "max_materials": 1024,
+    "max_textures": 1024,
+    "max_parts": 8192,
+    "max_vertices": 262144,
+    "max_indices": 1048576,
+    "static_vertex_bytes": 24,
+    "index_bytes": 4,
+    "range_bytes": 28,
+    "part_bytes": 24,
+    "material_bytes": 80,
+    "shader_bytes": 8301,
+    "inline_bytes": 200,
+    "stream_xyz_bytes_per_vertex": 12,
+    "max_active_xyz_bytes": 25632,
+    "max_active_static_without_shared_resources": 73248,
+    "max_active_combined_vertex_bytes": 76896,
+    "excludes": [
+      "planner scratch",
+      "allocator metadata",
+      "reference samples",
+      "renderer and staging",
+      "positions and hands"
+    ]
+  },
+  "tools_sha256": {
+    "control.py": "9221ae76ebbfe4f4d0fa21cbb96af37092d03abf4beaaf949b3078d3e92661fe",
+    "layout.py": "99d63b619c1b591ada237d37cfec3beb2958a524c517c65ef18c764759580c50",
+    "repeat.py": "4f6e23ac3331b063f958fb7a91cfd67825765cf8268253d8ea250a7fe9e4d47d"
+  },
+  "commands": [
+    "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
+    "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs fmt --all -- --check",
+    "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs clippy --locked -p native-client --test held_surface -- -D warnings",
+    "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs test --locked -p native-client --test held_surface",
+    "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs test --locked -p native-client --test held_surface -- --ignored --exact held_surface::tests::local_surface_reference --nocapture"
+  ],
+  "local_results": {
+    "fmt": "pass",
+    "clippy": "pass",
+    "ordinary_pass": 12,
+    "of_which_051": 9,
+    "ignored_in_ordinary": 2,
+    "explicit_052_reference_pass": 1,
+    "python_repeat": "pass"
+  },
+  "local_not_run": [
+    "GPU-051 optional motion replay",
+    "workspace tests",
+    "release build",
+    "client",
+    "original game",
+    "GPU",
+    "audio",
+    "mip generation",
+    "live visual parity"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "task": "INT038",
+  "date": "2026-12-16",
+  "base": "54e248b25b2fabfa9227ff150ad2f4c1d88995ba5e3bfa23d6d5b0cfd45234fd",
+  "worker_base": "be994eb9c082a1792d9b8e3aecea057ac925e8de341aa2f3c1ae86b446ee2250",
+  "merged": [
+    {
+      "pr": 77,
+      "head": "c60e17b048b87f0eaaa0cc7d72556bab34bba66ed665e60ddaae2a8d8c150dc2",
+      "ci": 49709871461,
+      "ready_ci": 49712308963,
+      "merge": "f8b4dda5b642f12de113e1c42dab7638aa905020459db7373a82c1bfd5808a89",
+      "runs": [
+        49713911490
+      ],
+      "tree": "0735176fcd38ea5d4dab69c85a61a496ff52b66e13b8a1903817e96e7ca34ac9"
+    },
+    {
+      "pr": 76,
+      "head": "bab946ad7f6190509099477748a95d73bdd545e96563e92d0af0f99f41f7f59d",
+      "ci": 49708557923,
+      "ready_ci": 49712305870,
+      "merge": "d2c57b87da760f58c000ac98225da34e326781017cb8f2366f00be90bb53d4ee",
+      "runs": [
+        49715922071
+      ],
+      "tree": "604bdcd96f3fedd4651768be68c0c4bb56d660e8796ff124b69b887d9834895a"
+    }
+  ],
+  "candidate": "607bb74123cc2366121469626f87d534118efd716b69767f0c93b372a89cf860",
+  "shared_tree": "604bdcd96f3fedd4651768be68c0c4bb56d660e8796ff124b69b887d9834895a",
+  "source_commit": "d2c57b87da760f58c000ac98225da34e326781017cb8f2366f00be90bb53d4ee",
+  "checks": {
+    "content_source_files": 16,
+    "content_markdown_sdk_line_ranges": 63,
+    "renderer_git_blobs": 12,
+    "renderer_local_hashes": 6,
+    "renderer_recomputed_analytic_rows": 15,
+    "renderer_srgb_compared": 60,
+    "ownership_cases": 1118,
+    "tests": "29 passed, cargo test --workspace --locked --bin native-client -- character_capture::gesture_clock::tests:: character_capture::look_pose::active::tests:: ground_motion::tests::ladder_ ground_motion::tests::interrupted_entry_and_exit_ character_capture::surface_light:: animation_set::"
+  },
+  "limits": [
+    "Documentation-only submissions, no live gesture controller or shader change. Synthetic lighting cases do not prove the cause of an arbitrary screenshot.",
+    "Linux apt update received a 403 from packages.microsoft.com in 49712305870 and 49713911490. Retrying the failed Ubuntu job succeeded in both runs. No change to package verification or test coverage."
+  ]
+}

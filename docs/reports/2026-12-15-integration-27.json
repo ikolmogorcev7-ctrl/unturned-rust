@@ -1,0 +1,316 @@
+{
+  "schema": 1,
+  "task": "INT027",
+  "date": "2026-12-15",
+  "assigned_base": "d6500721254cfca3adac4c8ba7c976796aab1f201fcbc3f1f8f599a4fdcf3b95",
+  "source_commit": "73138bc56659cc27534a5ecb311c94ef9f632285e7c23de33e65b9bce7cff1ae",
+  "source_runs": [
+    49471874744,
+    49471868501
+  ],
+  "tree": "9f8e79d2ca6f2a6177e049461bba68e9704c2c949816b41d4fc3f74e6ed37f87",
+  "integrations": [
+    {
+      "pr": 54,
+      "task": "CONTENT-027",
+      "base": "74552cfc4788a32816717d5e2e13afcc4a6fcdcac09dd0b689faac462a46f934",
+      "head": "36e70a488708c3bd2f05bfa4b5945eca78c3f1b4342863f08c83b1b0fad82bad",
+      "merge": "82a001d6994ad5de24d061423186fbe4937bed77242cb8bba1eccd724672c2ee",
+      "tree": "b3756a14a4a817e56e899316a7feb9c3cf86c639c0ea0e43720bd4ce629b3cb0",
+      "worker_ci": 49176099144,
+      "ready_ci": 49466092164,
+      "runs": [
+        49466719590,
+        49466713522
+      ]
+    },
+    {
+      "pr": 55,
+      "task": "GPU-028",
+      "base": "82a001d6994ad5de24d061423186fbe4937bed77242cb8bba1eccd724672c2ee",
+      "head": "ef2089baed6b1a6127c5bc9f6caedded5fb26a867a2e8a77bf1dc9e14db9e664",
+      "merge": "4cd85b3338c5f2452c95b50bca94378d7f4b0923ff14dfd46a293b9dfb267e82",
+      "tree": "b27439d6cc9431d4aef4ca89f5d7109547a414c727c4bd2b1c335be16830b56f",
+      "worker_ci": 49176249502,
+      "ready_ci": 49467535204,
+      "runs": [
+        49468265517,
+        49468258897
+      ]
+    }
+  ],
+  "run_order": [
+    "pull_request",
+    "push"
+  ],
+  "checks": {
+    "commands": [
+      {
+        "tag": "content",
+        "command": "test --locked -p native-assets --no-default-features --lib surface_payload:: -- --include-ignored",
+        "passed": 8
+      },
+      {
+        "tag": "gpu",
+        "command": "test --locked -p native-client --bin native-client character_capture::surface_input::",
+        "passed": 4
+      },
+      {
+        "tag": "uv-cli-b",
+        "command": "test --locked -p native-client --test character_cpu_cli -- uv_pair world_",
+        "passed": 8
+      },
+      {
+        "tag": "unit-upload",
+        "command": "test --locked -p native-client --bin native-client -- renderer::character::gpu::surface::tests:: renderer::character_tests::",
+        "passed": 11
+      },
+      {
+        "tag": "client-clippy",
+        "command": "clippy --locked -p native-client --bin native-client --tests -- -D warnings"
+      },
+      {
+        "tag": "surface-release",
+        "command": "build --locked --release -p native-client --bin native-client"
+      }
+    ],
+    "scope_cases": 971,
+    "review_tree_matches_integrated_source": true,
+    "local_targeted_tests_passed": 31,
+    "clippy_and_release_build": "passed"
+  },
+  "limits": [
+    "Authored diagnostic inputs only. No automatic LOD, lighting or gameplay camera.",
+    "Only the pair has an independent per-pixel reference. One walking pose and one untextured control were smoke checks.",
+    "No original character appearance or animation parity established. No desktop deployment or benchmark."
+  ],
+  "next": [
+    "CONTENT-028",
+    "GPU-029",
+    "Select one consistent preview configuration."
+  ],
+  "vulkan": {
+    "extent": [
+      512,
+      384
+    ],
+    "frames_each": 12,
+    "recreate_at_frame": 6,
+    "validation_errors": 0,
+    "validation_warnings": 0,
+    "cleanup_losses": 0,
+    "position_uploads_each": 12,
+    "index_uploads_each": 1,
+    "texture_and_uv_uploads_per_textured_run": 1,
+    "controls_total": 24356,
+    "pair": [
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "png_sha256": "e675acbe5710c07786d140be00554d112126b15a0f689b6d6b14aac1d5acdf5d",
+        "vertices": 9,
+        "pipeline_generation": 3,
+        "position_upload_bytes": 1296,
+        "uv_upload_bytes": 72,
+        "texture_upload_bytes": 172,
+        "texture_allocation_bytes": 2048,
+        "angle": 0.0,
+        "controls": [
+          2057,
+          1056
+        ],
+        "distinct_texels": [
+          8,
+          9
+        ],
+        "max_channel_error": 0,
+        "observed_pixels": 5739,
+        "ordinal": 0,
+        "triangle_margin_px": 2.0
+      },
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "png_sha256": "23d4b87d2564713de5dbd34c656e4f260e8fa74c64b741356129d89fc458866a",
+        "vertices": 9,
+        "pipeline_generation": 3,
+        "position_upload_bytes": 1296,
+        "uv_upload_bytes": 72,
+        "texture_upload_bytes": 172,
+        "texture_allocation_bytes": 2048,
+        "angle": 60.0,
+        "controls": [
+          2057,
+          1031
+        ],
+        "distinct_texels": [
+          8,
+          9
+        ],
+        "max_channel_error": 0,
+        "observed_pixels": 5722,
+        "ordinal": 0,
+        "triangle_margin_px": 2.0
+      },
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "png_sha256": "91f3ea76edc0d650d6ee105a6170b8689fa38c01f79ffb4118a246c26aea5bea",
+        "vertices": 8,
+        "pipeline_generation": 3,
+        "position_upload_bytes": 1152,
+        "uv_upload_bytes": 64,
+        "texture_upload_bytes": 172,
+        "texture_allocation_bytes": 2048,
+        "angle": 0.0,
+        "controls": [
+          1946,
+          1030
+        ],
+        "distinct_texels": [
+          14,
+          9
+        ],
+        "max_channel_error": 0,
+        "observed_pixels": 5194,
+        "ordinal": 1,
+        "triangle_margin_px": 2.0
+      },
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "png_sha256": "2d9cd8d472522257a6b7d9d6ea71cef12d6b8cd97f511e055944152d50a229af",
+        "vertices": 8,
+        "pipeline_generation": 3,
+        "position_upload_bytes": 1152,
+        "uv_upload_bytes": 64,
+        "texture_upload_bytes": 172,
+        "texture_allocation_bytes": 2048,
+        "angle": 60.0,
+        "controls": [
+          1946,
+          1055
+        ],
+        "distinct_texels": [
+          14,
+          9
+        ],
+        "max_channel_error": 0,
+        "observed_pixels": 5205,
+        "ordinal": 1,
+        "triangle_margin_px": 2.0
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "png_sha256": "9eff1ffd890551467a3f1024c8db2addd5b35d9d61b2c52169a0312681e2c2cd",
+        "vertices": 9,
+        "pipeline_generation": 3,
+        "position_upload_bytes": 1296,
+        "uv_upload_bytes": 72,
+        "texture_upload_bytes": 172,
+        "texture_allocation_bytes": 192,
+        "angle": 0.0,
+        "controls": [
+          2057,
+          1056
+        ],
+        "distinct_texels": [
+          8,
+          9
+        ],
+        "max_channel_error": 0,
+        "observed_pixels": 5739,
+        "ordinal": 0,
+        "triangle_margin_px": 2.0
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "png_sha256": "c459977ec6d53f7fa54315512788bb35c4fa6119b0430c4c462168d43b8a4790",
+        "vertices": 9,
+        "pipeline_generation": 3,
+        "position_upload_bytes": 1296,
+        "uv_upload_bytes": 72,
+        "texture_upload_bytes": 172,
+        "texture_allocation_bytes": 192,
+        "angle": 60.0,
+        "controls": [
+          2057,
+          1031
+        ],
+        "distinct_texels": [
+          8,
+          9
+        ],
+        "max_channel_error": 0,
+        "observed_pixels": 5723,
+        "ordinal": 0,
+        "triangle_margin_px": 2.0
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "png_sha256": "66dc2fd33b5613509c7a8c3cb1ed3f08fcc6b6c5b8015ca445622e805619f572",
+        "vertices": 8,
+        "pipeline_generation": 3,
+        "position_upload_bytes": 1152,
+        "uv_upload_bytes": 64,
+        "texture_upload_bytes": 172,
+        "texture_allocation_bytes": 192,
+        "angle": 0.0,
+        "controls": [
+          1946,
+          1030
+        ],
+        "distinct_texels": [
+          14,
+          9
+        ],
+        "max_channel_error": 0,
+        "observed_pixels": 5191,
+        "ordinal": 1,
+        "triangle_margin_px": 2.0
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "png_sha256": "0e9e12091be8665e8b9d10e3627bc9059076a06afe0a60f50a2a39e137e974fa",
+        "vertices": 8,
+        "pipeline_generation": 3,
+        "position_upload_bytes": 1152,
+        "uv_upload_bytes": 64,
+        "texture_upload_bytes": 172,
+        "texture_allocation_bytes": 192,
+        "angle": 60.0,
+        "controls": [
+          1946,
+          1055
+        ],
+        "distinct_texels": [
+          14,
+          9
+        ],
+        "max_channel_error": 0,
+        "observed_pixels": 5206,
+        "ordinal": 1,
+        "triangle_margin_px": 2.0
+      }
+    ],
+    "walker_smoke": {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "png_sha256": "9376d00935a773d3a620e8863c1598e52865994282efb78d73bdba5d7238186b",
+      "vertices": 752,
+      "pipeline_generation": 3,
+      "position_upload_bytes": 108288,
+      "uv_upload_bytes": 6016,
+      "texture_upload_bytes": 172,
+      "texture_allocation_bytes": 2048,
+      "bound_nodes": 13,
+      "time_ticks": 12.0,
+      "walk_weight": 0.800000011920929
+    },
+    "untextured_smoke": {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "png_sha256": "a9b0a73966cd36486b0c14b8eea808bbea34cbbf252a94998bc43e5802de1a1d",
+      "vertices": 9,
+      "pipeline_generation": 3,
+      "position_upload_bytes": 1296,
+      "uv_upload_bytes": 0,
+      "texture_upload_bytes": 0,
+      "texture_allocation_bytes": 0
+    }
+  }
+}

@@ -1,0 +1,600 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "desktop FPS comparison",
+  "machine": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "primary": [
+      3440,
+      1440
+    ],
+    "client_refresh_hz": 200
+  },
+  "installed": {
+    "release": "terrain-grid-262d75e",
+    "client_sha256": "e5aa7f901c05cd51048a59a348be5f304e248eadf45769d87e2868a5c5d0e2c4",
+    "inputs": "2026-12-11-terrain-grid.json, original_scene + bank + collision + effective + terrain, SHA-256 verified"
+  },
+  "test": {
+    "local_source": "c228f12b5395ce9e5c0040b428a40ec37d3a2b745ce1c21606b8d9c8d83aeb7b",
+    "client_sha256": "92820c2a911db34cefb09bac40c00fd30cc01264e7df9bf480a0383663ae8f07",
+    "included": "lead pose update before INT019",
+    "profile": "release"
+  },
+  "method": "No input at spawn, 2 workers, audio, uncapped IMMEDIATE, validation and GPU timing off. First 30 intervals excluded. Only the first sample ran via the desktop script with --frames. The installed launcher rejects --width. Both direct clients received equivalent startup inputs and explicit --width/--height for nondefault sizes.",
+  "end_position": [
+    17.016918,
+    33.82535,
+    -17.645073
+  ],
+  "static_vertices": 98658,
+  "dynamic_geometry_builds": 0,
+  "samples": [
+    {
+      "tag": "cmd",
+      "build": "installed",
+      "entry": "desktop cmd",
+      "extent": [
+        1280,
+        720
+      ],
+      "frames": 6000,
+      "measured": 5970,
+      "fps": 3263.16,
+      "p99_frame_ms": 0.4232,
+      "report_sha256": "cd9b966757a32b55a60c20fa4c7708293ace07c7f38ddf9553fca4878be4fcdf"
+    },
+    {
+      "tag": "b1",
+      "build": "test",
+      "entry": "direct client",
+      "extent": [
+        1280,
+        720
+      ],
+      "frames": 6000,
+      "measured": 5970,
+      "fps": 3245.62,
+      "p99_frame_ms": 0.4512,
+      "report_sha256": "1a8b2217bb316f1543f0aa38d5fe11d3e0e272c9c4d9dee1e81c314686784939"
+    },
+    {
+      "tag": "a1",
+      "build": "installed",
+      "entry": "direct client",
+      "extent": [
+        1280,
+        720
+      ],
+      "frames": 6000,
+      "measured": 5970,
+      "fps": 3160.82,
+      "p99_frame_ms": 0.4883,
+      "report_sha256": "152fa64fbea5a1636d31d973076a509c0bb874d6546d068ff1d071c4301dcb28"
+    },
+    {
+      "tag": "a2",
+      "build": "installed",
+      "entry": "direct client",
+      "extent": [
+        1280,
+        720
+      ],
+      "frames": 6000,
+      "measured": 5970,
+      "fps": 3212.42,
+      "p99_frame_ms": 0.4571,
+      "report_sha256": "065fbd5d68ed83ccef1e75a1c0c5d1899f15e2fba716911b177b4b132c66ab91"
+    },
+    {
+      "tag": "b2",
+      "build": "test",
+      "entry": "direct client",
+      "extent": [
+        1280,
+        720
+      ],
+      "frames": 6000,
+      "measured": 5970,
+      "fps": 3276.43,
+      "p99_frame_ms": 0.418,
+      "report_sha256": "474d871397851701c4b25a7ce9eca29e07882b5a7181cb2845b4a167c594f9d2"
+    },
+    {
+      "tag": "aHD",
+      "build": "installed",
+      "entry": "direct client",
+      "extent": [
+        1920,
+        1080
+      ],
+      "frames": 6000,
+      "measured": 5970,
+      "fps": 2970.53,
+      "p99_frame_ms": 0.5009,
+      "report_sha256": "00d6e33213e8b10d6be2f0c4bb36095a7784a12da749a74adb1821eafa52297e"
+    },
+    {
+      "tag": "bHD",
+      "build": "test",
+      "entry": "direct client",
+      "extent": [
+        1920,
+        1080
+      ],
+      "frames": 6000,
+      "measured": 5970,
+      "fps": 3036.6,
+      "p99_frame_ms": 0.46,
+      "report_sha256": "55644fb566ff189e5633b0f41b990531a9cba9e02e39055dec508b209c6c3346"
+    },
+    {
+      "tag": "aw1",
+      "build": "installed",
+      "entry": "direct client",
+      "extent": [
+        3440,
+        1440
+      ],
+      "frames": 8000,
+      "measured": 7970,
+      "fps": 2366.01,
+      "p99_frame_ms": 0.6854,
+      "report_sha256": "1e5c339ee4ef36af1db0c552740705ca3126ec7ca96ca927a2b1c83dc7d4d96b"
+    },
+    {
+      "tag": "bw1",
+      "build": "test",
+      "entry": "direct client",
+      "extent": [
+        3440,
+        1440
+      ],
+      "frames": 8000,
+      "measured": 7970,
+      "fps": 2308.0,
+      "p99_frame_ms": 0.6943,
+      "report_sha256": "942110592217e935f99189b0c2699016eb09a7ce00a97266ddecbad7d9d1a5f9"
+    },
+    {
+      "tag": "bw2",
+      "build": "test",
+      "entry": "direct client",
+      "extent": [
+        3440,
+        1440
+      ],
+      "frames": 8000,
+      "measured": 7970,
+      "fps": 2304.14,
+      "p99_frame_ms": 0.7419,
+      "report_sha256": "ef1d4b960f6a882cce3013cc7480d95115855aed843d6d47e6f45de8bcbf906f"
+    },
+    {
+      "tag": "aw2",
+      "build": "installed",
+      "entry": "direct client",
+      "extent": [
+        3440,
+        1440
+      ],
+      "frames": 8000,
+      "measured": 7970,
+      "fps": 2326.34,
+      "p99_frame_ms": 0.7316,
+      "report_sha256": "c04b271d90398896915ef9b2d1691672f74cf0d166b4c1985e4bc47e3a7c6270"
+    },
+    {
+      "tag": "awlong",
+      "build": "installed",
+      "entry": "direct client",
+      "extent": [
+        3440,
+        1440
+      ],
+      "frames": 32000,
+      "measured": 31970,
+      "fps": 2259.53,
+      "p99_frame_ms": 0.7537,
+      "report_sha256": "c45d31fb2d48e421445944dcff1140ea93906c6d1fbeedd633aa696f487c3a17"
+    }
+  ],
+  "limits": [
+    "Short runs. No movement was scripted. Camera trace, device clocks and background load were not controlled. No GPU-only timing. The reported 1300 to 1600 FPS was not reproduced as a run average. The 250 ms F3 counter samples shorter intervals.",
+    "Not a display refresh measurement, full-scene benchmark or old-GPU target. Unchanged desktop entrypoint and release."
+  ],
+  "title_probe": {
+    "build": "installed",
+    "entry": "direct client",
+    "extent": [
+      3440,
+      1440
+    ],
+    "frames": 40000,
+    "measured": 39970,
+    "fps": 2055.55,
+    "p99_frame_ms": 1.0779,
+    "changed_title_samples": 75,
+    "min_fps": 1616,
+    "max_fps": 2248,
+    "observations_in_reported_range": 0,
+    "method": "Read the launched client process title about every 90 ms. Only changed readings recorded. Equal consecutive F3 labels can be coalesced, and short labels may be missed. These are observations, not an unbiased distribution.",
+    "samples": [
+      {
+        "elapsed_ms": 1221,
+        "fps": 2157,
+        "frame_ms": 0.46
+      },
+      {
+        "elapsed_ms": 1421,
+        "fps": 2222,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 1706,
+        "fps": 2165,
+        "frame_ms": 0.46
+      },
+      {
+        "elapsed_ms": 1989,
+        "fps": 2195,
+        "frame_ms": 0.46
+      },
+      {
+        "elapsed_ms": 2175,
+        "fps": 2213,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 2454,
+        "fps": 2238,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 2733,
+        "fps": 2241,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 2921,
+        "fps": 2188,
+        "frame_ms": 0.46
+      },
+      {
+        "elapsed_ms": 3201,
+        "fps": 2149,
+        "frame_ms": 0.47
+      },
+      {
+        "elapsed_ms": 3481,
+        "fps": 2188,
+        "frame_ms": 0.46
+      },
+      {
+        "elapsed_ms": 3667,
+        "fps": 2202,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 3948,
+        "fps": 2186,
+        "frame_ms": 0.46
+      },
+      {
+        "elapsed_ms": 4228,
+        "fps": 2235,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 4416,
+        "fps": 2248,
+        "frame_ms": 0.44
+      },
+      {
+        "elapsed_ms": 4697,
+        "fps": 2241,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 4977,
+        "fps": 2219,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 5257,
+        "fps": 2232,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 5444,
+        "fps": 2243,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 5724,
+        "fps": 2230,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 6006,
+        "fps": 2155,
+        "frame_ms": 0.46
+      },
+      {
+        "elapsed_ms": 6193,
+        "fps": 2147,
+        "frame_ms": 0.47
+      },
+      {
+        "elapsed_ms": 6475,
+        "fps": 2129,
+        "frame_ms": 0.47
+      },
+      {
+        "elapsed_ms": 6756,
+        "fps": 2209,
+        "frame_ms": 0.45
+      },
+      {
+        "elapsed_ms": 6941,
+        "fps": 1949,
+        "frame_ms": 0.51
+      },
+      {
+        "elapsed_ms": 7220,
+        "fps": 1936,
+        "frame_ms": 0.52
+      },
+      {
+        "elapsed_ms": 7499,
+        "fps": 1994,
+        "frame_ms": 0.5
+      },
+      {
+        "elapsed_ms": 7685,
+        "fps": 2029,
+        "frame_ms": 0.49
+      },
+      {
+        "elapsed_ms": 7963,
+        "fps": 1995,
+        "frame_ms": 0.5
+      },
+      {
+        "elapsed_ms": 8244,
+        "fps": 2070,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 8431,
+        "fps": 2099,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 8710,
+        "fps": 2105,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 8991,
+        "fps": 2040,
+        "frame_ms": 0.49
+      },
+      {
+        "elapsed_ms": 9176,
+        "fps": 2053,
+        "frame_ms": 0.49
+      },
+      {
+        "elapsed_ms": 9459,
+        "fps": 2052,
+        "frame_ms": 0.49
+      },
+      {
+        "elapsed_ms": 9742,
+        "fps": 1960,
+        "frame_ms": 0.51
+      },
+      {
+        "elapsed_ms": 9928,
+        "fps": 1922,
+        "frame_ms": 0.52
+      },
+      {
+        "elapsed_ms": 10207,
+        "fps": 2088,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 10487,
+        "fps": 2100,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 10675,
+        "fps": 1995,
+        "frame_ms": 0.5
+      },
+      {
+        "elapsed_ms": 10956,
+        "fps": 1837,
+        "frame_ms": 0.54
+      },
+      {
+        "elapsed_ms": 11236,
+        "fps": 2051,
+        "frame_ms": 0.49
+      },
+      {
+        "elapsed_ms": 11516,
+        "fps": 1900,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 11703,
+        "fps": 2070,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 11985,
+        "fps": 1974,
+        "frame_ms": 0.51
+      },
+      {
+        "elapsed_ms": 12264,
+        "fps": 2008,
+        "frame_ms": 0.5
+      },
+      {
+        "elapsed_ms": 12450,
+        "fps": 2022,
+        "frame_ms": 0.49
+      },
+      {
+        "elapsed_ms": 12731,
+        "fps": 2046,
+        "frame_ms": 0.49
+      },
+      {
+        "elapsed_ms": 13009,
+        "fps": 1796,
+        "frame_ms": 0.56
+      },
+      {
+        "elapsed_ms": 13195,
+        "fps": 1865,
+        "frame_ms": 0.54
+      },
+      {
+        "elapsed_ms": 13475,
+        "fps": 1988,
+        "frame_ms": 0.5
+      },
+      {
+        "elapsed_ms": 13754,
+        "fps": 1814,
+        "frame_ms": 0.55
+      },
+      {
+        "elapsed_ms": 13940,
+        "fps": 1616,
+        "frame_ms": 0.62
+      },
+      {
+        "elapsed_ms": 14219,
+        "fps": 1787,
+        "frame_ms": 0.56
+      },
+      {
+        "elapsed_ms": 14500,
+        "fps": 1878,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 14969,
+        "fps": 1873,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 15248,
+        "fps": 1893,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 15434,
+        "fps": 1898,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 15718,
+        "fps": 1904,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 15999,
+        "fps": 1891,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 16186,
+        "fps": 1931,
+        "frame_ms": 0.52
+      },
+      {
+        "elapsed_ms": 16466,
+        "fps": 1890,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 16745,
+        "fps": 1887,
+        "frame_ms": 0.53
+      },
+      {
+        "elapsed_ms": 16933,
+        "fps": 1960,
+        "frame_ms": 0.51
+      },
+      {
+        "elapsed_ms": 17213,
+        "fps": 1996,
+        "frame_ms": 0.5
+      },
+      {
+        "elapsed_ms": 17491,
+        "fps": 2103,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 17770,
+        "fps": 2100,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 17957,
+        "fps": 2116,
+        "frame_ms": 0.47
+      },
+      {
+        "elapsed_ms": 18239,
+        "fps": 2112,
+        "frame_ms": 0.47
+      },
+      {
+        "elapsed_ms": 18519,
+        "fps": 2114,
+        "frame_ms": 0.47
+      },
+      {
+        "elapsed_ms": 18706,
+        "fps": 2098,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 18986,
+        "fps": 2103,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 19267,
+        "fps": 2111,
+        "frame_ms": 0.47
+      },
+      {
+        "elapsed_ms": 19454,
+        "fps": 2112,
+        "frame_ms": 0.47
+      },
+      {
+        "elapsed_ms": 19734,
+        "fps": 2097,
+        "frame_ms": 0.48
+      },
+      {
+        "elapsed_ms": 20014,
+        "fps": 2169,
+        "frame_ms": 0.46
+      }
+    ]
+  }
+}

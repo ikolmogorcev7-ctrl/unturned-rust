@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "task": "INT030",
+  "date": "2026-12-15",
+  "assigned_base": "9e839240b4d6d064d40e38e3f4f2b4143ea4ef98a4a35906d1a09746ae57330c",
+  "base": "f0845b787debb651586fecbbc42f327a6704fdd1e6067c03a06ac7273c95a7eb",
+  "base_runs": [
+    49517486527,
+    49517477952
+  ],
+  "merged": [
+    {
+      "pr": 60,
+      "task": "CONTENT-030",
+      "head": "d66471c641f47f90b9e1e4d42483f4e17252fc29d495f37ea9142d61c7b143c8",
+      "ci": 49511754421,
+      "merge": "5b8ceb2a5a8fb9bc2ac32c5bd7f7a531cba764393b42c09125767198beb33962"
+    },
+    {
+      "pr": 61,
+      "task": "GPU-031",
+      "head": "eb68bf8f355a57afa128fd7be5add22817eea4e2ae3cbea001e4653e3466bdf7",
+      "ci": 49511961254,
+      "merge": "4075e84d10bbd7c4f78a4324bc4d9bd774a4b9aee8891c8c34248658ca758524"
+    }
+  ],
+  "source_commit": "4075e84d10bbd7c4f78a4324bc4d9bd774a4b9aee8891c8c34248658ca758524",
+  "source_runs": [
+    49518757568,
+    49518740902
+  ],
+  "candidate": "d0c5c0d129d9614ecf88ab5fae2a78e46e590d9b1a27d1c819dc9d58e6af395c",
+  "shared_tree": "dd13156f7967824a8bed984b08bf027d8c060ff643a657f20cdbf22923f396a4",
+  "tests": [
+    {
+      "command": "test --locked -p native-assets --example compose_surface",
+      "passed": 10
+    },
+    {
+      "command": "test --locked -p native-client --bin native-client -- character_capture::surface_gpu_tests::lit:: character_capture::surface_light:: renderer::character_tests:: character_cpu::bridge::tests::locomotion::",
+      "passed": 29,
+      "ignored": 1
+    },
+    {
+      "command": "clippy --locked -p native-client --bin native-client --tests -- -D warnings"
+    }
+  ],
+  "client": {
+    "source": "381b489ec04f073472ac7d43451f5b295a0d1ee61a91dea33638822cc4aca163",
+    "tree": "8677417bb18ba510b3907cb46fadfbbbcc965808860aa58c95ebeebdce8dc4ad",
+    "commands": [
+      {
+        "command": "build --locked --release -p native-client --bin native-client"
+      },
+      {
+        "command": "test --locked -p native-client --bin native-client -- character_capture::surface_light:: character_capture::world:: character_capture::surface_gpu_tests::lit::",
+        "passed": 18,
+        "ignored": 1
+      },
+      {
+        "command": "clippy --locked -p native-client --bin native-client --tests -- -D warnings"
+      }
+    ],
+    "input": {
+      "generation": "bfd2c6d7d6d77b980a92a78ba6b697a6b1824165ed3f5c2e480aae75cbba0cef",
+      "uv_sha256": "44cf09c088683bf4cf22dd7831000f98437e1e2653ecd453e82bb3c634501a31",
+      "width": 320,
+      "height": 32,
+      "schema": 1,
+      "root": 0,
+      "skin_ordinal": 0,
+      "colour_sha256": "b51892e70c88ec512c0e386b6734b07e24be5f3cc51868d6790cecbf2290806d",
+      "image_sha256": "89c490640e6722f9b119379cc8218d3df1268602b4089adce13d7ff2863da2b0",
+      "idle_sha256": "e1203117eaf69c87942afd803e72fdf7f94842a9375b50572c5ee7960fdcf7be",
+      "walk_sha256": "e240cb32173131874a9d2932189728fa75433d281e63fbc2849ee9fd306b8012",
+      "run_sha256": "b95ca66ccf4a1e44328ba051d744f010663593492726acd2d2cac71bd724ebd9",
+      "preview_sha256": "8c57ca650a46b756521599f031e92b32eec68c31077ea4a4b823a372e4e91fa4"
+    },
+    "light": "--character-light=0.65,0.82,-0.36,0.34",
+    "presentations": [
+      {
+        "test": "lit-rtx",
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          960,
+          540
+        ],
+        "frames": 28,
+        "run_time": 28.0,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "texture_uploads": 1,
+        "uv_uploads": 1,
+        "png": "6a1881aa13ec50ca35589b653df588998b7e32a2d1ae2bdc8a7faf65efa9f44c",
+        "requests": {
+          "due_checks": 1,
+          "footstep_requests": 1,
+          "landing_requests": 1,
+          "logically_handled": 0
+        }
+      },
+      {
+        "test": "unlit-rtx",
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          960,
+          540
+        ],
+        "frames": 28,
+        "run_time": 28.0,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "texture_uploads": 1,
+        "uv_uploads": 1,
+        "png": "d499dc38c8e425ab8628fcd1c7950fdc6ae256cef1aee05b3dea1b3b175a0c6b",
+        "requests": {
+          "due_checks": 1,
+          "footstep_requests": 1,
+          "landing_requests": 1,
+          "logically_handled": 0
+        }
+      },
+      {
+        "test": "lit-swift",
+        "gpu": "SwiftShader Device (Subzero)",
+        "extent": [
+          960,
+          540
+        ],
+        "frames": 28,
+        "run_time": 28.0,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "texture_uploads": 1,
+        "uv_uploads": 1,
+        "png": "29efeeb2212842a5a0b254b53cf3c80dbca72be8cc645f953855b4cc092f905b",
+        "requests": {
+          "due_checks": 1,
+          "footstep_requests": 1,
+          "landing_requests": 1,
+          "logically_handled": 0
+        }
+      },
+      {
+        "test": "lit-checked",
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          1280,
+          720
+        ],
+        "frames": 28,
+        "run_time": 18.0,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "texture_uploads": 1,
+        "uv_uploads": 1,
+        "png": null,
+        "requests": {
+          "due_checks": 1,
+          "footstep_requests": 1,
+          "landing_requests": 1,
+          "logically_handled": 2
+        }
+      }
+    ]
+  },
+  "ownership_cases": 1025,
+  "limits": "Lighting and layering checks use authored synthetic inputs. Full images differ across Vulkan devices. No hardware audio latency measurements. Separately tested a static cached model without materials or animation. No gameplay deployment.",
+  "existing_cache_check": {
+    "generation": "434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239",
+    "cpu_skin_counts": [
+      464,
+      188
+    ],
+    "nodes": 30,
+    "archived_static_image_match": "528696de57decef68bd3e171fc85c9e2240b5f098cef3cebb5d5da8aec5fe7f9",
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "vertex_count": 464,
+    "policy": "SerializedDescendants",
+    "ordinal": 0,
+    "root": 0,
+    "validation_errors": 0,
+    "validation_warnings": 0,
+    "reference": "2026-12-13-character-world.json",
+    "prior_keys": "2026-12-11-integration-11.json"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "task": "INT032",
+  "date": "2026-12-16",
+  "base": "c002e8af98785358a05a7e9efd7356eda6b422a7d1548df642980fcb28ad688f",
+  "merged": [
+    {
+      "pr": 64,
+      "head": "ce9e038f6fa7af5e7b0458508d77edcd5190c62139cbd611aec1c421e62d22ab",
+      "ci": 49569813291,
+      "ready_ci": 49578490312,
+      "merge": "2ebdf714d9e10e76d7bc8085e0bbffd0c23278a5c140eede6d90b28120dce128",
+      "runs": [
+        49580803482,
+        49580782328
+      ]
+    },
+    {
+      "pr": 65,
+      "head": "0a62f7453b47961159acfe99725c9d05e5ea1fcbfb0d76bce41cad02114ea944",
+      "ci": 49569874661,
+      "ready_ci": 49578498822,
+      "merge": "083f7a7b56ddf32ce32fb54bb0b80a6fc80051e726c7bbf13275e7aa099865fc",
+      "runs": [
+        49582894135,
+        49582874713
+      ]
+    }
+  ],
+  "candidate": "d8992db7f1706e14a983c9172be506e26f9a96db0a50c0569a5f97fec4c7d19b",
+  "shared_tree": "319754295a27b990a1fdfaf3481c8c8fee5f186e1678b94b2b23824480a84bb2",
+  "source_commit": "083f7a7b56ddf32ce32fb54bb0b80a6fc80051e726c7bbf13275e7aa099865fc",
+  "client_sha256": "9f6d6d9c9f1896da10a973c8caed9fca51e448319c6041badf7a7effe6f67335",
+  "preview_sha256": "382dd1bab284403c8fc5c739d26839ccdf90f5d87de46f419fff8d352832bf4f",
+  "checks": {
+    "joint": {
+      "compose_surface": 16,
+      "camera_world_renderer": 38,
+      "release": "pass"
+    },
+    "ownership_cases": 1046
+  },
+  "source": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "face": "StandardClothes.shader 49-63",
+    "sweep": "PlayerLook.cs 1087-1129"
+  },
+  "limits": [
+    "0.62 m entry and 0.65 m recovery thresholds are native presentation choices. CPU wall test covers 30, 60 and 144 Hz. GPU smoke covers a different route with explicit view toggles.",
+    "Face composition used synthetic RGBA8 fixtures. The existing surface was reused for live camera testing. No new in-game face selection.",
+    "The installed launcher and play build remain on 455fc158. No manual play or GPU performance claim."
+  ],
+  "live": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "width": 3440,
+    "height": 1440,
+    "presented_frames": 64,
+    "validation_enabled": true,
+    "validation_errors": 0,
+    "swapchain_builds": 3,
+    "validation_warnings": 0,
+    "player_view": {
+      "body_visible": true,
+      "constrained": false,
+      "constrained_frames": 48,
+      "distance": 1.9923168420791626,
+      "hidden_frames": 8,
+      "near": 0.08,
+      "shoulder": 0.9976049661636353,
+      "vertical_fov_degrees": 100.0
+    },
+    "arguments": "--character-live --player-view right --uncapped --frames 64 --player-smoke --smoke-move-ticks 84 --stance-smoke prone --view-smoke --recreate-at-frame 30 --validation"
+  },
+  "worker_observations": {
+    "wall": "docs/agents/agent-3/GPU-033.md",
+    "changes_in_two_seconds": [
+      8,
+      1
+    ],
+    "face": "docs/agents/agent-2/CONTENT-032.md"
+  }
+}

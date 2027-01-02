@@ -1,0 +1,225 @@
+{
+  "task": "GPU-054",
+  "assignment_base": "b25f12b37ba769460ccb9cdb9feec2ab3a358fb1c01c655d8f1bc7046c2a6a5a",
+  "branch": "codex/agent-3-renderer",
+  "review": "Exact submission SHA and CI are recorded in the pull request.",
+  "inputs": {
+    "unity": "2022.3.62f3",
+    "archive": "Bundles/core.masterbundle",
+    "archive_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "cab": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+    "held_index_sha256": "f17ac8456f938e6ca10358fcc1a65a5e0179a2e8f7dd0d0ef9c517ac5b677b3b",
+    "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_anisotropy": "Assets/Runtime/Assembly-CSharp/Unturned/Settings/GraphicsSettings.cs:722-731",
+    "sdk_blob": "cbc6f15b85b5e0a566934d4c07908e7038c06a46"
+  },
+  "archive": {
+    "definitions": 169,
+    "models": 168,
+    "materials": 140,
+    "unique_textures": 119,
+    "unique_base_digests": 119,
+    "levels": 238,
+    "extra_levels": 119,
+    "formats": {
+      "RGB24": 107,
+      "RGBA32": 11,
+      "DXT1": 1
+    },
+    "bytes": {
+      "base": 87562,
+      "extra": 4162,
+      "total": 91724
+    },
+    "point_repeat_chains": 93,
+    "point_clamp_single": 16,
+    "bilinear_clamp_single": 10,
+    "srgb": 119,
+    "bias": 0,
+    "aniso": 16,
+    "preserve_coverage": 0,
+    "alpha_reference": 0.5,
+    "rgba_decoder_mismatches": 0,
+    "png_base_mismatches": 0,
+    "second_read_equal_ranges": 119
+  },
+  "lod0": {
+    "materials": 136,
+    "textured_materials": 116,
+    "textures": 115,
+    "formats": {
+      "RGB24": 103,
+      "RGBA32": 11,
+      "DXT1": 1
+    },
+    "levels": 230,
+    "extra_levels": 115,
+    "level_count_histogram": {
+      "1": 26,
+      "2": 80,
+      "3": 2,
+      "4": 2,
+      "6": 5
+    },
+    "archive_bytes": {
+      "base": 87526,
+      "extra": 4150,
+      "total": 91676
+    },
+    "box_by_texture": {
+      "changed_levels": 15,
+      "changed_pixels": 176,
+      "total_pixels": 1663,
+      "peak_unorm8": 9
+    },
+    "box_whole_sheet_each_size": {
+      "changed_vs_archive": 38,
+      "changed_vs_individual_box": 24,
+      "peak_unorm8": 127
+    }
+  },
+  "item_13": {
+    "body": {
+      "path_id": "-6968181879206913427",
+      "sides": [
+        32,
+        16,
+        8,
+        4,
+        2,
+        1
+      ],
+      "bytes": [
+        512,
+        128,
+        32,
+        8,
+        8,
+        8
+      ],
+      "extra_decoded_bytes": 1364,
+      "box_errors_extra": [
+        9,
+        5,
+        6,
+        1,
+        2
+      ]
+    },
+    "filling": {
+      "path_id": "-1857766679631885685",
+      "side": 32,
+      "bytes": 4096,
+      "levels": 1,
+      "cutoff": 0.125
+    }
+  },
+  "local_only": {
+    "pack_bytes": 12396,
+    "pack_payload_bytes": 6668,
+    "manifest_bytes": 220465,
+    "reference_bytes": 3196620,
+    "sha256": {
+      "bundle/levels.bin": "153951210145c93f9b53b2594a9d56b7926cd01bb4bcca2a13dfc2eae9a45576",
+      "bundle/manifest.json": "c81afefc75ff12a78f3ab8caf65c63d13c89e829f4d0bf4dd38f2b0485e51f9f",
+      "reference.bin": "d4f98f1ec608dfec6ce1407101f35f93ea8322d6ad7bd86caf20144e1e3884bc",
+      "core.py": "920fcc062b6443298bff994e427bc8e9a4e9f090f77472e322cd1e047596b4ae",
+      "pack.py": "2e8616d63449d0cfdc06436ec6e5532d25e211d79b35f966e038a6c74d64fe90",
+      "reference.py": "33ec4470f0e9fce65c139d2dfc2de06082070d292ba8b91f707c666c15c90cb6",
+      "repeat.py": "f92bc79a9ee1e284d3ae97ff612e2fb92f5947816bcf5dda6b23aed1cf0b86a7",
+      "naga/srgb.spv": "7d59399ff83f1e9e7abf40924d2ae6f780ee10f5be0caeb0b80d8843f78c58ea",
+      "naga/unorm.spv": "f35a067965eead5af49f1710c41bf4befbfac8295d8146bc6e5545178e9c43a5"
+    }
+  },
+  "memory_bytes": {
+    "pack_cap": 1097744,
+    "records_cap": 147456,
+    "offsets_cap": 32768,
+    "scratch_cap": 262144,
+    "selected_scratch": 16384,
+    "selected_extra_rgba": 6652,
+    "selected_records": 4016,
+    "selected_offsets": 460,
+    "selected_retained_x64_excluding_borrowed_pack": 4540
+  },
+  "cpu_per_sheet": {
+    "rows_used_before_after": {
+      "256": [
+        128,
+        159
+      ],
+      "512": [
+        96,
+        127
+      ]
+    },
+    "walk_bytes": 1963840,
+    "walk_sha256": "7fb90719b42e87c6a573b1a71736b41f06544dbc868b2274df65cca66338c81c",
+    "choices": 1972,
+    "nonzero_choices": 1335,
+    "choice_errors": 0,
+    "samples": 96628,
+    "clipped": 8024,
+    "clip_errors": 0,
+    "max_abs_error": 1.86893634346319e-7,
+    "abs_tolerance": 0.000002,
+    "worst": {
+      "item": 1120,
+      "node": 2,
+      "gradient": 0,
+      "probe": 1,
+      "channel": "R"
+    }
+  },
+  "offline": {
+    "naga": "27.0.3",
+    "checksum": "066cf25f0e8b11ee0df221219010f213ad429855f57c494f995590c861a9a7d8",
+    "level_wgsl_sha256": "63e96bc400b11c5f770ab1b810ed7e2353730e50f838c7e1bddc0d8f555ee03d",
+    "validation": "all, empty capabilities",
+    "bindings": [
+      "sheet",
+      "materials",
+      "addresses"
+    ],
+    "strides": [
+      48,
+      16
+    ],
+    "spv": "1.0",
+    "words_per_variant": 2093,
+    "variants": [
+      "sRGB",
+      "UNORM"
+    ]
+  },
+  "local_checks": {
+    "wrapper": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs",
+    "cargo_args_passed": [
+      "fmt --all -- --check",
+      "clippy --locked -p native-client --test held_mips -- -D warnings",
+      "test --locked -p native-client --test held_mips",
+      "test --locked -p native-client --test held_mips -- --ignored --exact held_mips::tests::local_mip_reference --nocapture",
+      "run --locked --offline --manifest-path <local-output>/naga/Cargo.toml"
+    ],
+    "ordinary_passed": 21,
+    "ordinary_ignored": 4,
+    "selected_ignored_passed": 1,
+    "preflight": "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
+    "reference_env": {
+      "GPU054_INDEX": "held.json",
+      "GPU054_PACK": "bundle/levels.bin",
+      "GPU054_REFERENCE": "reference.bin"
+    }
+  },
+  "not_run_locally": [
+    "device rendering and Vulkan validation",
+    "original game and visual comparison",
+    "audio",
+    "workspace tests and release build"
+  ],
+  "open": [
+    "Actual anisotropy and derivative precision require a device check.",
+    "Item 1708 shader semantics unknown.",
+    "Only the observed mip and wrap profiles are supported."
+  ]
+}

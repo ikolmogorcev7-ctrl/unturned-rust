@@ -1,0 +1,57 @@
+{
+  "task": "GPU-015",
+  "base": "cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a",
+  "before_first_GPU": true,
+  "fixture": "New authored small MaterialScene/CPU skin fixture only",
+  "profiles": [
+    "opaque-unlit-v2",
+    "opaque-Lambert-v1"
+  ],
+  "capture_requests_total": 8,
+  "snapshot_count_cap": 40,
+  "snapshot_bytes": 668,
+  "capture_max_dimensions": [
+    128,
+    96
+  ],
+  "encoded_PNG_per_image": 4096,
+  "total_evidence_bound": 452704,
+  "hard_limit_bytes": 4194304,
+  "criteria": {
+    "RGB_u8": 2,
+    "alpha": 255,
+    "clear_RGBA": [
+      162,
+      203,
+      230,
+      255
+    ],
+    "safe_center_margin": 3
+  },
+  "sources": [
+    {
+      "path": "crates/client/src/renderer.rs",
+      "LF_sha256": "791710af4042e6976cde80c10d968d2258a6f0e2ee2b5616a0ca297773af3eac"
+    },
+    {
+      "path": "crates/client/src/renderer/materials.rs",
+      "LF_sha256": "4abe77fae2939cf626d2a26e3eb8c8773467a0d1bfe47e2ab8b50ec2f0cd2096"
+    },
+    {
+      "path": "crates/client/src/renderer/textures.rs",
+      "LF_sha256": "7314f822f2b045e587dd2ec1f7ac9586fc87802d32d8b311f99bbb09d12b1d2e"
+    },
+    {
+      "path": "crates/client/src/renderer/lighting.rs",
+      "LF_sha256": "ef532cc70d5ca86c893cd6754848726f44d75fdd5f75cea789a9f907853e97ee"
+    },
+    {
+      "path": "crates/client/src/renderer/character_material_tests.rs",
+      "LF_sha256": "8877adeca911d1a0aff849d99d9ef906895e2055194fb470be91c0d2abbd2b9d"
+    },
+    {
+      "path": "crates/client/src/renderer/character_material_gpu_tests.rs",
+      "LF_sha256": "1190a8ca9524ef29a3030d5db95c72c4fd1d0b663212a2f70a8326f0a13ba79d"
+    }
+  ]
+}

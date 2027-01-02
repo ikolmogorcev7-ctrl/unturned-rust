@@ -1,0 +1,623 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "CHAR-RIG001B2B2E",
+  "target_branch": "codex/native-foundation",
+  "source_commit": "2e06bb6ab828e65064d21bbe998abce4958971be9d1ed97102078c132fe2183e",
+  "source_tree": "43a87edf89c0ef68c4255917fa547e73e49456faecee71da5d7b913048e5a0fc",
+  "implementation": [
+    "0a1025b68b32c5d4611b275837418c92b229ff7c93f486023ec17a4afd16ea94",
+    "bfe6f24a696c489a7377a92a64d98f2db5b611b5678f8f4db25f2a98e35d09d6"
+  ],
+  "integration": "2026-12-13-integration-18.json",
+  "contract": "docs/contracts/CHARACTER_WORLD_PREVIEW_V1.md",
+  "local": {
+    "fmt": true,
+    "clippy_all_targets_deny_warnings": true,
+    "release": true,
+    "workspace_passed": 1441,
+    "unique_names": 1295,
+    "ignored": 58,
+    "failed": 0,
+    "ownership_cases": 788,
+    "static_second_skin_cli_explicit_ignored_test": "PASS",
+    "oracle_self_test": {
+      "synthetic": "PASS",
+      "rejected": {
+        "stuck_at_start": "silhouette disagrees: 787 missing interior pixels",
+        "twice_motion": "silhouette disagrees: 716 missing interior pixels",
+        "extra_tint_pixel": "silhouette disagrees: 1 extra tint pixels",
+        "twice_feet": "silhouette disagrees: 830 missing interior pixels",
+        "retained_source_origin": "silhouette disagrees: 830 missing interior pixels",
+        "wrong_yaw_sign": "silhouette disagrees: 232 missing interior pixels"
+      },
+      "start_bounds": [
+        236,
+        135,
+        297,
+        254
+      ],
+      "moved_bounds": [
+        281,
+        130,
+        335,
+        227
+      ],
+      "predicted_bounds": [
+        281,
+        130,
+        335,
+        226
+      ]
+    },
+    "self_test_with_png_exit": 2
+  },
+  "marker": {
+    "generation": "92b606494b1d4ec891fa69c748d08d9ddc4e648aa725817faab29989ae7477b8",
+    "triangles": 92,
+    "vertices": 48,
+    "inputs": "authored tools/qa/world_fixture.py",
+    "expected": "Fixed tick feet [0,0,10 - n * 7/60]. f64 projection from authored points. Realtime capture uses reported presentation feet within the last step.",
+    "checks": [
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "frames": 1,
+        "ticks": 1,
+        "feet": [
+          0.0,
+          0.0,
+          9.883333206176758
+        ],
+        "physics_position": [
+          0.0,
+          0.0,
+          9.883333
+        ],
+        "forced_recreation": false,
+        "swapchains": 2,
+        "allocation_bytes": 1936,
+        "position_upload_bytes": 576,
+        "index_uploads": 1,
+        "position_frame_uploads": 1,
+        "completed_draws": 1,
+        "pipeline_generation": 2,
+        "verification": {
+          "extent": [
+            512,
+            384
+          ],
+          "predicted_pixels": 4426,
+          "observed_tint_pixels": 4426,
+          "tint_bounds_inclusive": [
+            241,
+            135,
+            301,
+            251
+          ],
+          "tint_rgba": [
+            225,
+            99,
+            137,
+            255
+          ],
+          "certain_interior_pixels": 1712,
+          "certain_exterior_pixels": 191451,
+          "uncertain_edge_pixels": 3445,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "edge_margin_pixels": 2.0,
+          "interior_grid_controls": 31,
+          "png_bytes": 4996,
+          "png_sha256": "e12a5b898e01c371681fb7388187138c668d8a9fa84ee52d0cb71dc5da5aacca",
+          "predicted_bounds_inclusive": [
+            241,
+            135,
+            301,
+            251
+          ],
+          "bbox_max_error_pixels": 0,
+          "eye": [
+            3,
+            2.4,
+            14
+          ],
+          "target": [
+            0,
+            1,
+            10
+          ],
+          "feet": [
+            0,
+            0,
+            9.883333333333333
+          ],
+          "yaw_radians": 0,
+          "vertices": 48,
+          "triangles": 92
+        }
+      },
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "frames": 20,
+        "ticks": 20,
+        "feet": [
+          0.0,
+          0.0,
+          7.666664123535156
+        ],
+        "physics_position": [
+          0.0,
+          0.0,
+          7.666664
+        ],
+        "forced_recreation": true,
+        "swapchains": 3,
+        "allocation_bytes": 1936,
+        "position_upload_bytes": 11520,
+        "index_uploads": 1,
+        "position_frame_uploads": 20,
+        "completed_draws": 20,
+        "pipeline_generation": 3,
+        "verification": {
+          "extent": [
+            512,
+            384
+          ],
+          "predicted_pixels": 2467,
+          "observed_tint_pixels": 2467,
+          "tint_bounds_inclusive": [
+            300,
+            128,
+            350,
+            215
+          ],
+          "tint_rgba": [
+            225,
+            99,
+            137,
+            255
+          ],
+          "certain_interior_pixels": 551,
+          "certain_exterior_pixels": 193584,
+          "uncertain_edge_pixels": 2473,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "edge_margin_pixels": 2.0,
+          "interior_grid_controls": 8,
+          "png_bytes": 5016,
+          "png_sha256": "c36b4a08cc7cb9c340191e275337799d1db791872f307e5a6cca7d11b951e378",
+          "predicted_bounds_inclusive": [
+            300,
+            128,
+            350,
+            215
+          ],
+          "bbox_max_error_pixels": 0,
+          "eye": [
+            3,
+            2.4,
+            14
+          ],
+          "target": [
+            0,
+            1,
+            10
+          ],
+          "feet": [
+            0,
+            0,
+            7.666666666666666
+          ],
+          "yaw_radians": 0,
+          "vertices": 48,
+          "triangles": 92
+        }
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "frames": 20,
+        "ticks": 20,
+        "feet": [
+          0.0,
+          0.0,
+          7.666664123535156
+        ],
+        "physics_position": [
+          0.0,
+          0.0,
+          7.666664
+        ],
+        "forced_recreation": true,
+        "swapchains": 3,
+        "allocation_bytes": 1936,
+        "position_upload_bytes": 11520,
+        "index_uploads": 1,
+        "position_frame_uploads": 20,
+        "completed_draws": 20,
+        "pipeline_generation": 3,
+        "verification": {
+          "extent": [
+            512,
+            384
+          ],
+          "predicted_pixels": 2467,
+          "observed_tint_pixels": 2467,
+          "tint_bounds_inclusive": [
+            300,
+            128,
+            350,
+            215
+          ],
+          "tint_rgba": [
+            225,
+            99,
+            137,
+            255
+          ],
+          "certain_interior_pixels": 551,
+          "certain_exterior_pixels": 193584,
+          "uncertain_edge_pixels": 2473,
+          "extra_edge_pixels": 1,
+          "missing_edge_pixels": 1,
+          "edge_margin_pixels": 2.0,
+          "interior_grid_controls": 8,
+          "png_bytes": 5032,
+          "png_sha256": "2808097af97eac174963a46a85cec330bf096090f349730be47de18aac16184a",
+          "predicted_bounds_inclusive": [
+            300,
+            128,
+            350,
+            215
+          ],
+          "bbox_max_error_pixels": 0,
+          "eye": [
+            3,
+            2.4,
+            14
+          ],
+          "target": [
+            0,
+            1,
+            10
+          ],
+          "feet": [
+            0,
+            0,
+            7.666666666666666
+          ],
+          "yaw_radians": 0,
+          "vertices": 48,
+          "triangles": 92
+        }
+      },
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "frames": 45,
+        "ticks": 13,
+        "feet": [
+          0.0,
+          0.0,
+          8.498340606689453
+        ],
+        "physics_position": [
+          0.0,
+          0.0,
+          8.483332
+        ],
+        "forced_recreation": true,
+        "swapchains": 3,
+        "allocation_bytes": 1936,
+        "position_upload_bytes": 25920,
+        "index_uploads": 1,
+        "position_frame_uploads": 45,
+        "completed_draws": 45,
+        "pipeline_generation": 3,
+        "verification": {
+          "extent": [
+            512,
+            384
+          ],
+          "predicted_pixels": 3016,
+          "observed_tint_pixels": 3016,
+          "tint_bounds_inclusive": [
+            281,
+            130,
+            335,
+            226
+          ],
+          "tint_rgba": [
+            225,
+            99,
+            137,
+            255
+          ],
+          "certain_interior_pixels": 834,
+          "certain_exterior_pixels": 192978,
+          "uncertain_edge_pixels": 2796,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "edge_margin_pixels": 2.0,
+          "interior_grid_controls": 13,
+          "png_bytes": 4882,
+          "png_sha256": "5389b21ba1f312b1f98ed6e8f1f13e7875d6f7ec3514a02f1001b2cf7ea1ef92",
+          "predicted_bounds_inclusive": [
+            281,
+            130,
+            335,
+            226
+          ],
+          "bbox_max_error_pixels": 0,
+          "eye": [
+            3,
+            2.4,
+            14
+          ],
+          "target": [
+            0,
+            1,
+            10
+          ],
+          "feet": [
+            0.0,
+            0.0,
+            8.498340606689453
+          ],
+          "yaw_radians": 0,
+          "vertices": 48,
+          "triangles": 92
+        }
+      }
+    ],
+    "same_player_and_world_checksum_as_control_20_ticks": true,
+    "control_checksum_decimal": "2375639644408031492",
+    "repeat_png_identical": "Each device compared to its own earlier release capture for frame 20, hardware also frame 1."
+  },
+  "static_image": {
+    "input": "Existing local pinned cache, unchanged. No source assets in Git.",
+    "sha256": "aac272d1c4bc62186a4f5e8eaee85837503dcb07835d1fbabd17773fcfb81145",
+    "generation": "434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239",
+    "ordinal": 0,
+    "root": 0,
+    "frame_nodes": [
+      0,
+      0
+    ],
+    "triangles": 488,
+    "vertices": 464,
+    "repeat_hardware_png_identical": true,
+    "projection": "Independent binary64 cache decoder, explicit root-relative positions and scripted first-tick anchor. Nearest projected segment distance measured from pixel center.",
+    "checks": [
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "frames": 1,
+        "ticks": 1,
+        "feet": [
+          0.0,
+          0.0,
+          9.883333206176758
+        ],
+        "physics_position": [
+          0.0,
+          0.0,
+          9.883333
+        ],
+        "forced_recreation": false,
+        "swapchains": 2,
+        "allocation_bytes": 11680,
+        "position_upload_bytes": 5568,
+        "index_uploads": 1,
+        "position_frame_uploads": 1,
+        "completed_draws": 1,
+        "pipeline_generation": 2,
+        "verification": {
+          "extent": [
+            512,
+            384
+          ],
+          "predicted_pixels": 13580,
+          "observed_tint_pixels": 13582,
+          "tint_bounds_inclusive": [
+            174,
+            110,
+            354,
+            279
+          ],
+          "tint_rgba": [
+            225,
+            99,
+            137,
+            255
+          ],
+          "certain_interior_pixels": 5419,
+          "certain_exterior_pixels": 181577,
+          "uncertain_edge_pixels": 9612,
+          "extra_edge_pixels": 2,
+          "missing_edge_pixels": 0,
+          "edge_margin_pixels": 2.0,
+          "interior_grid_controls": 92,
+          "png_bytes": 5275,
+          "png_sha256": "528696de57decef68bd3e171fc85c9e2240b5f098cef3cebb5d5da8aec5fe7f9",
+          "predicted_bounds_inclusive": [
+            174,
+            110,
+            354,
+            279
+          ],
+          "bbox_max_error_pixels": 0,
+          "eye": [
+            1.65,
+            1.55,
+            13.2
+          ],
+          "target": [
+            0,
+            1,
+            9.88
+          ],
+          "feet": [
+            0,
+            0,
+            9.883333333333333
+          ],
+          "yaw_radians": 0,
+          "vertices": 464,
+          "triangles": 488,
+          "differing_pixel_xy_and_nearest_segment_px": [
+            [
+              295,
+              151,
+              0.0008705
+            ],
+            [
+              353,
+              178,
+              4.015e-05
+            ]
+          ]
+        }
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "frames": 1,
+        "ticks": 1,
+        "feet": [
+          0.0,
+          0.0,
+          9.883333206176758
+        ],
+        "physics_position": [
+          0.0,
+          0.0,
+          9.883333
+        ],
+        "forced_recreation": false,
+        "swapchains": 2,
+        "allocation_bytes": 11680,
+        "position_upload_bytes": 5568,
+        "index_uploads": 1,
+        "position_frame_uploads": 1,
+        "completed_draws": 1,
+        "pipeline_generation": 2,
+        "verification": {
+          "extent": [
+            512,
+            384
+          ],
+          "predicted_pixels": 13580,
+          "observed_tint_pixels": 13581,
+          "tint_bounds_inclusive": [
+            174,
+            110,
+            354,
+            279
+          ],
+          "tint_rgba": [
+            225,
+            99,
+            137,
+            255
+          ],
+          "certain_interior_pixels": 5419,
+          "certain_exterior_pixels": 181577,
+          "uncertain_edge_pixels": 9612,
+          "extra_edge_pixels": 4,
+          "missing_edge_pixels": 3,
+          "edge_margin_pixels": 2.0,
+          "interior_grid_controls": 92,
+          "png_bytes": 5285,
+          "png_sha256": "6bc782995c9b34a1d03144653fd2394450275d681c055e6b4c8484710dd4f36f",
+          "predicted_bounds_inclusive": [
+            174,
+            110,
+            354,
+            279
+          ],
+          "bbox_max_error_pixels": 0,
+          "eye": [
+            1.65,
+            1.55,
+            13.2
+          ],
+          "target": [
+            0,
+            1,
+            9.88
+          ],
+          "feet": [
+            0,
+            0,
+            9.883333333333333
+          ],
+          "yaw_radians": 0,
+          "vertices": 464,
+          "triangles": 488,
+          "differing_pixel_xy_and_nearest_segment_px": [
+            [
+              277,
+              113,
+              0.01990456
+            ],
+            [
+              295,
+              151,
+              0.0008705
+            ],
+            [
+              354,
+              155,
+              0.00911932
+            ],
+            [
+              353,
+              178,
+              4.015e-05
+            ],
+            [
+              342,
+              189,
+              5.166e-05
+            ],
+            [
+              289,
+              208,
+              0.01790696
+            ],
+            [
+              289,
+              209,
+              0.00127475
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  "vulkan": {
+    "validation_requested": true,
+    "sync_validation_requested": true,
+    "validation_errors": 0,
+    "validation_warnings": 0,
+    "cleanup_losses": 0
+  },
+  "limitations": [
+    "Single explicit rigid root and a fixed diagnostic observer. No authored spawn orientation or ground contact claim.",
+    "One static pose from serialized descendants with unlit tint. No materials, animation, automatic LOD or gameplay camera.",
+    "Static image silhouette checks assume no occlusion and a unique tint. Depth reversal tested by separate synthetic GPU-019.",
+    "No benchmark, no 1080p or legacy hardware claim. Position uploads still occur per submission. Previous user build unchanged."
+  ],
+  "status": "ACCEPTED",
+  "source_ci": [
+    {
+      "event": "pull_request",
+      "run": 49076609946,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49076609946",
+      "status": "4/4 SUCCESS"
+    },
+    {
+      "event": "push",
+      "run": 49076605876,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49076605876",
+      "status": "3/3 SUCCESS, PR ownership skipped"
+    }
+  ]
+}

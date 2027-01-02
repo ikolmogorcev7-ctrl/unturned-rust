@@ -1,0 +1,369 @@
+{
+  "task": "GPU-039",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "initial_clean_head": "1c5b893261fa9d7a4c4fdfcdbbd6b3fb780b1398e64f22b2aa945e3d78812a0a",
+  "base": "be994eb9c082a1792d9b8e3aecea057ac925e8de341aa2f3c1ae86b446ee2250",
+  "tested_renderer_revision": "be994eb9c082a1792d9b8e3aecea057ac925e8de341aa2f3c1ae86b446ee2250",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "scope": "Independent synthetic CPU calculations. No asset, game capture, production shader or renderer execution.",
+  "source_git_blob_sha256_relative_to_crates_client_src": {
+    "character_capture/surface.rs": "a93e7830f65bcddf4959d047b46755f50daf78d07a3ffaefdf23c3dfb89cb960",
+    "character_capture/surface_input.rs": "de255bbfad84fed2681b5b710d00a485deac8a0961e8a3c609760730c461298a",
+    "character_capture/surface_light.rs": "31529fe869f9909b9d5e9782a68efb7a6f7a50396cba5c2999b075b1a842989d",
+    "character_capture/world.rs": "b07d25cd32c10f567acd1c9546a8d970871216709dc9fc78d2a1894c92fddb36",
+    "character_cpu/uv_input.rs": "943e2b3636daff586115d3cf8be52143b230f9c372ba13b4aa99127b75728de4",
+    "renderer/character/gpu.rs": "e2c805b17bf54cfd00a8f1242a66e896263df9e4a20810d3a612bf6bdc6cd3f0",
+    "renderer/character/pipeline.rs": "d7991e1768f49b438300d3c6f64efd8b95746492aa32edd060da639518135940",
+    "renderer/character/plan.rs": "d04fec8ba1bb5e9d1f8324a7eec071f6198d97c83e63914eb31de753d24f5b54",
+    "renderer/character/surface.rs": "ecb11222b6673de33d6a8813cba4d37c93a7f67c6bf0bfc6d5dc81f84b473e3f",
+    "renderer/character_surface.wgsl": "63abd0e50427c936c3bbb4a849535dce75dc2694a363e4306b8ba1f19dbe3e28",
+    "renderer/character_surface_lit.wgsl": "1b1909e874fdcce389c831838ce9e5af0e609cb312e0e353d90ce44c13d72366",
+    "renderer/textures.rs": "d65bdde3e0ce41f612065f8b4e5f540b7d37457c14a25f11ca00634a4c5cbb96"
+  },
+  "runtime": "D:/UnturnedRust/agents/agent-3/outputs/gpu039",
+  "local_sha256": {
+    "Cargo.lock": "aae0b92f1d385fa778f30fa31946d34a0466e665443ba2003ed33307cb245209",
+    "Cargo.toml": "046446244e53e2e3ee76c15c73b88a513111f08eca863246e06114d4eac58407",
+    "cloth.rs": "ef270017feac710004890dcf05f2142652a234f39cca5da2dbce7d9762d3e738",
+    "criteria.json": "34861da68584158ec2457fd60217aa19f60a9bba0bbeb96271b9f01837d28ab5",
+    "final.log": "b71b77512310f95495d76b80a8245acd433266e182bfb56fd6b66c8de4f1f3b2",
+    "repeat.log": "136dd4f01a6b48915e712c4f7857cc04700386c06ae958e114ab696a41c6165a"
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "lock": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('generate-lockfile','--offline','--manifest-path',\"$out/Cargo.toml\")",
+    "format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--manifest-path',\"$out/Cargo.toml\")",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--manifest-path',\"$out/Cargo.toml\",'--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--offline','--locked','--manifest-path',\"$out/Cargo.toml\",'--tests','--','-D','warnings')",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--offline','--locked','--manifest-path',\"$out/Cargo.toml\",'--lib','--','--nocapture','--test-threads=1')",
+    "repeat": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--offline','--locked','--manifest-path',\"$out/Cargo.toml\",'--lib','--','--nocapture','--test-threads=1')"
+  },
+  "data": {
+    "factor_abs": 0.0003,
+    "unit_normal_l2": 0.0005,
+    "uv_abs": 0.000002,
+    "linear_abs": 0.0002,
+    "encoded_code_delta": 1,
+    "flat_or_grouped_abs": 1e-12,
+    "bent_same_colour_factor_step_min": 0.01,
+    "hard_edge_step_min_at_zero_yaw": 0.3,
+    "snorm8_factor_abs": 0.0103,
+    "texture_columns": [2],
+    "texture_width": 8,
+    "texture_height": 4,
+    "base_srgb_byte": 192,
+    "stripe_srgb_byte": 96,
+    "ambient": 0.25,
+    "world": [4, -3, 12],
+    "yaw_degrees": [0, 30, -30],
+    "bend_height": [0, 0.5],
+    "uv_base": 0.6875,
+    "uv_stripe": 0.3125,
+    "diagonal_offset": 0.015625,
+    "camera": [0, 0, 4],
+    "screen_step": 0.0009765625,
+    "units": "metres and degrees, model rotation Ry(-yaw), camera looking down -Z. RGB equal in each texel, alpha 255.",
+    "quad": {
+      "A": [-0.5, -0.5, 0],
+      "B": [0.5, -0.5, 0],
+      "C": [
+        0.5,
+        0.5,
+        "h"
+      ],
+      "D": [-0.5, 0.5, 0],
+      "AC": [
+        "ABC",
+        "ACD"
+      ],
+      "BD": [
+        "ABD",
+        "BCD"
+      ]
+    },
+    "hard90": {
+      "E": [0, -0.5, 0],
+      "F": [0, 0.5, 0],
+      "R": [0.5, 0, -0.5],
+      "L": [-0.5, 0, -0.5],
+      "triangles": [
+        "ERF",
+        "EFL"
+      ]
+    },
+    "uv": "x + 0.5, y + 0.5. Zero-based nearest column 2 is 96 only for striped texture. All remaining texels 192. Clamp, mip 0.",
+    "sampling": "Each quad triangle uses both u values, v just inside its diagonal at distance 1/64 in v plus a second v (0.125 or 0.875). Hard control uses right and left u respectively at v=0.5. Repeat in reverse winding.",
+    "interpretation": "The 0.01 factor step distinguishes strong and weak contrasts for these fixtures. It is not a GPU tolerance or perceptual threshold. See GPU-039.md for method."
+  },
+  "local": {
+    "environment": "Windows, Agent3. Rust fixture with no third-party dependencies outside checkout.",
+    "environment_probe": "PASS",
+    "format": "PASS",
+    "target_clippy": "PASS",
+    "test_runs": 2,
+    "passed_each": 4,
+    "failed_each": 0,
+    "ignored_each": 0,
+    "numeric_records_identical": 19,
+    "analytic_pairs": 15,
+    "projected_probes": 204,
+    "colour_evaluations": 408,
+    "errors": {
+      "max_normal_l2": 0.0000039590489162,
+      "max_uv_abs": 0,
+      "max_factor_abs": 0.0000017668081767,
+      "max_linear_abs": 9.4527867556e-7,
+      "max_srgb_code": 0
+    },
+    "albedo": {
+      "base_linear": 0.5271151257,
+      "stripe_linear": 0.1169706678,
+      "difference": 0.4101444579,
+      "ratio": 0.2219072496
+    },
+    "controls": {
+      "incorrect_merged_hard_k": 0.942307692,
+      "incorrect_rotation_delta_k": 0.208136259,
+      "ambient_one": "PASS",
+      "reverse_index_order": "PASS",
+      "grazing_clamp": "hard90 yaw 30, second face receives ambient only"
+    },
+    "rows": [
+      {
+        "kind": "flatAC",
+        "yaw": 0,
+        "k": [0.942307692, 0.942307692],
+        "delta_k": 0,
+        "delta_y_192": 0,
+        "delta_y_96": 0,
+        "delta_y_stripe_on_each": [0.386482278, 0.386482278],
+        "srgb_192": [187, 187],
+        "srgb_96": [93, 93],
+        "grouped_k": [0.942307692, 0.942307692]
+      },
+      {
+        "kind": "flatBD",
+        "yaw": 0,
+        "k": [0.942307692, 0.942307692],
+        "delta_k": 0,
+        "delta_y_192": 0,
+        "delta_y_96": 0,
+        "delta_y_stripe_on_each": [0.386482278, 0.386482278],
+        "srgb_192": [187, 187],
+        "srgb_96": [93, 93],
+        "grouped_k": [0.942307692, 0.942307692]
+      },
+      {
+        "kind": "bendAC",
+        "yaw": 0,
+        "k": [0.946621178, 0.766015687],
+        "delta_k": 0.18060549,
+        "delta_y_192": 0.095199886,
+        "delta_y_96": 0.021125545,
+        "delta_y_stripe_on_each": [0.38825143, 0.314177089],
+        "srgb_192": [187, 170],
+        "srgb_96": [94, 84],
+        "grouped_k": [0.889115745, 0.889115745]
+      },
+      {
+        "kind": "bendBD",
+        "yaw": 0,
+        "k": [0.942307692, 0.791714078],
+        "delta_k": 0.150593615,
+        "delta_y_192": 0.079380172,
+        "delta_y_96": 0.017615036,
+        "delta_y_stripe_on_each": [0.386482278, 0.324717141],
+        "srgb_192": [187, 173],
+        "srgb_96": [93, 86],
+        "grouped_k": [0.889115745, 0.889115745]
+      },
+      {
+        "kind": "hard90",
+        "yaw": 0,
+        "k": [0.902713952, 0.576356976],
+        "delta_k": 0.326356976,
+        "delta_y_192": 0.172027698,
+        "delta_y_96": 0.038174193,
+        "delta_y_stripe_on_each": [0.370243124, 0.236389619],
+        "srgb_192": [183, 150],
+        "srgb_96": [91, 73],
+        "grouped_k": [0.902713952, 0.576356976]
+      },
+      {
+        "kind": "flatAC",
+        "yaw": 30,
+        "k": [0.734171433, 0.734171433],
+        "delta_k": 0,
+        "delta_y_192": 0,
+        "delta_y_96": 0,
+        "delta_y_stripe_on_each": [0.301116345, 0.301116345],
+        "srgb_192": [167, 167],
+        "srgb_96": [83, 83],
+        "grouped_k": [0.734171433, 0.734171433]
+      },
+      {
+        "kind": "flatBD",
+        "yaw": 30,
+        "k": [0.734171433, 0.734171433],
+        "delta_k": 0,
+        "delta_y_192": 0,
+        "delta_y_96": 0,
+        "delta_y_stripe_on_each": [0.301116345, 0.301116345],
+        "srgb_192": [167, 167],
+        "srgb_96": [83, 83],
+        "grouped_k": [0.734171433, 0.734171433]
+      },
+      {
+        "kind": "bendAC",
+        "yaw": 30,
+        "k": [0.760458448, 0.43887485],
+        "delta_k": 0.321583598,
+        "delta_y_192": 0.169511579,
+        "delta_y_96": 0.037615848,
+        "delta_y_stripe_on_each": [0.311897818, 0.180002088],
+        "srgb_192": [170, 132],
+        "srgb_96": [84, 64],
+        "grouped_k": [0.618581011, 0.618581011]
+      },
+      {
+        "kind": "bendBD",
+        "yaw": 30,
+        "k": [0.734171433, 0.493076718],
+        "delta_k": 0.241094715,
+        "delta_y_192": 0.127084671,
+        "delta_y_96": 0.02820101,
+        "delta_y_stripe_on_each": [0.301116345, 0.202232683],
+        "srgb_192": [167, 139],
+        "srgb_96": [83, 68],
+        "grouped_k": [0.618581011, 0.618581011]
+      },
+      {
+        "kind": "hard90",
+        "yaw": 30,
+        "k": [0.978445352, 0.25],
+        "delta_k": 0.728445352,
+        "delta_y_192": 0.383974563,
+        "delta_y_96": 0.085206739,
+        "delta_y_stripe_on_each": [0.401303938, 0.102536114],
+        "srgb_192": [190, 102],
+        "srgb_96": [95, 48],
+        "grouped_k": [0.978445352, 0.25]
+      },
+      {
+        "kind": "flatAC",
+        "yaw": -30,
+        "k": [0.964940664, 0.964940664],
+        "delta_k": 0,
+        "delta_y_192": 0,
+        "delta_y_96": 0,
+        "delta_y_stripe_on_each": [0.395765066, 0.395765066],
+        "srgb_192": [189, 189],
+        "srgb_96": [94, 94],
+        "grouped_k": [0.964940664, 0.964940664]
+      },
+      {
+        "kind": "flatBD",
+        "yaw": -30,
+        "k": [0.964940664, 0.964940664],
+        "delta_k": 0,
+        "delta_y_192": 0,
+        "delta_y_96": 0,
+        "delta_y_stripe_on_each": [0.395765066, 0.395765066],
+        "srgb_192": [189, 189],
+        "srgb_96": [94, 94],
+        "grouped_k": [0.964940664, 0.964940664]
+      },
+      {
+        "kind": "bendAC",
+        "yaw": -30,
+        "k": [0.966864723, 0.954890537],
+        "delta_k": 0.011974186,
+        "delta_y_192": 0.006311774,
+        "delta_y_96": 0.001400628,
+        "delta_y_stripe_on_each": [0.396554208, 0.391643062],
+        "srgb_192": [189, 188],
+        "srgb_96": [94, 94],
+        "grouped_k": [0.999330816, 0.999330816]
+      },
+      {
+        "kind": "bendBD",
+        "yaw": -30,
+        "k": [0.964940664, 0.964132438],
+        "delta_k": 0.000808226,
+        "delta_y_192": 0.000426028,
+        "delta_y_96": 0.000094539,
+        "delta_y_stripe_on_each": [0.395765066, 0.395433576],
+        "srgb_192": [189, 189],
+        "srgb_96": [94, 94],
+        "grouped_k": [0.999330816, 0.999330816]
+      },
+      {
+        "kind": "hard90",
+        "yaw": -30,
+        "k": [0.652088376, 0.858990408],
+        "delta_k": 0.206902032,
+        "delta_y_192": 0.109061191,
+        "delta_y_96": 0.024201469,
+        "delta_y_stripe_on_each": [0.267450433, 0.352310155],
+        "srgb_192": [158, 179],
+        "srgb_96": [78, 89],
+        "grouped_k": [0.652088376, 0.858990408]
+      }
+    ],
+    "columns": "Rows use analytic f64 values. k is brightness multiplier. delta_y_192/96 are absolute linear contrast between faces at the same texel code. delta_y_stripe_on_each compares the two texels on each face. srgb_* are ideal rounded 8-bit codes. grouped_k is the packed-normal proposal with two distinct groups at the crease.",
+    "proposal_check": {
+      "source": "CPU model for explicitly grouped panels, packed signed xyz at 127 levels per sign, renormalized",
+      "heights": "0 through 0.5 in steps of 1/16",
+      "yaw": "-45 through 45 in steps of 5 degrees",
+      "comparisons": 171,
+      "same_group_AC_BD_delta_k": 0,
+      "hard_edge_delta_k_at_yaw_zero": 0.326356976,
+      "uv_seam_ratio_error_below": 1e-12,
+      "worst_pack_abs_factor_error": 0.0023818064535,
+      "worst_h": 0.4375,
+      "worst_yaw": 45
+    }
+  },
+  "cost_estimate": {
+    "assumptions": "Single lit surface. V and I after validated splits. One optional 4-byte packed normal in the position stream. Texture and actual VkDeviceMemory requirements excluded.",
+    "max_vertices": 50000,
+    "max_indices": 150000,
+    "geometry_buffers": 3,
+    "logical_bytes_old": "20V+4I+384",
+    "logical_bytes_proposed": "24V+4I+384",
+    "max_logical_old": 1600384,
+    "max_logical_proposed": 1800384,
+    "max_logical_replacement_pair": 3600768,
+    "max_added_upload_bytes_per_visible_submission_no_splits": 200000,
+    "extra_bytes_at_60_submissions_per_second": 12000000,
+    "not_measured": true
+  },
+  "open": [
+    {
+      "priority": "P1",
+      "reason": "Original screenshot attribution not established",
+      "return": "Before accepting any clothing appearance change",
+      "close": "Controlled matched captures with original and alternate colour, unlit and lit, and mapped internal edge."
+    },
+    {
+      "priority": "P2",
+      "reason": "No verified authoring metadata or GPU path for normal groups",
+      "return": "Before admitting grouped surfaces in game and editor",
+      "close": "Validate versioned IDs, topology, seams and budgets, old content, hard edges, two-sided and degenerate cases and compare GPU output."
+    },
+    {
+      "priority": "P2",
+      "reason": "Only payload counts estimated",
+      "return": "Before enabling for multiple instances or by default",
+      "close": "Measure identical profiles with CPU/GPU timings, transfers, allocation peaks and waits."
+    }
+  ],
+  "not_run_locally": [
+    "Game or original assets",
+    "SDK or Steam access",
+    "GPU or visual comparisons",
+    "CPU or GPU profiling",
+    "Workspace tests, builds and release"
+  ]
+}

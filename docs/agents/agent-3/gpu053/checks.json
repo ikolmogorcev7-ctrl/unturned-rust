@@ -1,0 +1,176 @@
+{
+  "task": "GPU-053",
+  "base": "8c0d1c121c5ef3ea960a75ed9e7f8e1b81ba56221e34fb6af5795ee13eec5aa2",
+  "head": "Recorded in the pull request",
+  "scope": "Level-zero CPU checks and offline fragment compilation. No game, graphics or audio device.",
+  "sources": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_blobs_verified": 5,
+    "unity": "2022.3.62f3",
+    "matched_builtin_files": {
+      "receipt": "../gpu008/source-receipt.json",
+      "paths": [
+        "DefaultResourcesExtra/Standard.shader",
+        "DefaultResourcesExtra/StandardSpecular.shader",
+        "CGIncludes/UnityStandardInput.cginc",
+        "CGIncludes/UnityStandardCore.cginc",
+        "CGIncludes/UnityStandardCoreForward.cginc",
+        "CGIncludes/UnityCG.cginc"
+      ]
+    },
+    "held_index_sha256": "f17ac8456f938e6ca10358fcc1a65a5e0179a2e8f7dd0d0ef9c517ac5b677b3b",
+    "special_export_dummy_sha256": "f74521a98baa2ae8d664e157b8e527b1334da8bdf94b8ae8e230984f154d3369",
+    "sdk_decalable_sha256": "221b6a7495d66e6f0a8da852afd0e7551d8189e490316c1ff56c98a63a6ca5c5"
+  },
+  "lod0": {
+    "items": 169,
+    "parts": 481,
+    "materials": 136,
+    "untextured": 20,
+    "textures": 115,
+    "srgb": 115,
+    "mip_import_flags": 89,
+    "point_repeat": 93,
+    "point_clamp": 16,
+    "bilinear_clamp": 10,
+    "opaque_specular": 103,
+    "opaque_metallic": 19,
+    "cutout_metallic": 13,
+    "unclassified": 1,
+    "can_13": {
+      "opaque": 4,
+      "cutout": 3,
+      "cutoff": 0.125
+    },
+    "special_1708": {
+      "mode": 1,
+      "cutoff": 0.5,
+      "coverage": "unverified",
+      "raw_input_only": true
+    }
+  },
+  "storage": {
+    "alignment": 16,
+    "offsets": [
+      0,
+      16,
+      32,
+      36,
+      40,
+      44
+    ],
+    "stride": 48,
+    "bytes": 6528,
+    "cap_bytes": 49152
+  },
+  "reference": {
+    "method": "Separate f64 source PNG sampler with f32 UV inputs. Per-sheet, per-view counts.",
+    "tool_sha256": "d52df90f48f7ba243ac07faa43dc593a05018927de4eb1cf354283e68c060ecc",
+    "bytes": 4423923,
+    "sha256": "1edca74259b0122607885fecc609ca58bd2d0f925271050e2ea407f66d493a4e",
+    "repeat_match": true,
+    "vertices": 47452,
+    "interior": 70196,
+    "edge": 16308,
+    "poisoned_edge_differences": 0,
+    "points": 94900,
+    "bilinear": 34539,
+    "no_image": 4517,
+    "total": 133956,
+    "alpha_zero": 6382,
+    "discarded": 7476,
+    "clip_differences": 0,
+    "unknown_samples": 236,
+    "abs_tolerance": 0.000002,
+    "inputs": "Raw material color as supplied multiplier. No inference of the game uniform conversion.",
+    "separate_f64_to_f32_uv_interpolation": {
+      "peak": 0.00000402170917368494,
+      "item": 1947,
+      "node": 2,
+      "sample": 200,
+      "point_color_changes": 0
+    }
+  },
+  "cases": [
+    {
+      "side": 256,
+      "view": "unorm",
+      "peak": 2.1172801645263917e-7,
+      "item": 1931,
+      "node": 11,
+      "sample": 133,
+      "channel": "G"
+    },
+    {
+      "side": 256,
+      "view": "ideal_srgb",
+      "peak": 8.83067943213689e-8,
+      "item": 1947,
+      "node": 2,
+      "sample": 186,
+      "channel": "R"
+    },
+    {
+      "side": 512,
+      "view": "unorm",
+      "peak": 2.1172801645263917e-7,
+      "item": 1931,
+      "node": 11,
+      "sample": 133,
+      "channel": "G"
+    },
+    {
+      "side": 512,
+      "view": "ideal_srgb",
+      "peak": 8.83067943213689e-8,
+      "item": 1947,
+      "node": 2,
+      "sample": 186,
+      "channel": "R"
+    }
+  ],
+  "compiler": {
+    "package": "naga 27.0.3",
+    "checksum": "066cf25f0e8b11ee0df221219010f213ad429855f57c494f995590c861a9a7d8",
+    "flags": [
+      "wgsl-in",
+      "spv-out"
+    ],
+    "entry": "fs_main",
+    "validation": "Naga all, empty capabilities, reflected layout and SPIR-V member decorations checked",
+    "wgsl_sha256": "2b080251e2c1f9180b5c52fc1bee9af85de71bf4ce9be55c3dbc0e18bee5b1e0",
+    "spirv_version": "1.0",
+    "bytes_each": 5892,
+    "srgb_spv_sha256": "cbda8b6dd9bc9a0eb203d4f39fb23bc8abb4d6b79c2a13ac053cda2cc133f533",
+    "unorm_spv_sha256": "7aa09b6691eb90eeaa108a96d123a120bbf2ac7d40e935a3bd0e7bdf0b5ca529"
+  },
+  "local": {
+    "wrapper": "tools/dev.ps1 -Agent 3 -Jobs 2",
+    "commands": [
+      "fmt --all -- --check",
+      "clippy --locked -p native-client --test held_material -- -D warnings",
+      "test --locked -p native-client --test held_material",
+      "test --locked -p native-client --test held_material -- --ignored --exact held_material::tests::local_material_reference --nocapture",
+      "run --locked --offline --manifest-path <control>/naga/Cargo.toml"
+    ],
+    "fmt": true,
+    "clippy": true,
+    "ordinary": 18,
+    "ignored_default": 3,
+    "ignored_053_run": 1,
+    "failed": 0,
+    "not_run": [
+      "GPU-051 and GPU-052 local ignored replays",
+      "workspace and release locally",
+      "GPU or validation layers",
+      "game or audio",
+      "FPS"
+    ]
+  },
+  "pending": [
+    "Device, bindings, display and gameplay comparison by lead",
+    "Effective material color upload for untextured surfaces",
+    "Special shader behavior",
+    "Per-texture mip chain and LOD rules"
+  ]
+}

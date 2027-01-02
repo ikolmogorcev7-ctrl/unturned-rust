@@ -1,0 +1,206 @@
+{
+  "task": "CONTENT-080",
+  "base": "956cb3ee92a2899f078c5dd11b9e643c93f557eed3ac41cc80ab0c00c1791478",
+  "input": {
+    "profile": "catalogue-062/player",
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "animation_set_sha256": "9e4c986e8947eb59c6af468099bf796f43902d5e323b9f1ee5c50570463b34de",
+    "positions_sha256": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "cycles": 9,
+    "nodes": 30,
+    "overlay_slots": 97
+  },
+  "workload": {
+    "build": "windows-x86_64 release",
+    "runs": 3,
+    "steps": 256,
+    "near_inclusive": 16,
+    "far_distance": 64,
+    "far_interval_ticks": 4,
+    "time_unit": "ns per 256 steps",
+    "scheduled_confirmations_in_clock": true,
+    "per_pose_comparisons_in_clock": false,
+    "group_creation_in_clock": false,
+    "allocator_overhead_included": false,
+    "real_group_order": [
+      "direct",
+      "full",
+      "sparse"
+    ]
+  },
+  "checks": {
+    "probe": true,
+    "ownership_cases": 1677,
+    "fmt": true,
+    "clippy_strict_all_client_targets": true,
+    "targeted_cpu_passed": 29,
+    "capacity": 4096,
+    "full_capacity_budget": 128,
+    "full_capacity_steps": 64,
+    "confirmed_each": 2,
+    "buffer_capacities_unchanged": true,
+    "permutation_turns": 512,
+    "real_failure_retry_same_tick": true,
+    "observed": [
+      "overlay_phase",
+      "joint_in_mesh",
+      "attachment_scale",
+      "positions"
+    ],
+    "game": false,
+    "local_gpu": false,
+    "local_audio": false
+  },
+  "logical": [
+    {
+      "instances": 1,
+      "mode": "Full",
+      "budget": 1,
+      "calls": 256,
+      "unavailable": 0,
+      "scheduler_bytes": 328,
+      "ns": [4300, 4100, 4300],
+      "median_ns": 4300
+    },
+    {
+      "instances": 1,
+      "mode": "Sparse",
+      "budget": 1,
+      "calls": 256,
+      "unavailable": 0,
+      "scheduler_bytes": 328,
+      "ns": [3800, 5400, 5000],
+      "median_ns": 5000
+    },
+    {
+      "instances": 16,
+      "mode": "Full",
+      "budget": 16,
+      "calls": 4096,
+      "unavailable": 0,
+      "scheduler_bytes": 2488,
+      "ns": [59200, 49200, 58600],
+      "median_ns": 58600
+    },
+    {
+      "instances": 16,
+      "mode": "Sparse",
+      "budget": 16,
+      "calls": 1728,
+      "unavailable": 0,
+      "scheduler_bytes": 2488,
+      "ns": [44100, 45200, 61900],
+      "median_ns": 45200
+    },
+    {
+      "instances": 16,
+      "mode": "Sparse",
+      "budget": 8,
+      "calls": 1664,
+      "unavailable": 4,
+      "scheduler_bytes": 2488,
+      "ns": [53600, 51000, 66400],
+      "median_ns": 53600
+    },
+    {
+      "instances": 128,
+      "mode": "Full",
+      "budget": 128,
+      "calls": 32768,
+      "unavailable": 0,
+      "scheduler_bytes": 18616,
+      "ns": [446000, 433000, 436000],
+      "median_ns": 436000
+    },
+    {
+      "instances": 128,
+      "mode": "Sparse",
+      "budget": 128,
+      "calls": 12480,
+      "unavailable": 0,
+      "scheduler_bytes": 18616,
+      "ns": [401300, 403100, 388300],
+      "median_ns": 401300
+    },
+    {
+      "instances": 128,
+      "mode": "Sparse",
+      "budget": 64,
+      "calls": 11776,
+      "unavailable": 32,
+      "scheduler_bytes": 18616,
+      "ns": [585400, 572100, 582400],
+      "median_ns": 582400
+    },
+    {
+      "instances": 1024,
+      "mode": "Full",
+      "budget": 1024,
+      "calls": 262144,
+      "unavailable": 0,
+      "scheduler_bytes": 147640,
+      "ns": [4319200, 4550700, 4264600],
+      "median_ns": 4319200
+    },
+    {
+      "instances": 1024,
+      "mode": "Sparse",
+      "budget": 1024,
+      "calls": 98496,
+      "unavailable": 0,
+      "scheduler_bytes": 147640,
+      "ns": [3932500, 3862800, 3805400],
+      "median_ns": 3862800
+    },
+    {
+      "instances": 1024,
+      "mode": "Sparse",
+      "budget": 512,
+      "calls": 93056,
+      "unavailable": 256,
+      "scheduler_bytes": 147640,
+      "ns": [5979400, 5871900, 5906500],
+      "median_ns": 5906500
+    }
+  ],
+  "actual": [
+    {
+      "instances": 1,
+      "checked": 256,
+      "direct": {
+        "calls": 256,
+        "ns": [1903700, 2027500, 1906200],
+        "median_ns": 1906200
+      },
+      "full": {
+        "calls": 256,
+        "ns": [1884300, 1933600, 1887500],
+        "median_ns": 1887500
+      },
+      "sparse": {
+        "calls": 256,
+        "ns": [1908100, 1955100, 1892500],
+        "median_ns": 1908100
+      }
+    },
+    {
+      "instances": 16,
+      "checked": 1728,
+      "direct": {
+        "calls": 4096,
+        "ns": [36675900, 36837400, 37130600],
+        "median_ns": 36837400
+      },
+      "full": {
+        "calls": 4096,
+        "ns": [37106100, 37084000, 37681800],
+        "median_ns": 37106100
+      },
+      "sparse": {
+        "calls": 1728,
+        "ns": [15189600, 15146300, 15153800],
+        "median_ns": 15153800
+      }
+    }
+  ]
+}

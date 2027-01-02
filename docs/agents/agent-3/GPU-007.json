@@ -1,0 +1,2493 @@
+{
+  "task": "GPU-007",
+  "date": "2026-12-10",
+  "base": "663a5b63420af5a1a17a901fbafb57d6e8ef81acbeb18dbc759741b696e60f44",
+  "initial_implementation": "7197f421e378bcf05952079bd53518633a5cfb914327ecbac7c74e5e6b3d0686",
+  "implementation_head": "a02bb682f1d4397b2271f9efa3bada09cad940625c62a1958c873b5041f88170",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "windows_driver": "32.0.16.2140",
+  "template": {
+    "id": "native.synthetic.opaque-lambert",
+    "version": "1",
+    "workflow": "SyntheticLambert",
+    "scene_policy": "Lambert only; mixed unlit/lit diagnostic",
+    "geometry": "NativeWorld UnitLength normals required; source matrix not reapplied; position/UV0dimension2/normal only",
+    "formula": "sampledLinearRGB*tintRGB*(ambient+sum(lightRGB*max(dot(normalize(N),normalize(L)),0)))",
+    "near_zero": "Interpolated length squared<=1e-12 gives ambient-only, before inverseSqrt",
+    "alpha": "sampledAlpha*tintAlpha, independent of lighting; no discard/blend",
+    "HDR": "Each ambient/light RGB component0..16, at most8 lights; no tonemapping; LDR target saturation",
+    "sampling": "GPU006 v2 capabilities, rectangular RGBA8 and explicit encodings/samplers; not the fixed unlit-v1 sampler"
+  },
+  "resources": {
+    "lit_vertex_bytes": 32,
+    "vertex_offsets": {
+      "position": 0,
+      "uv": 12,
+      "normal": 20
+    },
+    "unlit_vertex_bytes": 20,
+    "push_constant_bytes": 112,
+    "uniform_bytes": 288,
+    "uniform_offsets": {
+      "ambient": 0,
+      "counts": 16,
+      "directionals": 32
+    },
+    "light_record_stride": 32,
+    "max_directionals": 8,
+    "upload_policy": "Immutable coherent host copy once before submission; actual upload counter after memcpy/unmap; separate descriptor set1binding0",
+    "budget": "Shared geometry cap includes packed stride32 + indices +288UBO; texture base32MiB/exactmips64MiB/resources64 inherited; capabilities before material allocations",
+    "ownership": "recreate/resize retains UBO/descriptors/geometry/textures; cleanup after idle and before device"
+  },
+  "checks": {
+    "fmt": "PASS",
+    "workspace_clippy_all_targets_deny_warnings": "PASS",
+    "workspace_tests": "PASS",
+    "ordinary_test_invocations": 604,
+    "repeated_module_tests": 76,
+    "new_cpu_functions": 16,
+    "workspace_release": "PASS",
+    "full_debug_gpu_functions": 11,
+    "legacy_rgba_comparisons": 16,
+    "release_lambert_gpu": "PASS",
+    "independent_reviews": "no blockers",
+    "ownership": "PASS",
+    "compatibility_fix": "An old exact diagnostic test detected changed unlit error text; original message restored without changing rendering"
+  },
+  "calibration": {
+    "scenes": [
+      {
+        "name": "axes-oblique",
+        "ambient_linear_rgb": [0.07,0.11,0.03],
+        "lights": [
+          {
+            "direction": [0.6,0,0.8],
+            "linear_rgb": [0.7,0.4,0.9]
+          }
+        ],
+        "samplers": [
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "srgb_color",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          },
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "linear_rgba8_data",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          }
+        ],
+        "cases": [
+          {
+            "name": "+X/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "-X/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "+Y/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "-Y/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "+Z/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "-Z/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "tiltedXY/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "tiltedXYZ/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "+X/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "-X/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "+Y/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "-Y/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "+Z/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "-Z/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "tiltedXY/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "tiltedXYZ/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "alpha0/SrgbColor",
+            "encoding": "srgb_color",
+            "source_rgba": [32,160,80,0],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "alpha0/LinearRgba8Data",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [32,160,80,0],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          }
+        ]
+      },
+      {
+        "name": "per-fragment-interpolation",
+        "ambient_linear_rgb": [0.07,0.11,0.03],
+        "lights": [
+          {
+            "direction": [0.6,0,0.8],
+            "linear_rgb": [0.7,0.4,0.9]
+          }
+        ],
+        "samplers": [
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "srgb_color",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          },
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "linear_rgba8_data",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          }
+        ],
+        "cases": [
+          {
+            "name": "fragment-normalized/+X-to-+Z",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": true,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "interpolated-exact-zero",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": true,
+            "ambient_only_normal": true
+          },
+          {
+            "name": "interpolated-near-zero",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": true,
+            "ambient_only_normal": true
+          }
+        ]
+      },
+      {
+        "name": "ambient-only",
+        "ambient_linear_rgb": [0.2,0.1,0.4],
+        "lights": [],
+        "samplers": [
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "srgb_color",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          },
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "linear_rgba8_data",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          }
+        ],
+        "cases": [
+          {
+            "name": "material0",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material1",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material2",
+            "encoding": "srgb_color",
+            "source_rgba": [32,160,80,0],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material3",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [32,160,80,0],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          }
+        ]
+      },
+      {
+        "name": "zero-lighting",
+        "ambient_linear_rgb": [0,0,0],
+        "lights": [],
+        "samplers": [
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "srgb_color",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          },
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "linear_rgba8_data",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          }
+        ],
+        "cases": [
+          {
+            "name": "material0",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material1",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material2",
+            "encoding": "srgb_color",
+            "source_rgba": [32,160,80,0],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material3",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [32,160,80,0],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          }
+        ]
+      },
+      {
+        "name": "eight-directionals",
+        "ambient_linear_rgb": [0.01,0.02,0.03],
+        "lights": [
+          {
+            "direction": [0,0,1],
+            "linear_rgb": [0.03,0.02,0.01]
+          },
+          {
+            "direction": [1,0,0],
+            "linear_rgb": [0.03,0.02,0.01]
+          },
+          {
+            "direction": [0,0,1],
+            "linear_rgb": [0.03,0.02,0.01]
+          },
+          {
+            "direction": [1,0,0],
+            "linear_rgb": [0.03,0.02,0.01]
+          },
+          {
+            "direction": [0,0,1],
+            "linear_rgb": [0.03,0.02,0.01]
+          },
+          {
+            "direction": [1,0,0],
+            "linear_rgb": [0.03,0.02,0.01]
+          },
+          {
+            "direction": [0,0,1],
+            "linear_rgb": [0.03,0.02,0.01]
+          },
+          {
+            "direction": [0,0,1],
+            "linear_rgb": [0.4,0.15,0.25]
+          }
+        ],
+        "samplers": [
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "srgb_color",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          },
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "linear_rgba8_data",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          }
+        ],
+        "cases": [
+          {
+            "name": "eight/0/0",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "eight/0/1",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "eight/0/2",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "eight/0/3",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "eight/1/4",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "eight/1/5",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "eight/1/6",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "eight/1/7",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          }
+        ]
+      },
+      {
+        "name": "cap16-and-LDR-saturation",
+        "ambient_linear_rgb": [16,0,0],
+        "lights": [
+          {
+            "direction": [0,0,1],
+            "linear_rgb": [0,16,16]
+          }
+        ],
+        "samplers": [
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "srgb_color",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          },
+          {
+            "device_anisotropy_limit": 16,
+            "device_lod_bias_limit": 15,
+            "effective_anisotropy": 1,
+            "effective_max_lod": 1,
+            "encoding": "linear_rgba8_data",
+            "height": 1,
+            "layers": 2,
+            "mip_levels": 2,
+            "requested_anisotropy": 1,
+            "sampler": {
+              "anisotropy": 1,
+              "mag": "nearest",
+              "min": "linear",
+              "mip": "linear",
+              "mip_bias": -0.125,
+              "wrap_u": "repeat",
+              "wrap_v": "mirrored_repeat"
+            },
+            "upload_bytes": 32,
+            "width": 3
+          }
+        ],
+        "cases": [
+          {
+            "name": "material0",
+            "encoding": "srgb_color",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material1",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [128,64,192,128],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material2",
+            "encoding": "srgb_color",
+            "source_rgba": [32,160,80,0],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          },
+          {
+            "name": "material3",
+            "encoding": "linear_rgba8_data",
+            "source_rgba": [32,160,80,0],
+            "distinguishes_vertex_lighting": false,
+            "ambient_only_normal": false
+          }
+        ]
+      }
+    ],
+    "scenes_per_build": 6,
+    "phase_records_per_build": 24,
+    "patch_comparisons_per_build": 164,
+    "pixels_per_patch": 9,
+    "rgb_tolerance_lsb": 2,
+    "alpha_tolerance_lsb": 1,
+    "measurement_columns": ["case_index_in_scene","center_interpolated_normal","expected_RGBA","observed_center_RGBA","maximum_3x3_error_RGBA","vertex_lighting_alternative_RGBA"],
+    "debug": [
+      {
+        "scene": 0,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 18,
+          "geometry_uploads": 1,
+          "index_bytes": 432,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 2304
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 1,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [1,1],
+          [2,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[1,0,0],[65,31,77,64],[65,31,77,64],[0,0,0,0],[65,31,77,64]],
+          [1,[-0.9999999999999999,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [2,[0,0.9999999999999999,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [3,[0,-1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [4,[0,0,1],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [5,[0,0,-1],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [6,[0.6000000238418579,0.800000011920929,0],[52,25,61,64],[52,25,61,64],[0,0,0,0],[52,25,61,64]],
+          [7,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [8,[1,0,0],[98,73,92,64],[98,73,92,64],[0,0,0,0],[98,73,92,64]],
+          [9,[-1,0,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [10,[0,1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [11,[0,-1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [12,[0,0,1],[111,80,105,64],[111,80,105,64],[0,0,0,0],[111,80,105,64]],
+          [13,[0,0,-1],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [14,[0.600000023841858,0.800000011920929,0],[80,62,73,64],[80,62,73,64],[0,0,0,0],[80,62,73,64]],
+          [15,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[111,81,105,64],[111,81,106,64],[0,0,1,0],[111,81,105,64]],
+          [16,[0,0,1],[14,95,33,0],[14,95,33,0],[0,0,0,0],[14,95,33,0]],
+          [17,[0,0,1],[56,124,69,0],[56,124,69,0],[0,0,0,0],[56,124,69,0]]
+        ]
+      },
+      {
+        "scene": 0,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 18,
+          "geometry_uploads": 1,
+          "index_bytes": 432,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 2304
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 1,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [1,1],
+          [2,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[1,0,0],[65,31,77,64],[65,31,77,64],[0,0,0,0],[65,31,77,64]],
+          [1,[-0.9999999999999999,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [2,[0,0.9999999999999999,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [3,[0,-1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [4,[0,0,1],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [5,[0,0,-1],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [6,[0.6000000238418579,0.800000011920929,0],[52,25,61,64],[52,25,61,64],[0,0,0,0],[52,25,61,64]],
+          [7,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [8,[1,0,0],[98,73,92,64],[98,73,92,64],[0,0,0,0],[98,73,92,64]],
+          [9,[-1,0,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [10,[0,1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [11,[0,-1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [12,[0,0,1],[111,80,105,64],[111,80,105,64],[0,0,0,0],[111,80,105,64]],
+          [13,[0,0,-1],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [14,[0.600000023841858,0.800000011920929,0],[80,62,73,64],[80,62,73,64],[0,0,0,0],[80,62,73,64]],
+          [15,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[111,81,105,64],[111,81,106,64],[0,0,1,0],[111,81,105,64]],
+          [16,[0,0,1],[14,95,33,0],[14,95,33,0],[0,0,0,0],[14,95,33,0]],
+          [17,[0,0,1],[56,124,69,0],[56,124,69,0],[0,0,0,0],[56,124,69,0]]
+        ]
+      },
+      {
+        "scene": 0,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 18,
+          "geometry_uploads": 1,
+          "index_bytes": 432,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 2304
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 1,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [1,1],
+          [2,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[1,0,0],[65,31,77,64],[65,31,77,64],[0,0,0,0],[65,31,77,64]],
+          [1,[-0.9999999999999999,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [2,[0,0.9999999999999999,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [3,[0,-1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [4,[0,0,1],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [5,[0,0,-1],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [6,[0.6000000238418579,0.800000011920929,0],[52,25,61,64],[52,25,61,64],[0,0,0,0],[52,25,61,64]],
+          [7,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [8,[1,0,0],[98,73,92,64],[98,73,92,64],[0,0,0,0],[98,73,92,64]],
+          [9,[-1,0,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [10,[0,1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [11,[0,-1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [12,[0,0,1],[111,80,105,64],[111,80,105,64],[0,0,0,0],[111,80,105,64]],
+          [13,[0,0,-1],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [14,[0.600000023841858,0.800000011920929,0],[80,62,73,64],[80,62,73,64],[0,0,0,0],[80,62,73,64]],
+          [15,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[111,81,105,64],[111,81,106,64],[0,0,1,0],[111,81,105,64]],
+          [16,[0,0,1],[14,95,33,0],[14,95,33,0],[0,0,0,0],[14,95,33,0]],
+          [17,[0,0,1],[56,124,69,0],[56,124,69,0],[0,0,0,0],[56,124,69,0]]
+        ]
+      },
+      {
+        "scene": 0,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 18,
+          "geometry_uploads": 1,
+          "index_bytes": 432,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 2304
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 1,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [1,1],
+          [2,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[1,0,0],[65,31,77,64],[65,31,77,64],[0,0,0,0],[65,31,77,64]],
+          [1,[-1,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [2,[0,1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [3,[0,-1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [4,[0,0,1],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [5,[0,0,-1],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [6,[0.6000000238418579,0.800000011920929,0],[52,25,61,64],[52,25,61,64],[0,0,0,0],[52,25,61,64]],
+          [7,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [8,[1,0,0],[98,73,92,64],[98,73,92,64],[0,0,0,0],[98,73,92,64]],
+          [9,[-1,0,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [10,[0,1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [11,[0,-1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [12,[0,0,1],[111,80,105,64],[111,80,105,64],[0,0,0,0],[111,80,105,64]],
+          [13,[0,0,-0.9999999999999999],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [14,[0.6000000238418579,0.800000011920929,0],[80,62,73,64],[80,62,73,64],[0,0,0,0],[80,62,73,64]],
+          [15,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[111,81,105,64],[111,81,106,64],[0,0,1,0],[111,81,105,64]],
+          [16,[0,0,1],[14,95,33,0],[14,95,33,0],[0,0,0,0],[14,95,33,0]],
+          [17,[0,0,1],[56,124,69,0],[56,124,69,0],[0,0,0,0],[56,124,69,0]]
+        ]
+      },
+      {
+        "scene": 1,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 3,
+          "geometry_uploads": 1,
+          "index_bytes": 72,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 384
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 2,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [3,1],
+          [4,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0.49468001253643284,0,0.5053199874635671],[121,87,116,64],[121,87,116,64],[0,0,0,0],[105,77,99,64]],
+          [1,[0,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[49,23,56,64]],
+          [2,[1.3877787807814457e-17,0,4.999999987376214e-7],[36,39,17,64],[36,39,17,64],[0,0,0,0],[75,59,67,64]]
+        ]
+      },
+      {
+        "scene": 1,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 3,
+          "geometry_uploads": 1,
+          "index_bytes": 72,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 384
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 2,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [3,1],
+          [4,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0.49468001253643284,0,0.5053199874635671],[121,87,116,64],[121,87,116,64],[0,0,0,0],[105,77,99,64]],
+          [1,[0,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[49,23,56,64]],
+          [2,[1.3877787807814457e-17,0,4.999999987376214e-7],[36,39,17,64],[36,39,17,64],[0,0,0,0],[75,59,67,64]]
+        ]
+      },
+      {
+        "scene": 1,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 3,
+          "geometry_uploads": 1,
+          "index_bytes": 72,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 384
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 2,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [3,1],
+          [4,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0.49468001253643284,0,0.5053199874635671],[121,87,116,64],[121,87,116,64],[0,0,0,0],[105,77,99,64]],
+          [1,[0,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[49,23,56,64]],
+          [2,[1.3877787807814457e-17,0,4.999999987376214e-7],[36,39,17,64],[36,39,17,64],[0,0,0,0],[75,59,67,64]]
+        ]
+      },
+      {
+        "scene": 1,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 3,
+          "geometry_uploads": 1,
+          "index_bytes": 72,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 384
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 2,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [3,1],
+          [4,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0.5085956864970717,0,0.4914043135029283],[121,87,115,64],[121,87,116,64],[0,0,1,0],[105,77,99,64]],
+          [1,[0,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[49,23,56,64]],
+          [2,[-1.5612511283791264e-17,0,4.999999987376214e-7],[36,39,17,64],[36,39,17,64],[0,0,0,0],[75,59,67,64]]
+        ]
+      },
+      {
+        "scene": 2,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 3,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [5,1],
+          [6,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,1,0,0],
+        "measurements": [
+          [0,[0,0,1],[40,12,65,64],[40,13,65,64],[0,1,0,0],[40,12,65,64]],
+          [1,[0,0,-0.9999999999999999],[63,37,78,64],[63,37,78,64],[0,0,0,0],[63,37,78,64]],
+          [2,[0,0,0.9999999999999999],[5,45,22,0],[5,45,22,0],[0,0,0,0],[5,45,22,0]],
+          [3,[0,0,-1],[29,61,50,0],[29,61,50,0],[0,0,0,0],[29,61,50,0]]
+        ]
+      },
+      {
+        "scene": 2,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 3,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [5,1],
+          [6,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,1,0,0],
+        "measurements": [
+          [0,[0,0,1],[40,12,65,64],[40,13,65,64],[0,1,0,0],[40,12,65,64]],
+          [1,[0,0,-0.9999999999999999],[63,37,78,64],[63,37,78,64],[0,0,0,0],[63,37,78,64]],
+          [2,[0,0,0.9999999999999999],[5,45,22,0],[5,45,22,0],[0,0,0,0],[5,45,22,0]],
+          [3,[0,0,-1],[29,61,50,0],[29,61,50,0],[0,0,0,0],[29,61,50,0]]
+        ]
+      },
+      {
+        "scene": 2,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 3,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [5,1],
+          [6,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,1,0,0],
+        "measurements": [
+          [0,[0,0,1],[40,12,65,64],[40,13,65,64],[0,1,0,0],[40,12,65,64]],
+          [1,[0,0,-0.9999999999999999],[63,37,78,64],[63,37,78,64],[0,0,0,0],[63,37,78,64]],
+          [2,[0,0,0.9999999999999999],[5,45,22,0],[5,45,22,0],[0,0,0,0],[5,45,22,0]],
+          [3,[0,0,-1],[29,61,50,0],[29,61,50,0],[0,0,0,0],[29,61,50,0]]
+        ]
+      },
+      {
+        "scene": 2,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 3,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [5,1],
+          [6,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,1,0,0],
+        "measurements": [
+          [0,[0,0,1],[40,12,65,64],[40,13,65,64],[0,1,0,0],[40,12,65,64]],
+          [1,[0,0,-1],[63,37,78,64],[63,37,78,64],[0,0,0,0],[63,37,78,64]],
+          [2,[0,0,1],[5,45,22,0],[5,45,22,0],[0,0,0,0],[5,45,22,0]],
+          [3,[0,0,-1],[29,61,50,0],[29,61,50,0],[0,0,0,0],[29,61,50,0]]
+        ]
+      },
+      {
+        "scene": 3,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 4,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [7,1],
+          [8,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [1,[0,0,-0.9999999999999999],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [2,[0,0,0.9999999999999999],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+          [3,[0,0,-1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]
+        ]
+      },
+      {
+        "scene": 3,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 4,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [7,1],
+          [8,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [1,[0,0,-0.9999999999999999],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [2,[0,0,0.9999999999999999],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+          [3,[0,0,-1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]
+        ]
+      },
+      {
+        "scene": 3,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 4,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [7,1],
+          [8,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [1,[0,0,-0.9999999999999999],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [2,[0,0,0.9999999999999999],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+          [3,[0,0,-1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]
+        ]
+      },
+      {
+        "scene": 3,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 4,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [7,1],
+          [8,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [1,[0,0,-1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [2,[0,0,1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+          [3,[0,0,-1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]
+        ]
+      },
+      {
+        "scene": 4,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 8,
+          "geometry_uploads": 1,
+          "index_bytes": 192,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 1024
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 5,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [9,1],
+          [10,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[68,25,58,64],[68,25,58,64],[0,0,0,0],[68,25,58,64]],
+          [1,[0.9999999999999999,0,0],[27,10,22,64],[27,10,22,64],[0,0,0,0],[27,10,22,64]],
+          [2,[0,0,-0.9999999999999999],[4,3,13,64],[4,3,13,64],[0,0,0,0],[4,3,13,64]],
+          [3,[0.6000000238418579,0,0.800000011920929],[64,24,54,64],[64,24,54,64],[0,0,0,0],[64,24,54,64]],
+          [4,[0,0,1],[102,61,69,64],[102,61,69,64],[0,0,0,0],[102,61,69,64]],
+          [5,[1,0,0],[44,33,28,64],[44,33,28,64],[0,0,0,0],[44,33,28,64]],
+          [6,[0,0,-1],[8,12,17,64],[8,12,17,64],[0,0,0,0],[8,12,17,64]],
+          [7,[0.6000000238418579,0,0.800000011920929],[97,60,65,64],[97,60,65,64],[0,0,0,0],[97,60,65,64]]
+        ]
+      },
+      {
+        "scene": 4,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 8,
+          "geometry_uploads": 1,
+          "index_bytes": 192,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 1024
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 5,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [9,1],
+          [10,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[68,25,58,64],[68,25,58,64],[0,0,0,0],[68,25,58,64]],
+          [1,[0.9999999999999999,0,0],[27,10,22,64],[27,10,22,64],[0,0,0,0],[27,10,22,64]],
+          [2,[0,0,-0.9999999999999999],[4,3,13,64],[4,3,13,64],[0,0,0,0],[4,3,13,64]],
+          [3,[0.6000000238418579,0,0.800000011920929],[64,24,54,64],[64,24,54,64],[0,0,0,0],[64,24,54,64]],
+          [4,[0,0,1],[102,61,69,64],[102,61,69,64],[0,0,0,0],[102,61,69,64]],
+          [5,[1,0,0],[44,33,28,64],[44,33,28,64],[0,0,0,0],[44,33,28,64]],
+          [6,[0,0,-1],[8,12,17,64],[8,12,17,64],[0,0,0,0],[8,12,17,64]],
+          [7,[0.6000000238418579,0,0.800000011920929],[97,60,65,64],[97,60,65,64],[0,0,0,0],[97,60,65,64]]
+        ]
+      },
+      {
+        "scene": 4,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 8,
+          "geometry_uploads": 1,
+          "index_bytes": 192,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 1024
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 5,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [9,1],
+          [10,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[68,25,58,64],[68,25,58,64],[0,0,0,0],[68,25,58,64]],
+          [1,[0.9999999999999999,0,0],[27,10,22,64],[27,10,22,64],[0,0,0,0],[27,10,22,64]],
+          [2,[0,0,-0.9999999999999999],[4,3,13,64],[4,3,13,64],[0,0,0,0],[4,3,13,64]],
+          [3,[0.6000000238418579,0,0.800000011920929],[64,24,54,64],[64,24,54,64],[0,0,0,0],[64,24,54,64]],
+          [4,[0,0,1],[102,61,69,64],[102,61,69,64],[0,0,0,0],[102,61,69,64]],
+          [5,[1,0,0],[44,33,28,64],[44,33,28,64],[0,0,0,0],[44,33,28,64]],
+          [6,[0,0,-1],[8,12,17,64],[8,12,17,64],[0,0,0,0],[8,12,17,64]],
+          [7,[0.6000000238418579,0,0.800000011920929],[97,60,65,64],[97,60,65,64],[0,0,0,0],[97,60,65,64]]
+        ]
+      },
+      {
+        "scene": 4,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 8,
+          "geometry_uploads": 1,
+          "index_bytes": 192,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 1024
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 5,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [9,1],
+          [10,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[68,25,58,64],[68,25,58,64],[0,0,0,0],[68,25,58,64]],
+          [1,[1,0,0],[27,10,22,64],[27,10,22,64],[0,0,0,0],[27,10,22,64]],
+          [2,[0,0,-1],[4,3,13,64],[4,3,13,64],[0,0,0,0],[4,3,13,64]],
+          [3,[0.6000000238418579,0,0.800000011920929],[64,24,54,64],[64,24,54,64],[0,0,0,0],[64,24,54,64]],
+          [4,[0,0,1],[102,61,69,64],[102,61,69,64],[0,0,0,0],[102,61,69,64]],
+          [5,[1,0,0],[44,33,28,64],[44,33,28,64],[0,0,0,0],[44,33,28,64]],
+          [6,[0,0,-1],[8,12,17,64],[8,12,17,64],[0,0,0,0],[8,12,17,64]],
+          [7,[0.6000000238418579,0,0.800000011920929],[97,60,65,64],[97,60,65,64],[0,0,0,0],[97,60,65,64]]
+        ]
+      },
+      {
+        "scene": 5,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 6,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [11,1],
+          [12,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0,0,1],[255,206,255,64],[255,206,255,64],[0,0,0,0],[255,206,255,64]],
+          [1,[0,0,-0.9999999999999999],[255,0,0,64],[255,0,0,64],[0,0,0,0],[255,0,0,64]],
+          [2,[0,0,0.9999999999999999],[95,255,154,0],[95,255,153,0],[0,0,1,0],[95,255,154,0]],
+          [3,[0,0,-1],[255,0,0,0],[255,0,0,0],[0,0,0,0],[255,0,0,0]]
+        ]
+      },
+      {
+        "scene": 5,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 6,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [11,1],
+          [12,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0,0,1],[255,206,255,64],[255,206,255,64],[0,0,0,0],[255,206,255,64]],
+          [1,[0,0,-0.9999999999999999],[255,0,0,64],[255,0,0,64],[0,0,0,0],[255,0,0,64]],
+          [2,[0,0,0.9999999999999999],[95,255,154,0],[95,255,153,0],[0,0,1,0],[95,255,154,0]],
+          [3,[0,0,-1],[255,0,0,0],[255,0,0,0],[0,0,0,0],[255,0,0,0]]
+        ]
+      },
+      {
+        "scene": 5,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 6,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [11,1],
+          [12,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0,0,1],[255,206,255,64],[255,206,255,64],[0,0,0,0],[255,206,255,64]],
+          [1,[0,0,-0.9999999999999999],[255,0,0,64],[255,0,0,64],[0,0,0,0],[255,0,0,64]],
+          [2,[0,0,0.9999999999999999],[95,255,154,0],[95,255,153,0],[0,0,1,0],[95,255,154,0]],
+          [3,[0,0,-1],[255,0,0,0],[255,0,0,0],[0,0,0,0],[255,0,0,0]]
+        ]
+      },
+      {
+        "scene": 5,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 6,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [11,1],
+          [12,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0,0,1],[255,206,255,64],[255,206,255,64],[0,0,0,0],[255,206,255,64]],
+          [1,[0,0,-1],[255,0,0,64],[255,0,0,64],[0,0,0,0],[255,0,0,64]],
+          [2,[0,0,1],[95,255,154,0],[95,255,153,0],[0,0,1,0],[95,255,154,0]],
+          [3,[0,0,-1],[255,0,0,0],[255,0,0,0],[0,0,0,0],[255,0,0,0]]
+        ]
+      }
+    ],
+    "release": [
+      {
+        "scene": 0,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 18,
+          "geometry_uploads": 1,
+          "index_bytes": 432,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 2304
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 1,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [1,1],
+          [2,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[1,0,0],[65,31,77,64],[65,31,77,64],[0,0,0,0],[65,31,77,64]],
+          [1,[-0.9999999999999999,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [2,[0,0.9999999999999999,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [3,[0,-1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [4,[0,0,1],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [5,[0,0,-1],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [6,[0.6000000238418579,0.800000011920929,0],[52,25,61,64],[52,25,61,64],[0,0,0,0],[52,25,61,64]],
+          [7,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [8,[1,0,0],[98,73,92,64],[98,73,92,64],[0,0,0,0],[98,73,92,64]],
+          [9,[-1,0,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [10,[0,1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [11,[0,-1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [12,[0,0,1],[111,80,105,64],[111,80,105,64],[0,0,0,0],[111,80,105,64]],
+          [13,[0,0,-1],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [14,[0.600000023841858,0.800000011920929,0],[80,62,73,64],[80,62,73,64],[0,0,0,0],[80,62,73,64]],
+          [15,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[111,81,105,64],[111,81,106,64],[0,0,1,0],[111,81,105,64]],
+          [16,[0,0,1],[14,95,33,0],[14,95,33,0],[0,0,0,0],[14,95,33,0]],
+          [17,[0,0,1],[56,124,69,0],[56,124,69,0],[0,0,0,0],[56,124,69,0]]
+        ]
+      },
+      {
+        "scene": 0,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 18,
+          "geometry_uploads": 1,
+          "index_bytes": 432,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 2304
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 1,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [1,1],
+          [2,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[1,0,0],[65,31,77,64],[65,31,77,64],[0,0,0,0],[65,31,77,64]],
+          [1,[-0.9999999999999999,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [2,[0,0.9999999999999999,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [3,[0,-1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [4,[0,0,1],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [5,[0,0,-1],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [6,[0.6000000238418579,0.800000011920929,0],[52,25,61,64],[52,25,61,64],[0,0,0,0],[52,25,61,64]],
+          [7,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [8,[1,0,0],[98,73,92,64],[98,73,92,64],[0,0,0,0],[98,73,92,64]],
+          [9,[-1,0,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [10,[0,1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [11,[0,-1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [12,[0,0,1],[111,80,105,64],[111,80,105,64],[0,0,0,0],[111,80,105,64]],
+          [13,[0,0,-1],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [14,[0.600000023841858,0.800000011920929,0],[80,62,73,64],[80,62,73,64],[0,0,0,0],[80,62,73,64]],
+          [15,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[111,81,105,64],[111,81,106,64],[0,0,1,0],[111,81,105,64]],
+          [16,[0,0,1],[14,95,33,0],[14,95,33,0],[0,0,0,0],[14,95,33,0]],
+          [17,[0,0,1],[56,124,69,0],[56,124,69,0],[0,0,0,0],[56,124,69,0]]
+        ]
+      },
+      {
+        "scene": 0,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 18,
+          "geometry_uploads": 1,
+          "index_bytes": 432,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 2304
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 1,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [1,1],
+          [2,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[1,0,0],[65,31,77,64],[65,31,77,64],[0,0,0,0],[65,31,77,64]],
+          [1,[-0.9999999999999999,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [2,[0,0.9999999999999999,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [3,[0,-1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [4,[0,0,1],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [5,[0,0,-1],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [6,[0.6000000238418579,0.800000011920929,0],[52,25,61,64],[52,25,61,64],[0,0,0,0],[52,25,61,64]],
+          [7,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [8,[1,0,0],[98,73,92,64],[98,73,92,64],[0,0,0,0],[98,73,92,64]],
+          [9,[-1,0,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [10,[0,1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [11,[0,-1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [12,[0,0,1],[111,80,105,64],[111,80,105,64],[0,0,0,0],[111,80,105,64]],
+          [13,[0,0,-1],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [14,[0.600000023841858,0.800000011920929,0],[80,62,73,64],[80,62,73,64],[0,0,0,0],[80,62,73,64]],
+          [15,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[111,81,105,64],[111,81,106,64],[0,0,1,0],[111,81,105,64]],
+          [16,[0,0,1],[14,95,33,0],[14,95,33,0],[0,0,0,0],[14,95,33,0]],
+          [17,[0,0,1],[56,124,69,0],[56,124,69,0],[0,0,0,0],[56,124,69,0]]
+        ]
+      },
+      {
+        "scene": 0,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 18,
+          "geometry_uploads": 1,
+          "index_bytes": 432,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 2304
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 1,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [1,1],
+          [2,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[1,0,0],[65,31,77,64],[65,31,77,64],[0,0,0,0],[65,31,77,64]],
+          [1,[-1,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [2,[0,1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [3,[0,-1,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [4,[0,0,1],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [5,[0,0,-1],[21,14,13,64],[21,14,13,64],[0,0,0,0],[21,14,13,64]],
+          [6,[0.6000000238418579,0.800000011920929,0],[52,25,61,64],[52,25,61,64],[0,0,0,0],[52,25,61,64]],
+          [7,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[74,35,89,64],[74,35,89,64],[0,0,0,0],[74,35,89,64]],
+          [8,[1,0,0],[98,73,92,64],[98,73,92,64],[0,0,0,0],[98,73,92,64]],
+          [9,[-1,0,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [10,[0,1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [11,[0,-1,0],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [12,[0,0,1],[111,80,105,64],[111,80,105,64],[0,0,0,0],[111,80,105,64]],
+          [13,[0,0,-0.9999999999999999],[36,39,17,64],[36,39,17,64],[0,0,0,0],[36,39,17,64]],
+          [14,[0.6000000238418579,0.800000011920929,0],[80,62,73,64],[80,62,73,64],[0,0,0,0],[80,62,73,64]],
+          [15,[0.5773502588272095,0.5773502588272095,0.5773502588272095],[111,81,105,64],[111,81,106,64],[0,0,1,0],[111,81,105,64]],
+          [16,[0,0,1],[14,95,33,0],[14,95,33,0],[0,0,0,0],[14,95,33,0]],
+          [17,[0,0,1],[56,124,69,0],[56,124,69,0],[0,0,0,0],[56,124,69,0]]
+        ]
+      },
+      {
+        "scene": 1,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 3,
+          "geometry_uploads": 1,
+          "index_bytes": 72,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 384
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 2,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [3,1],
+          [4,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0.49468001253643284,0,0.5053199874635671],[121,87,116,64],[121,87,116,64],[0,0,0,0],[105,77,99,64]],
+          [1,[0,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[49,23,56,64]],
+          [2,[1.3877787807814457e-17,0,4.999999987376214e-7],[36,39,17,64],[36,39,17,64],[0,0,0,0],[75,59,67,64]]
+        ]
+      },
+      {
+        "scene": 1,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 3,
+          "geometry_uploads": 1,
+          "index_bytes": 72,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 384
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 2,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [3,1],
+          [4,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0.49468001253643284,0,0.5053199874635671],[121,87,116,64],[121,87,116,64],[0,0,0,0],[105,77,99,64]],
+          [1,[0,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[49,23,56,64]],
+          [2,[1.3877787807814457e-17,0,4.999999987376214e-7],[36,39,17,64],[36,39,17,64],[0,0,0,0],[75,59,67,64]]
+        ]
+      },
+      {
+        "scene": 1,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 3,
+          "geometry_uploads": 1,
+          "index_bytes": 72,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 384
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 2,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [3,1],
+          [4,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0.49468001253643284,0,0.5053199874635671],[121,87,116,64],[121,87,116,64],[0,0,0,0],[105,77,99,64]],
+          [1,[0,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[49,23,56,64]],
+          [2,[1.3877787807814457e-17,0,4.999999987376214e-7],[36,39,17,64],[36,39,17,64],[0,0,0,0],[75,59,67,64]]
+        ]
+      },
+      {
+        "scene": 1,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 3,
+          "geometry_uploads": 1,
+          "index_bytes": 72,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 384
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 2,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [3,1],
+          [4,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0.5085956864970717,0,0.4914043135029283],[121,87,115,64],[121,87,116,64],[0,0,1,0],[105,77,99,64]],
+          [1,[0,0,0],[21,14,13,64],[21,14,13,64],[0,0,0,0],[49,23,56,64]],
+          [2,[-1.5612511283791264e-17,0,4.999999987376214e-7],[36,39,17,64],[36,39,17,64],[0,0,0,0],[75,59,67,64]]
+        ]
+      },
+      {
+        "scene": 2,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 3,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [5,1],
+          [6,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,1,0,0],
+        "measurements": [
+          [0,[0,0,1],[40,12,65,64],[40,13,65,64],[0,1,0,0],[40,12,65,64]],
+          [1,[0,0,-0.9999999999999999],[63,37,78,64],[63,37,78,64],[0,0,0,0],[63,37,78,64]],
+          [2,[0,0,0.9999999999999999],[5,45,22,0],[5,45,22,0],[0,0,0,0],[5,45,22,0]],
+          [3,[0,0,-1],[29,61,50,0],[29,61,50,0],[0,0,0,0],[29,61,50,0]]
+        ]
+      },
+      {
+        "scene": 2,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 3,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [5,1],
+          [6,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,1,0,0],
+        "measurements": [
+          [0,[0,0,1],[40,12,65,64],[40,13,65,64],[0,1,0,0],[40,12,65,64]],
+          [1,[0,0,-0.9999999999999999],[63,37,78,64],[63,37,78,64],[0,0,0,0],[63,37,78,64]],
+          [2,[0,0,0.9999999999999999],[5,45,22,0],[5,45,22,0],[0,0,0,0],[5,45,22,0]],
+          [3,[0,0,-1],[29,61,50,0],[29,61,50,0],[0,0,0,0],[29,61,50,0]]
+        ]
+      },
+      {
+        "scene": 2,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 3,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [5,1],
+          [6,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,1,0,0],
+        "measurements": [
+          [0,[0,0,1],[40,12,65,64],[40,13,65,64],[0,1,0,0],[40,12,65,64]],
+          [1,[0,0,-0.9999999999999999],[63,37,78,64],[63,37,78,64],[0,0,0,0],[63,37,78,64]],
+          [2,[0,0,0.9999999999999999],[5,45,22,0],[5,45,22,0],[0,0,0,0],[5,45,22,0]],
+          [3,[0,0,-1],[29,61,50,0],[29,61,50,0],[0,0,0,0],[29,61,50,0]]
+        ]
+      },
+      {
+        "scene": 2,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 3,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [5,1],
+          [6,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,1,0,0],
+        "measurements": [
+          [0,[0,0,1],[40,12,65,64],[40,13,65,64],[0,1,0,0],[40,12,65,64]],
+          [1,[0,0,-1],[63,37,78,64],[63,37,78,64],[0,0,0,0],[63,37,78,64]],
+          [2,[0,0,1],[5,45,22,0],[5,45,22,0],[0,0,0,0],[5,45,22,0]],
+          [3,[0,0,-1],[29,61,50,0],[29,61,50,0],[0,0,0,0],[29,61,50,0]]
+        ]
+      },
+      {
+        "scene": 3,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 4,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [7,1],
+          [8,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [1,[0,0,-0.9999999999999999],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [2,[0,0,0.9999999999999999],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+          [3,[0,0,-1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]
+        ]
+      },
+      {
+        "scene": 3,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 4,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [7,1],
+          [8,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [1,[0,0,-0.9999999999999999],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [2,[0,0,0.9999999999999999],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+          [3,[0,0,-1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]
+        ]
+      },
+      {
+        "scene": 3,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 4,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [7,1],
+          [8,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [1,[0,0,-0.9999999999999999],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [2,[0,0,0.9999999999999999],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+          [3,[0,0,-1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]
+        ]
+      },
+      {
+        "scene": 3,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 4,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [7,1],
+          [8,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [1,[0,0,-1],[0,0,0,64],[0,0,0,64],[0,0,0,0],[0,0,0,64]],
+          [2,[0,0,1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],
+          [3,[0,0,-1],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]]
+        ]
+      },
+      {
+        "scene": 4,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 8,
+          "geometry_uploads": 1,
+          "index_bytes": 192,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 1024
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 5,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [9,1],
+          [10,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[68,25,58,64],[68,25,58,64],[0,0,0,0],[68,25,58,64]],
+          [1,[0.9999999999999999,0,0],[27,10,22,64],[27,10,22,64],[0,0,0,0],[27,10,22,64]],
+          [2,[0,0,-0.9999999999999999],[4,3,13,64],[4,3,13,64],[0,0,0,0],[4,3,13,64]],
+          [3,[0.6000000238418579,0,0.800000011920929],[64,24,54,64],[64,24,54,64],[0,0,0,0],[64,24,54,64]],
+          [4,[0,0,1],[102,61,69,64],[102,61,69,64],[0,0,0,0],[102,61,69,64]],
+          [5,[1,0,0],[44,33,28,64],[44,33,28,64],[0,0,0,0],[44,33,28,64]],
+          [6,[0,0,-1],[8,12,17,64],[8,12,17,64],[0,0,0,0],[8,12,17,64]],
+          [7,[0.6000000238418579,0,0.800000011920929],[97,60,65,64],[97,60,65,64],[0,0,0,0],[97,60,65,64]]
+        ]
+      },
+      {
+        "scene": 4,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 8,
+          "geometry_uploads": 1,
+          "index_bytes": 192,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 1024
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 5,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [9,1],
+          [10,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[68,25,58,64],[68,25,58,64],[0,0,0,0],[68,25,58,64]],
+          [1,[0.9999999999999999,0,0],[27,10,22,64],[27,10,22,64],[0,0,0,0],[27,10,22,64]],
+          [2,[0,0,-0.9999999999999999],[4,3,13,64],[4,3,13,64],[0,0,0,0],[4,3,13,64]],
+          [3,[0.6000000238418579,0,0.800000011920929],[64,24,54,64],[64,24,54,64],[0,0,0,0],[64,24,54,64]],
+          [4,[0,0,1],[102,61,69,64],[102,61,69,64],[0,0,0,0],[102,61,69,64]],
+          [5,[1,0,0],[44,33,28,64],[44,33,28,64],[0,0,0,0],[44,33,28,64]],
+          [6,[0,0,-1],[8,12,17,64],[8,12,17,64],[0,0,0,0],[8,12,17,64]],
+          [7,[0.6000000238418579,0,0.800000011920929],[97,60,65,64],[97,60,65,64],[0,0,0,0],[97,60,65,64]]
+        ]
+      },
+      {
+        "scene": 4,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 8,
+          "geometry_uploads": 1,
+          "index_bytes": 192,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 1024
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 5,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [9,1],
+          [10,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[68,25,58,64],[68,25,58,64],[0,0,0,0],[68,25,58,64]],
+          [1,[0.9999999999999999,0,0],[27,10,22,64],[27,10,22,64],[0,0,0,0],[27,10,22,64]],
+          [2,[0,0,-0.9999999999999999],[4,3,13,64],[4,3,13,64],[0,0,0,0],[4,3,13,64]],
+          [3,[0.6000000238418579,0,0.800000011920929],[64,24,54,64],[64,24,54,64],[0,0,0,0],[64,24,54,64]],
+          [4,[0,0,1],[102,61,69,64],[102,61,69,64],[0,0,0,0],[102,61,69,64]],
+          [5,[1,0,0],[44,33,28,64],[44,33,28,64],[0,0,0,0],[44,33,28,64]],
+          [6,[0,0,-1],[8,12,17,64],[8,12,17,64],[0,0,0,0],[8,12,17,64]],
+          [7,[0.6000000238418579,0,0.800000011920929],[97,60,65,64],[97,60,65,64],[0,0,0,0],[97,60,65,64]]
+        ]
+      },
+      {
+        "scene": 4,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 8,
+          "geometry_uploads": 1,
+          "index_bytes": 192,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 1024
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 5,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [9,1],
+          [10,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,0,0],
+        "measurements": [
+          [0,[0,0,1],[68,25,58,64],[68,25,58,64],[0,0,0,0],[68,25,58,64]],
+          [1,[1,0,0],[27,10,22,64],[27,10,22,64],[0,0,0,0],[27,10,22,64]],
+          [2,[0,0,-1],[4,3,13,64],[4,3,13,64],[0,0,0,0],[4,3,13,64]],
+          [3,[0.6000000238418579,0,0.800000011920929],[64,24,54,64],[64,24,54,64],[0,0,0,0],[64,24,54,64]],
+          [4,[0,0,1],[102,61,69,64],[102,61,69,64],[0,0,0,0],[102,61,69,64]],
+          [5,[1,0,0],[44,33,28,64],[44,33,28,64],[0,0,0,0],[44,33,28,64]],
+          [6,[0,0,-1],[8,12,17,64],[8,12,17,64],[0,0,0,0],[8,12,17,64]],
+          [7,[0.6000000238418579,0,0.800000011920929],[97,60,65,64],[97,60,65,64],[0,0,0,0],[97,60,65,64]]
+        ]
+      },
+      {
+        "scene": 5,
+        "phase": "initial",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 6,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [11,1],
+          [12,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0,0,1],[255,206,255,64],[255,206,255,64],[0,0,0,0],[255,206,255,64]],
+          [1,[0,0,-0.9999999999999999],[255,0,0,64],[255,0,0,64],[0,0,0,0],[255,0,0,64]],
+          [2,[0,0,0.9999999999999999],[95,255,154,0],[95,255,153,0],[0,0,1,0],[95,255,154,0]],
+          [3,[0,0,-1],[255,0,0,0],[255,0,0,0],[0,0,0,0],[255,0,0,0]]
+        ]
+      },
+      {
+        "scene": 5,
+        "phase": "repeated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 6,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [11,1],
+          [12,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0,0,1],[255,206,255,64],[255,206,255,64],[0,0,0,0],[255,206,255,64]],
+          [1,[0,0,-0.9999999999999999],[255,0,0,64],[255,0,0,64],[0,0,0,0],[255,0,0,64]],
+          [2,[0,0,0.9999999999999999],[95,255,154,0],[95,255,153,0],[0,0,1,0],[95,255,154,0]],
+          [3,[0,0,-1],[255,0,0,0],[255,0,0,0],[0,0,0,0],[255,0,0,0]]
+        ]
+      },
+      {
+        "scene": 5,
+        "phase": "recreated",
+        "dimensions": [641,361],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 6,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [11,1],
+          [12,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0,0,1],[255,206,255,64],[255,206,255,64],[0,0,0,0],[255,206,255,64]],
+          [1,[0,0,-0.9999999999999999],[255,0,0,64],[255,0,0,64],[0,0,0,0],[255,0,0,64]],
+          [2,[0,0,0.9999999999999999],[95,255,154,0],[95,255,153,0],[0,0,1,0],[95,255,154,0]],
+          [3,[0,0,-1],[255,0,0,0],[255,0,0,0],[0,0,0,0],[255,0,0,0]]
+        ]
+      },
+      {
+        "scene": 5,
+        "phase": "resized",
+        "dimensions": [361,641],
+        "target": "B8G8R8A8_SRGB",
+        "stats": {
+          "draws": 4,
+          "geometry_uploads": 1,
+          "index_bytes": 96,
+          "texture_bytes": 64,
+          "texture_resources": 2,
+          "texture_uploads": 2,
+          "vertex_bytes": 512
+        },
+        "light_bytes": 288,
+        "light_uploads": 1,
+        "light_generation": 6,
+        "stable_light_generation": true,
+        "stable_texture_resources": true,
+        "texture_residency": [
+          [11,1],
+          [12,1]
+        ],
+        "source_matrix_reapplied": false,
+        "validation_errors": 0,
+        "maximum_patch_error": [0,0,1,0],
+        "measurements": [
+          [0,[0,0,1],[255,206,255,64],[255,206,255,64],[0,0,0,0],[255,206,255,64]],
+          [1,[0,0,-1],[255,0,0,64],[255,0,0,64],[0,0,0,0],[255,0,0,64]],
+          [2,[0,0,1],[95,255,154,0],[95,255,153,0],[0,0,1,0],[95,255,154,0]],
+          [3,[0,0,-1],[255,0,0,0],[255,0,0,0],[0,0,0,0],[255,0,0,0]]
+        ]
+      }
+    ]
+  },
+  "legacy_tutorial": {
+    "baseline": "Accepted GPU003 frozen PNG inherited through INT005",
+    "baseline_source": "f8c5b292a60f4362987860a2d9af6b9b3d702dd2b61d3674e0ada9dc23cf566b",
+    "after_source": "a02bb682f1d4397b2271f9efa3bada09cad940625c62a1958c873b5041f88170",
+    "scenario": "release,3frames,player-smoke,workers2,640x360,validation; first presented frame capture",
+    "byte_identical": true,
+    "before_png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "after_png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "before_mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "after_mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "before_texture_stats": {
+      "side": 512,
+      "layers": 7,
+      "mip_levels": 10,
+      "upload_bytes": 9786700,
+      "anisotropy": 8
+    },
+    "after_texture_stats": {
+      "side": 512,
+      "layers": 7,
+      "mip_levels": 10,
+      "upload_bytes": 9786700,
+      "anisotropy": 8
+    },
+    "validation_before": 0,
+    "validation_after": 0,
+    "raw_payload_committed": false
+  },
+  "runtime": "Agent3 on D via tools/dev.ps1 -Agent3; every GPU invocation -Gpu, Khronos nightly-16a0af0 + sync validation",
+  "scope": "Renderer/build/tests/Agent3 notes only; no main/CLI, engine, Cargo/CI, shared cache/DTO or legacy scene.wgsl changes",
+  "limits": ["Controlled synthetic diffuse calibration, not original Standard/source lighting parity","No normal maps, shadows, source BRDF/default inference or dynamic light update API","Logical payload excludes allocation padding/driver memory; no total VRAM/peak RAM/FPS gains claim","Final checkpoint head and CI are recorded in the new draft PR; no self merge"]
+}

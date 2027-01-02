@@ -1,0 +1,381 @@
+{
+  "schema": 1,
+  "task": "INT034",
+  "date": "2026-12-16",
+  "base": "bef24d7c3c86aa44d238a1d9a3ac4640c9d39ccfd1929561730ab1a02d41f311",
+  "merged": [
+    {
+      "pr": 68,
+      "head": "662a2352f72f4f894299f95f981809858204b49f306112f446e26d7452d4dfb9",
+      "ci": 49617615166,
+      "ready_ci": 49639436030,
+      "merge": "3096572bde75e325c81f7ce9def61d0bd63a1612bfe2026325ba2ff6c0097bb1",
+      "runs": [
+        49643252498
+      ]
+    },
+    {
+      "pr": 69,
+      "head": "d3f763e232cfc7debe8e4b6c0398c83874804960a65708a25a20b3f627ec5333",
+      "ci": 49617636900,
+      "ready_ci": 49639451679,
+      "merge": "f680d9aa7391669fcc5c370a48fc0dc4399e8e2ea7b91e344d108c7cd1d74a93",
+      "runs": [
+        49644842387,
+        49644831341
+      ]
+    }
+  ],
+  "candidate": "b20354fa3b5f5961bced15cc8c1ea1e58f6d6389056fe716ca06b4d455dc68f7",
+  "shared_tree": "fa3c4749e37b18a1b899d1c00b887c3b22f4b9978e67995b97d38e163be50b15",
+  "source_commit": "f680d9aa7391669fcc5c370a48fc0dc4399e8e2ea7b91e344d108c7cd1d74a93",
+  "client": "4f51135486f6e464e9994deeb70afc39be68e727cb507ecb0534df5c5afeb19d",
+  "executable_sha256": "e2c5d2c3c510a6433217cc22f6d601770a144628ec10e0bcc2c355b5f5dac888",
+  "preview_sha256": "ea72c62e887285b9b3e8e076cc7ef410bbfce2d7c93dedd5be7325b4a5aec8c9",
+  "checks": {
+    "clock_mask_and_ground": 34,
+    "integrated_client": 52,
+    "local_real_comparison": 1,
+    "clippy": "pass",
+    "release": "pass",
+    "ownership_cases": 1083
+  },
+  "source": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "verified_blobs": 5,
+    "anchors": [
+      12,
+      13,
+      14
+    ],
+    "wave_sha256": "058f34d441408bd1e0311471a03f7755bcfd929b3e188aa0121ca266054eb4c2",
+    "salute_sha256": "b1d96945abf81b89eaf5c3d9bd9469893f9119f7a83edf6632596a87431b1958",
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2"
+  },
+  "limits": [
+    "The visualization of gesture interruption is instantaneous, as indicated by play(false). Replacing a wave near its peak visibly snaps the right arm. No additional cross-fade is applied.",
+    "The current model has all relevant gesture tracks in its seven base clips. Missing tracks use the base, and an affected joint with a curve replaces its complete local delta.",
+    "No manual input or audio latency measurement. The test compares simulated request counts, clip phase and CPU mesh positions. The desktop launcher is unchanged."
+  ],
+  "cpu": [
+    {
+      "ground_slot": 1,
+      "mesh": 0,
+      "switch_m": 1.5865843296051025,
+      "unchanged_vertices": [
+        245,
+        407
+      ],
+      "uninterrupted_m": 0.0022559245117008686
+    },
+    {
+      "ground_slot": 2,
+      "mesh": 0,
+      "switch_m": 1.585937738418579,
+      "unchanged_vertices": [
+        245,
+        407
+      ],
+      "uninterrupted_m": 0.003948736935853958
+    },
+    {
+      "ground_slot": 1,
+      "mesh": 1,
+      "switch_m": 1.5976356267929077,
+      "unchanged_vertices": [
+        68,
+        148
+      ],
+      "uninterrupted_m": 0.0022375902626663446
+    },
+    {
+      "ground_slot": 2,
+      "mesh": 1,
+      "switch_m": 1.596982479095459,
+      "unchanged_vertices": [
+        68,
+        148
+      ],
+      "uninterrupted_m": 0.003969788551330566
+    }
+  ],
+  "vulkan": {
+    "plain30": {
+      "frames": 30,
+      "ticks": 30,
+      "visible": true,
+      "base": [
+        null,
+        30.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": null,
+      "step_requests": 1,
+      "png_sha256": "131432f8c91fbbf51b95038c8acf8a2a8ed2f66909c92080540eb7165c1eae9c"
+    },
+    "wave30": {
+      "frames": 30,
+      "ticks": 30,
+      "visible": true,
+      "base": [
+        null,
+        30.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": {
+        "slot": 0,
+        "time_ticks": 30.0
+      },
+      "step_requests": 1,
+      "png_sha256": "73be25b7881f711ce785cb1149230061443eda9edd91537644a3d3d3d2dc91cc"
+    },
+    "switch30": {
+      "frames": 30,
+      "ticks": 30,
+      "visible": true,
+      "base": [
+        null,
+        30.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": {
+        "slot": 1,
+        "time_ticks": 0.0
+      },
+      "step_requests": 1,
+      "png_sha256": "dd7623ef06609f25410d7ca5318937e08a3422bef75c7128a985813bc0706aa3"
+    },
+    "salute28": {
+      "frames": 28,
+      "ticks": 28,
+      "visible": true,
+      "base": [
+        null,
+        28.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": {
+        "slot": 1,
+        "time_ticks": 28.0
+      },
+      "step_requests": 1,
+      "png_sha256": "c83aaa279a6348d24caf073eb3bef01a1b4c63fb6b31fd25c691d0c191114f3e"
+    },
+    "run28": {
+      "frames": 28,
+      "ticks": 28,
+      "visible": true,
+      "base": [
+        null,
+        null,
+        28.0,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": {
+        "slot": 1,
+        "time_ticks": 28.0
+      },
+      "step_requests": 1,
+      "png_sha256": "1673b40eac467b9d6513042bdb9c81993895d70400559733064a6bb028a7f0b4"
+    },
+    "plain28": {
+      "frames": 28,
+      "ticks": 28,
+      "visible": true,
+      "base": [
+        null,
+        null,
+        28.0,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": null,
+      "step_requests": 1,
+      "png_sha256": "e47d7efab3d6d415d9ff03ad74109899612f29d630765ea06a6bef6e241c3273"
+    },
+    "tp-end": {
+      "frames": 128,
+      "ticks": 128,
+      "visible": true,
+      "base": [
+        null,
+        12.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": {
+        "slot": 1,
+        "time_ticks": 98.0
+      },
+      "step_requests": 3,
+      "png_sha256": "f14bcd92f236eeceb50c376be99a8e72a5cc12997eb9c66cc0f65e5be9be2717"
+    },
+    "tp-off": {
+      "frames": 129,
+      "ticks": 129,
+      "visible": true,
+      "base": [
+        null,
+        13.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": null,
+      "step_requests": 3,
+      "png_sha256": "3423effb33be95143fd61347be2ac665f0f52b532c6c0cd2a8ad3f25ba798f9a"
+    },
+    "tp-baseline": {
+      "frames": 129,
+      "ticks": 129,
+      "visible": true,
+      "base": [
+        null,
+        13.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": null,
+      "step_requests": 3,
+      "png_sha256": "3423effb33be95143fd61347be2ac665f0f52b532c6c0cd2a8ad3f25ba798f9a"
+    },
+    "tp-wave": {
+      "frames": 30,
+      "ticks": 30,
+      "visible": true,
+      "base": [
+        null,
+        30.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": {
+        "slot": 0,
+        "time_ticks": 30.0
+      },
+      "step_requests": 1,
+      "png_sha256": "d130801061929ad5349cf718b625036319820f2283f336c0b6792f6e4b952954"
+    },
+    "tp-walk": {
+      "frames": 30,
+      "ticks": 30,
+      "visible": true,
+      "base": [
+        null,
+        30.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": null,
+      "step_requests": 1,
+      "png_sha256": "0a39ee5a31bc09e77e1ade0ab08ad3e3cec0c3b39de35d32b96075746cde8705"
+    },
+    "live-plain": {
+      "frames": 134,
+      "ticks": 134,
+      "visible": true,
+      "base": [
+        null,
+        18.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": null,
+      "step_requests": 2,
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "width": 3440,
+      "height": 1440,
+      "view": {
+        "body_visible": true,
+        "constrained": false,
+        "constrained_frames": 7,
+        "distance": 1.9999996423721313,
+        "hidden_frames": 8,
+        "near": 0.08,
+        "shoulder": 0.9999998211860657,
+        "vertical_fov_degrees": 100.0
+      },
+      "sound": {
+        "due_checks": 3,
+        "footstep_requests": 2,
+        "landing_requests": 2,
+        "logically_handled": 4
+      }
+    },
+    "live-replace": {
+      "frames": 134,
+      "ticks": 134,
+      "visible": true,
+      "base": [
+        null,
+        18.0,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "gesture": null,
+      "step_requests": 2,
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "width": 3440,
+      "height": 1440,
+      "view": {
+        "body_visible": true,
+        "constrained": false,
+        "constrained_frames": 7,
+        "distance": 1.9999996423721313,
+        "hidden_frames": 8,
+        "near": 0.08,
+        "shoulder": 0.9999998211860657,
+        "vertical_fov_degrees": 100.0
+      },
+      "sound": {
+        "due_checks": 3,
+        "footstep_requests": 2,
+        "landing_requests": 2,
+        "logically_handled": 4
+      }
+    }
+  },
+  "validation_errors": 0,
+  "validation_warnings": 0
+}

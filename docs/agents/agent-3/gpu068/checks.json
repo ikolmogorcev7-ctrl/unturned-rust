@@ -1,0 +1,268 @@
+{
+  "task": "GPU-068",
+  "base": "f6444793a9bb0e66d6a2729b5a739d8122c00298a7a23eff5c2dd317dd4e34d3",
+  "branch": "codex/agent-3-renderer",
+  "scope": "isolated CPU target only",
+  "inputs": {
+    "sdk_revision_per_CONTENT_SOURCES": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "local_files_rechecked": 11,
+    "ids": [
+      1931,
+      1510,
+      1975,
+      337
+    ],
+    "language": "English",
+    "skills": 0,
+    "base_sha256_lf": {
+      "docs/agents/agent-2/content068/checks.json": "9e95393c9a77936103745277b00fa6edc5d9a7a18d3503414dcbf0e3ed665c86",
+      "docs/agents/agent-2/content070/checks.json": "9388802f88f95a0b3caa28c762e2d57f87d3fa9c83d3eefb6e4713b839a9986d",
+      "docs/agents/agent-3/gpu067/checks.json": "83285e362a70728377e54a5fc1dc2174df7ba99802dc2b5fe887af6c44ad3b3d",
+      "crates/client/src/renderer/portrait_particles.rs": "b8c1a7dd2fcfd90de541b189da25105ff78bcd6cd4d01dfc32ed9df4f7f45529",
+      "crates/client/src/renderer/overlay.rs": "cd9695d738bf3a57c10c2846b602b3b71bb36693e53055396d2baa12793d15e7",
+      "crates/client/src/renderer/overlay.wgsl": "7636412c4b249d58fb777b01ffe51c878c55e26d3c14e4b2befd94091c0afa19",
+      "crates/client/src/dashboard/paint.rs": "864e0ab72e2591f14ba9cfb73c79a6c7e3736d11317d3ff52b8fc71211597f15",
+      "crates/client/src/dashboard/paint/selection.rs": "6b7a99329c297d40271732674e442d49327dc011540a6cce0dd2229367f0b8cf",
+      "crates/client/src/gesture_menu/paint.rs": "5f964371099a26ee84eccad7395ac3434958d5fa797274f49f188b347fa8e89e",
+      "crates/client/src/gesture_menu/layout.rs": "892ad9aaef6d3b652aa5a6c07c2bd4a69e8579255f243542956b11d1f7383d2c"
+    }
+  },
+  "source_sha256_lf": {
+    "crates/client/src/renderer/overlay_clip.rs": "80229365c95509b4b67260f63e9f5d9f407d4441176450c1a45e0a44d83206ad",
+    "crates/client/src/renderer/overlay_clip/tests.rs": "47bc0021813d106e4f49014927c2686fded807441ad2d263ed590ea985c9db6e",
+    "crates/client/tests/overlay_clip.rs": "0db869e1d19cd041a0ad62e289b850c9a206ec657a1003292a3011ead3ebeff3"
+  },
+  "cpu": {
+    "platform": "Windows x64",
+    "environment_probe": "pass",
+    "fmt": "pass",
+    "strict_clippy": "pass",
+    "focused_passes": [
+      7,
+      7
+    ],
+    "ignored": 0,
+    "quarter_pixel_samples_per_run": 683550,
+    "center_mismatches": 0,
+    "integer_tolerance_px": 0,
+    "independent_repeat": "fractional face metrics and enumeration of pixel centres"
+  },
+  "rule": {
+    "domain": "top-left physical pixels",
+    "bounds": "left/top inclusive, right/bottom exclusive",
+    "edge": "clamp(ceil(edge - 0.5), 0, extent)",
+    "page_dy": "f32 sum before edge conversion; detached card zero",
+    "row_units": [
+      13.798828125,
+      13.40625
+    ],
+    "water_rows_order": [
+      "initial line box",
+      "shadow +1 UI unit",
+      "line after scroll 7.40"
+    ],
+    "unity": "hard geometric mask only; inspect fractional edge alpha and pixel alignment separately"
+  },
+  "controls": {
+    "1931": "100%, two-line lore, row 11 estimated from observed wrap",
+    "1510": "49%, offset 40 -> rows 3..14, 103.99 -> 8..18",
+    "1975": "49% -> 50%, description width 220 -> 250",
+    "337": "dirty with five actions, check first and last at 0/20/40; width 180"
+  },
+  "results": [
+    {
+      "extent": [
+        1440,
+        810
+      ],
+      "scale": 1.0,
+      "origin": [
+        220.0,
+        6.0
+      ],
+      "description": [
+        450,
+        16,
+        220,
+        150
+      ],
+      "water_rows": [
+        9,
+        8,
+        13
+      ],
+      "description_no_bar": [
+        450,
+        16,
+        250,
+        150
+      ],
+      "actions": [
+        450,
+        176,
+        180,
+        150
+      ],
+      "button_rows_at_20": [
+        10,
+        30,
+        30,
+        30,
+        10
+      ]
+    },
+    {
+      "extent": [
+        1440,
+        810
+      ],
+      "scale": 1.25,
+      "origin": [
+        158.75,
+        0.0
+      ],
+      "description": [
+        446,
+        12,
+        275,
+        188
+      ],
+      "water_rows": [
+        11,
+        10,
+        17
+      ],
+      "description_no_bar": [
+        446,
+        12,
+        313,
+        188
+      ],
+      "actions": [
+        446,
+        212,
+        225,
+        188
+      ],
+      "button_rows_at_20": [
+        13,
+        38,
+        38,
+        38,
+        13
+      ]
+    },
+    {
+      "extent": [
+        3440,
+        1440
+      ],
+      "scale": 1.0,
+      "origin": [
+        1475.0,
+        555.0
+      ],
+      "description": [
+        1705,
+        565,
+        220,
+        150
+      ],
+      "water_rows": [
+        9,
+        8,
+        13
+      ],
+      "description_no_bar": [
+        1705,
+        565,
+        250,
+        150
+      ],
+      "actions": [
+        1705,
+        725,
+        180,
+        150
+      ],
+      "button_rows_at_20": [
+        10,
+        30,
+        30,
+        30,
+        10
+      ]
+    },
+    {
+      "extent": [
+        3440,
+        1440
+      ],
+      "scale": 1.25,
+      "origin": [
+        1413.75,
+        513.75
+      ],
+      "description": [
+        1701,
+        526,
+        275,
+        188
+      ],
+      "water_rows": [
+        12,
+        10,
+        17
+      ],
+      "description_no_bar": [
+        1701,
+        526,
+        313,
+        188
+      ],
+      "actions": [
+        1701,
+        726,
+        225,
+        188
+      ],
+      "button_rows_at_20": [
+        13,
+        38,
+        38,
+        38,
+        13
+      ]
+    }
+  ],
+  "meter": {
+    "bytes": {
+      "Clips": 72,
+      "Plan": 208,
+      "Batch": 40
+    },
+    "regions": 2,
+    "max_batches": 5,
+    "plans_per_run": 4096,
+    "logical_packet_indices_per_run": 8452096,
+    "emitted_ranges_per_run": 16384,
+    "full": 28672,
+    "scissor": 6317568,
+    "skip": 2105856,
+    "thread_allocation_calls": [
+      0,
+      0
+    ],
+    "scope": "metadata construction and batch iteration only"
+  },
+  "not_run": [
+    "local workspace suite",
+    "game",
+    "window",
+    "audio",
+    "device",
+    "Vulkan integration",
+    "visual match",
+    "FPS"
+  ]
+}

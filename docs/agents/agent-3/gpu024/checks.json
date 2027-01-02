@@ -1,0 +1,1318 @@
+{
+  "task": "GPU-024",
+  "base": "5c515444481ec17d6d0fc60f056bba01ba4ac80b4834835c9edc05d82767ee84",
+  "initial_clean_head": "61de96b740f408e5e20f5e8dacbfe2535ca14a933f7c039e64a3d3942fcb907f",
+  "criteria_commit": "2fec86aefd8a54c8da4753d08d5bb7f5e2fcdc8d15a246986c7999ed8039f0ce",
+  "verified_source": "2fec86aefd8a54c8da4753d08d5bb7f5e2fcdc8d15a246986c7999ed8039f0ce",
+  "delivery_head_location": "Exact delivery head and CI in the PR body. Only notes follow the tested source.",
+  "base_ci": {
+    "pull_request": 49116506500,
+    "push": 49116502461
+  },
+  "local_outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu024",
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::character_framing::gpu_tests::joint_clip::','--','--nocapture')",
+    "discovery": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--list','camera::character_framing::gpu_tests::joint_clip::captures_coherent_two_mesh_joint_clip')",
+    "hardware": "tools/dev.ps1 -Agent 3 -Jobs 2 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--ignored','--exact','camera::character_framing::gpu_tests::joint_clip::captures_coherent_two_mesh_joint_clip','--nocapture','--test-threads=1')",
+    "software": "tools/dev.ps1 -Agent 3 -Jobs 2 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -VulkanIcdPath D:/UnturnedRust/agents/agent-3/outputs/gpu018/swiftshader-edge-159.0.4402.55/vk_swiftshader_icd.json -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','--ignored','--exact','camera::character_framing::gpu_tests::joint_clip::captures_coherent_two_mesh_joint_clip','--nocapture','--test-threads=1')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace_test": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "scope": "./tools/check-ownership.ps1 -BaseRef 5c515444481ec17d6d0fc60f056bba01ba4ac80b4834835c9edc05d82767ee84 -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-024'",
+    "ownership_cases": "./tools/tests/check-ownership.Tests.ps1",
+    "whitespace": "git diff --check 5c515444481ec17d6d0fc60f056bba01ba4ac80b4834835c9edc05d82767ee84 HEAD"
+  },
+  "environment": {
+    "GPU024_OUTPUT_DIR": "<local_outputs>/<run>",
+    "GPU024_BACKEND": "hardware or software",
+    "hardware_process_vars_absent": [
+      "VK_DRIVER_FILES",
+      "VK_ICD_FILENAMES",
+      "VK_ADD_DRIVER_FILES"
+    ],
+    "VK_IMPLICIT_LAYER_PATH": "D:/UnturnedRust/agents/agent-3/outputs/vulkan-no-implicit",
+    "VK_LOADER_LAYERS_DISABLE": "~implicit~",
+    "VK_LAYER_VALIDATE_SYNC": "1",
+    "VK_VALIDATION_VALIDATE_SYNC": "1",
+    "validation_layer": {
+      "name": "VK_LAYER_KHRONOS_validation",
+      "version": "1.4.370",
+      "commit": "16a0af0451783ff0443a4477339585e63eb97fa5",
+      "dll_sha256": "37e3b4db45ec4f4e191ca0c003ae2f068d8d1b75d7ee80d239a997452d047774"
+    },
+    "software_icd": {
+      "source": "Local installed Microsoft Edge 159.0.4402.55; verified Agent3 copy from GPU-018, read-only reuse.",
+      "manifest_sha256": "32d83ff113fef532a9f97e0d2831f8656628ab1c99e9060f0332b1532839afd9",
+      "dll_sha256": "90970779e4dd88c248218fbc54549c142d3a2115ddca6207beda1b198d8da53f"
+    }
+  },
+  "cpu_reference": {
+    "passed": 4,
+    "ignored_capture_or_worker": 3,
+    "min_edge_gate_px": 2.5,
+    "position_abs_error_limit": 0.00001,
+    "independent_capture_position_max_abs_error": 4.248726721556295e-7,
+    "independent_ray_plane_pixels": 360,
+    "mutations": [
+      "stale first mesh",
+      "stale second mesh",
+      "omit parent motion",
+      "omit inherited parent motion",
+      "omit child rotation",
+      "reverse composition",
+      "round fractional tick down",
+      "round fractional tick up",
+      "uniform weights",
+      "rigid weights"
+    ],
+    "worker_timeout_s": 120,
+    "timeout_regression_ms": 300,
+    "worker_missing_request_regression": "PASS"
+  },
+  "fixture": {
+    "extent": [
+      320,
+      240
+    ],
+    "camera": {
+      "eye": [
+        0,
+        0,
+        8
+      ],
+      "target": [
+        0,
+        0,
+        0
+      ]
+    },
+    "window": {
+      "requested_activation": false,
+      "title": "Automated test"
+    },
+    "indices_per_mesh": [
+      0,
+      1,
+      2
+    ],
+    "controls": [
+      {
+        "center": [
+          2,
+          58
+        ],
+        "expected": [
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ]
+        ],
+        "label": "clear",
+        "minimum_edge_margin_px": 38.16720798880076,
+        "rgb_tolerance": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ]
+      },
+      {
+        "center": [
+          73,
+          93
+        ],
+        "expected": [
+          [
+            225,
+            99,
+            137,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            225,
+            99,
+            137,
+            255
+          ]
+        ],
+        "label": "red-at-rest",
+        "minimum_edge_margin_px": 6.313885613552938,
+        "rgb_tolerance": [
+          2,
+          1,
+          1,
+          1,
+          2
+        ]
+      },
+      {
+        "center": [
+          221,
+          104
+        ],
+        "expected": [
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ]
+        ],
+        "label": "blue-at-rest",
+        "minimum_edge_margin_px": 8.412826280253135,
+        "rgb_tolerance": [
+          2,
+          1,
+          1,
+          2,
+          2
+        ]
+      },
+      {
+        "center": [
+          91,
+          87
+        ],
+        "expected": [
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            225,
+            99,
+            137,
+            255
+          ],
+          [
+            225,
+            99,
+            137,
+            255
+          ],
+          [
+            225,
+            99,
+            137,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ]
+        ],
+        "label": "parent-and-red-weights",
+        "minimum_edge_margin_px": 2.8554083519668363,
+        "rgb_tolerance": [
+          1,
+          2,
+          2,
+          2,
+          1
+        ]
+      },
+      {
+        "center": [
+          264,
+          112
+        ],
+        "expected": [
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ]
+        ],
+        "label": "blue-and-transform-order",
+        "minimum_edge_margin_px": 5.958240027843759,
+        "rgb_tolerance": [
+          1,
+          2,
+          2,
+          2,
+          1
+        ]
+      },
+      {
+        "center": [
+          274,
+          145
+        ],
+        "expected": [
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ]
+        ],
+        "label": "fractional-only",
+        "minimum_edge_margin_px": 3.0063770676696455,
+        "rgb_tolerance": [
+          1,
+          1,
+          2,
+          1,
+          1
+        ]
+      },
+      {
+        "center": [
+          263,
+          127
+        ],
+        "expected": [
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ]
+        ],
+        "label": "child-rotation",
+        "minimum_edge_margin_px": 5.060127133941837,
+        "rgb_tolerance": [
+          1,
+          2,
+          2,
+          1,
+          1
+        ]
+      },
+      {
+        "center": [
+          237,
+          96
+        ],
+        "expected": [
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ],
+          [
+            99,
+            165,
+            225,
+            255
+          ],
+          [
+            162,
+            203,
+            230,
+            255
+          ]
+        ],
+        "label": "blue-weights-and-parent",
+        "minimum_edge_margin_px": 6.104202830480531,
+        "rgb_tolerance": [
+          1,
+          1,
+          1,
+          2,
+          1
+        ]
+      }
+    ],
+    "poses": [
+      {
+        "phase": "start",
+        "ticks": 0,
+        "alpha": 0,
+        "time_ticks": 0,
+        "parent_tx": 0,
+        "child_rz": 0,
+        "pose_revision": 1,
+        "projected_vertices": [
+          [
+            [
+              54.0462235445694,
+              158.26108594223882,
+              0.9939156526087681
+            ],
+            [
+              130.56839542904706,
+              149.43160457095294,
+              0.9939156526087681
+            ],
+            [
+              68.76202583004587,
+              75.85259314357059,
+              0.9939156526087681
+            ]
+          ],
+          [
+            [
+              174.71580228547646,
+              143.54528365676236,
+              0.9939156526087681
+            ],
+            [
+              254.1811346270494,
+              137.65896274257176,
+              0.9939156526087681
+            ],
+            [
+              215.92004868481058,
+              75.85259314357059,
+              0.9939156526087681
+            ]
+          ]
+        ],
+        "positions": [
+          [
+            [
+              -4.5,
+              -1.625,
+              0
+            ],
+            [
+              -1.25,
+              -1.25,
+              0
+            ],
+            [
+              -3.875,
+              1.875,
+              0
+            ]
+          ],
+          [
+            [
+              0.625,
+              -1,
+              0
+            ],
+            [
+              4,
+              -0.75,
+              0
+            ],
+            [
+              2.375,
+              1.875,
+              0
+            ]
+          ]
+        ]
+      },
+      {
+        "phase": "whole",
+        "ticks": 1,
+        "alpha": 1,
+        "time_ticks": 1,
+        "parent_tx": 1.5,
+        "child_rz": -36,
+        "pose_revision": 2,
+        "projected_vertices": [
+          [
+            [
+              62.875704915855295,
+              158.26108594223882,
+              0.9939156526087681
+            ],
+            [
+              165.88632091419058,
+              149.43160457095294,
+              0.9939156526087681
+            ],
+            [
+              86.42098857261765,
+              75.85259314357059,
+              0.9939156526087681
+            ]
+          ],
+          [
+            [
+              181.63114851600574,
+              137.66374403901642,
+              0.9939156526087681
+            ],
+            [
+              266.13969677616325,
+              155.88889714870575,
+              0.9939156526087681
+            ],
+            [
+              275.50088795672036,
+              89.4738365309965,
+              0.9939156526087681
+            ]
+          ]
+        ],
+        "positions": [
+          [
+            [
+              -4.125,
+              -1.625,
+              0
+            ],
+            [
+              0.25,
+              -1.25,
+              0
+            ],
+            [
+              -3.125,
+              1.875,
+              0
+            ]
+          ],
+          [
+            [
+              0.918704092502594,
+              -0.750203013420105,
+              0
+            ],
+            [
+              4.507896423339844,
+              -1.5242499113082886,
+              0
+            ],
+            [
+              4.9054789543151855,
+              1.2964873313903809,
+              0
+            ]
+          ]
+        ]
+      },
+      {
+        "phase": "fractional",
+        "ticks": 2,
+        "alpha": 0.5,
+        "time_ticks": 1.5,
+        "parent_tx": 1.875,
+        "child_rz": -22.5,
+        "pose_revision": 3,
+        "projected_vertices": [
+          [
+            [
+              65.08307525867676,
+              158.26108594223882,
+              0.9939156526087681
+            ],
+            [
+              174.71580228547646,
+              149.43160457095294,
+              0.9939156526087681
+            ],
+            [
+              90.83572925826059,
+              75.85259314357059,
+              0.9939156526087681
+            ]
+          ],
+          [
+            [
+              184.11615207033202,
+              139.9998926062489,
+              0.9939156526087681
+            ],
+            [
+              279.53492841495984,
+              150.16639131674322,
+              0.9939156526087681
+            ],
+            [
+              276.2898324774113,
+              82.59201062906371,
+              0.9939156526087681
+            ]
+          ]
+        ],
+        "positions": [
+          [
+            [
+              -4.03125,
+              -1.625,
+              0
+            ],
+            [
+              0.625,
+              -1.25,
+              0
+            ],
+            [
+              -2.9375,
+              1.875,
+              0
+            ]
+          ],
+          [
+            [
+              1.0242455005645752,
+              -0.8494224548339844,
+              0
+            ],
+            [
+              5.076809883117676,
+              -1.2812073230743408,
+              0
+            ],
+            [
+              4.938986301422119,
+              1.5887677669525146,
+              0
+            ]
+          ]
+        ]
+      },
+      {
+        "phase": "late",
+        "ticks": 3,
+        "alpha": 1,
+        "time_ticks": 3,
+        "parent_tx": 1.5,
+        "child_rz": 36,
+        "pose_revision": 4,
+        "projected_vertices": [
+          [
+            [
+              62.875704915855295,
+              158.26108594223882,
+              0.9939156526087681
+            ],
+            [
+              165.88632091419058,
+              149.43160457095294,
+              0.9939156526087681
+            ],
+            [
+              86.42098857261765,
+              75.85259314357059,
+              0.9939156526087681
+            ]
+          ],
+          [
+            [
+              188.5509337632497,
+              147.17844875397685,
+              0.9939156526087681
+            ],
+            [
+              281.70921358246216,
+              114.37018566524202,
+              0.9939156526087681
+            ],
+            [
+              223.6024986023907,
+              79.09415866013056,
+              0.9939156526087681
+            ]
+          ]
+        ],
+        "positions": [
+          [
+            [
+              -4.125,
+              -1.625,
+              0
+            ],
+            [
+              0.25,
+              -1.25,
+              0
+            ],
+            [
+              -3.125,
+              1.875,
+              0
+            ]
+          ],
+          [
+            [
+              1.2125967741012573,
+              -1.1543054580688477,
+              0
+            ],
+            [
+              5.169155120849609,
+              0.23910588026046753,
+              0
+            ],
+            [
+              2.7012839317321777,
+              1.7373265027999878,
+              0
+            ]
+          ]
+        ]
+      },
+      {
+        "phase": "loop-return",
+        "ticks": 4,
+        "alpha": 1,
+        "time_ticks": 0,
+        "parent_tx": 0,
+        "child_rz": 0,
+        "pose_revision": 5,
+        "projected_vertices": [
+          [
+            [
+              54.0462235445694,
+              158.26108594223882,
+              0.9939156526087681
+            ],
+            [
+              130.56839542904706,
+              149.43160457095294,
+              0.9939156526087681
+            ],
+            [
+              68.76202583004587,
+              75.85259314357059,
+              0.9939156526087681
+            ]
+          ],
+          [
+            [
+              174.71580228547646,
+              143.54528365676236,
+              0.9939156526087681
+            ],
+            [
+              254.1811346270494,
+              137.65896274257176,
+              0.9939156526087681
+            ],
+            [
+              215.92004868481058,
+              75.85259314357059,
+              0.9939156526087681
+            ]
+          ]
+        ],
+        "positions": [
+          [
+            [
+              -4.5,
+              -1.625,
+              0
+            ],
+            [
+              -1.25,
+              -1.25,
+              0
+            ],
+            [
+              -3.875,
+              1.875,
+              0
+            ]
+          ],
+          [
+            [
+              0.625,
+              -1,
+              0
+            ],
+            [
+              4,
+              -0.75,
+              0
+            ],
+            [
+              2.375,
+              1.875,
+              0
+            ]
+          ]
+        ]
+      }
+    ]
+  },
+  "gpu_results": [
+    {
+      "backend": "hardware",
+      "device": {
+        "api_requested": "1.0",
+        "compute_required": false,
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "driver_raw": 2605318144,
+        "format": "B8G8R8A8_SRGB",
+        "max_memory_allocations": 4294967295,
+        "max_push_constants": 256,
+        "ordinary_renderer_device": true,
+        "physical_api": 4211045,
+        "queue_family": 0,
+        "validation_errors": 0,
+        "validation_warnings": 0
+      },
+      "device_type": "DISCRETE_GPU",
+      "passed_parent": 1,
+      "passed_child": 1,
+      "receipt": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/hardware/gpu018-8WPt6U/joint-clip-receipt.json",
+      "worker_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/hardware/gpu018-8WPt6U/worker-stdout.log",
+      "parent_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/hardware.log",
+      "installed": {
+        "completed_frames": 0,
+        "completed_draws": 0,
+        "index_uploads": 2,
+        "index_upload_bytes": 24,
+        "position_frame_uploads": 0,
+        "position_buffer_uploads": 0,
+        "position_upload_bytes": 0,
+        "buffer_count": 4,
+        "logical_bytes": 608,
+        "allocation_bytes": 632,
+        "pipeline_generation": 1
+      },
+      "recreates": 0,
+      "loop_return_equal": {
+        "decoded_rgba": true,
+        "encoded_png": true,
+        "time_ticks": 0
+      },
+      "validation_after_drop": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "frames": [
+        {
+          "phase": "start",
+          "time_ticks": 0,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/hardware/gpu018-8WPt6U/joint-clip-0-attempt-1.png",
+          "png_bytes": 1410,
+          "png_sha256": "b869de37d0227dfa10fd14ff285865544d345fe72c2221ef67a0f7872b0446e7",
+          "rgba_sha256": "4c655101a0b60ba1c6a6f33c4f1a24d6c3d909892fb931d5d6557afc6fca9614",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 1,
+            "completed_draws": 2,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 1,
+            "position_buffer_uploads": 2,
+            "position_upload_bytes": 72,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 632,
+            "pipeline_generation": 1
+          }
+        },
+        {
+          "phase": "whole",
+          "time_ticks": 1,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/hardware/gpu018-8WPt6U/joint-clip-1-attempt-1.png",
+          "png_bytes": 1483,
+          "png_sha256": "d6c6dbdcb796971662c5a2406a3aa8c22c1edf0b6541795cdd30c753991131bb",
+          "rgba_sha256": "ee2e2b9ce1d9118208a9ab0d1378cb73f6a8048e98933fb1de4691f8f87e415a",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 2,
+            "completed_draws": 4,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 2,
+            "position_buffer_uploads": 4,
+            "position_upload_bytes": 144,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 632,
+            "pipeline_generation": 1
+          }
+        },
+        {
+          "phase": "fractional",
+          "time_ticks": 1.5,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/hardware/gpu018-8WPt6U/joint-clip-2-attempt-1.png",
+          "png_bytes": 1483,
+          "png_sha256": "717992eede4c8aae4ad0fabf282579e71a41354e1e00bf8a3a61488ba36925b6",
+          "rgba_sha256": "1ecb7c59df473c680bcf49e8061261e6d61f28bcbfe35b375362432d94c0a967",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 3,
+            "completed_draws": 6,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 3,
+            "position_buffer_uploads": 6,
+            "position_upload_bytes": 216,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 632,
+            "pipeline_generation": 1
+          }
+        },
+        {
+          "phase": "late",
+          "time_ticks": 3,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/hardware/gpu018-8WPt6U/joint-clip-3-attempt-1.png",
+          "png_bytes": 1538,
+          "png_sha256": "3232ecddbcb640b50d18d319a13aa6d8a8e788fcadba8540910703b3bb58567f",
+          "rgba_sha256": "1e03dbe5686a59d142bc8e53ce630269933f3b916a07de8484e466f997ae9055",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 4,
+            "completed_draws": 8,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 4,
+            "position_buffer_uploads": 8,
+            "position_upload_bytes": 288,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 632,
+            "pipeline_generation": 1
+          }
+        },
+        {
+          "phase": "loop-return",
+          "time_ticks": 0,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/hardware/gpu018-8WPt6U/joint-clip-4-attempt-1.png",
+          "png_bytes": 1410,
+          "png_sha256": "b869de37d0227dfa10fd14ff285865544d345fe72c2221ef67a0f7872b0446e7",
+          "rgba_sha256": "4c655101a0b60ba1c6a6f33c4f1a24d6c3d909892fb931d5d6557afc6fca9614",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 5,
+            "completed_draws": 10,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 5,
+            "position_buffer_uploads": 10,
+            "position_upload_bytes": 360,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 632,
+            "pipeline_generation": 1
+          }
+        }
+      ]
+    },
+    {
+      "backend": "software",
+      "device": {
+        "api_requested": "1.0",
+        "compute_required": false,
+        "device": "SwiftShader Device (Subzero)",
+        "driver_raw": 20971520,
+        "format": "B8G8R8A8_SRGB",
+        "max_memory_allocations": 4096,
+        "max_push_constants": 128,
+        "ordinary_renderer_device": true,
+        "physical_api": 4206592,
+        "queue_family": 0,
+        "validation_errors": 0,
+        "validation_warnings": 0
+      },
+      "device_type": "CPU",
+      "passed_parent": 1,
+      "passed_child": 1,
+      "receipt": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/software/gpu018-3wuUBO/joint-clip-receipt.json",
+      "worker_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/software/gpu018-3wuUBO/worker-stdout.log",
+      "parent_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/software.log",
+      "installed": {
+        "completed_frames": 0,
+        "completed_draws": 0,
+        "index_uploads": 2,
+        "index_upload_bytes": 24,
+        "position_frame_uploads": 0,
+        "position_buffer_uploads": 0,
+        "position_upload_bytes": 0,
+        "buffer_count": 4,
+        "logical_bytes": 608,
+        "allocation_bytes": 608,
+        "pipeline_generation": 1
+      },
+      "recreates": 0,
+      "loop_return_equal": {
+        "decoded_rgba": true,
+        "encoded_png": true,
+        "time_ticks": 0
+      },
+      "validation_after_drop": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "frames": [
+        {
+          "phase": "start",
+          "time_ticks": 0,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/software/gpu018-3wuUBO/joint-clip-0-attempt-1.png",
+          "png_bytes": 1413,
+          "png_sha256": "b7f7a503becaaf6bb059df88ac2e77ecb2e3186ccdd3c3f342418adfd479a0c8",
+          "rgba_sha256": "baf09cea58906d112c2275e37132068f1b4b48eb3756e1fda80031827dd554cb",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 1,
+            "completed_draws": 2,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 1,
+            "position_buffer_uploads": 2,
+            "position_upload_bytes": 72,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 608,
+            "pipeline_generation": 1
+          }
+        },
+        {
+          "phase": "whole",
+          "time_ticks": 1,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/software/gpu018-3wuUBO/joint-clip-1-attempt-1.png",
+          "png_bytes": 1486,
+          "png_sha256": "b3e45d3d1b1726d355c6a776e3f2ef309a3cf357905a27ad98c57064f11e164e",
+          "rgba_sha256": "aebbf1cb9c09804f246553b6c24d683190c1dab9e2da2a7f10088d2059772bc7",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 2,
+            "completed_draws": 4,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 2,
+            "position_buffer_uploads": 4,
+            "position_upload_bytes": 144,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 608,
+            "pipeline_generation": 1
+          }
+        },
+        {
+          "phase": "fractional",
+          "time_ticks": 1.5,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/software/gpu018-3wuUBO/joint-clip-2-attempt-1.png",
+          "png_bytes": 1480,
+          "png_sha256": "9edd82bb5f9ad6e3aefee3a864d47b35bae0bf65e1da7ec8efd45289effbe6bf",
+          "rgba_sha256": "3fc14cf5d9dc4a4d5fbdef0b9984a33782a7470208caef31ec681dda2cffb464",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 3,
+            "completed_draws": 6,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 3,
+            "position_buffer_uploads": 6,
+            "position_upload_bytes": 216,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 608,
+            "pipeline_generation": 1
+          }
+        },
+        {
+          "phase": "late",
+          "time_ticks": 3,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/software/gpu018-3wuUBO/joint-clip-3-attempt-1.png",
+          "png_bytes": 1536,
+          "png_sha256": "f5dddd76b3fd1571a6ee9820142c291f24aceac2103fff34e837eac76fb7f2a8",
+          "rgba_sha256": "34be3b31a4da2cbcc397133ae289b1d150072b04ea4cbb058ff5ed7a27403f11",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 4,
+            "completed_draws": 8,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 4,
+            "position_buffer_uploads": 8,
+            "position_upload_bytes": 288,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 608,
+            "pipeline_generation": 1
+          }
+        },
+        {
+          "phase": "loop-return",
+          "time_ticks": 0,
+          "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu024/software/gpu018-3wuUBO/joint-clip-4-attempt-1.png",
+          "png_bytes": 1413,
+          "png_sha256": "b7f7a503becaaf6bb059df88ac2e77ecb2e3186ccdd3c3f342418adfd479a0c8",
+          "rgba_sha256": "baf09cea58906d112c2275e37132068f1b4b48eb3756e1fda80031827dd554cb",
+          "pixels_tested": 72,
+          "max_rgb_error": 0,
+          "attempts": [
+            {
+              "attempt": 1,
+              "needs_recreate": false,
+              "presented": true,
+              "submitted": 1
+            }
+          ],
+          "stats": {
+            "completed_frames": 5,
+            "completed_draws": 10,
+            "index_uploads": 2,
+            "index_upload_bytes": 24,
+            "position_frame_uploads": 5,
+            "position_buffer_uploads": 10,
+            "position_upload_bytes": 360,
+            "buffer_count": 4,
+            "logical_bytes": 608,
+            "allocation_bytes": 608,
+            "pipeline_generation": 1
+          }
+        }
+      ]
+    }
+  ],
+  "local_results": {
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "ownership_cases": 862,
+    "workspace": {
+      "groups": 39,
+      "passed": 1529,
+      "failed": 0,
+      "ignored": 69
+    },
+    "release": "PASS"
+  },
+  "not_run": [
+    "new exact Linux/Xvfb capture; both Vulkan backends passed under Windows",
+    "game animation clips, original assets and FPS",
+    "lead integration candidate"
+  ],
+  "source_git_blobs": {
+    "crates/client/src/camera/character_framing/gpu_tests.rs": "f2ba47110a9017bca148efe7636ee170cefd7f40575c3366719d9640b8e027eb",
+    "crates/client/src/camera/character_framing/gpu_tests/joint_clip.rs": "aff25d880be302664ade3c2e130e868befd8fa5fa193a4aa3083ff031571a3fe",
+    "crates/client/src/camera/character_framing/gpu_tests/joint_clip/reference.rs": "605aee203eaac57148c2ba44310f278a31c91f589936b0e4ff185ac8336ce3c5"
+  }
+}

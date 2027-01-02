@@ -1,0 +1,208 @@
+{
+  "task": "CONTENT-060",
+  "base": "38f68ef8a8c5935a6dfb1e7d84a21fed9f615773fa59b83d62cf287903014346",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "unity": "2022.3.62f3",
+  "scope": "single_player_default_no_skills",
+  "evidence": "static_sdk_dat_archive_export_and_offline_calculations",
+  "live_verified": false,
+  "previous": "CONTENT-057",
+  "items": {
+    "parent": 1975,
+    "display": 1928,
+    "supply": 1930,
+    "damaged_salvage": 1926,
+    "lethal_effect": 97
+  },
+  "mips": {
+    "standalone_flag": 59,
+    "unsupported_on_assignment_base": true,
+    "support_reviewed_in": "bef35a2581a9ba9f79369879030dfe2495bc5cf99b8bbde4d80e9e50a5bb484e",
+    "predicted_rows": 120,
+    "predicted_bytes": 17904,
+    "predicted_sha256": "ccfd2392bac073ad9428da557d360cd9e55e4c039e2b9cab00cc6252618a9fb4"
+  },
+  "comparisons": {
+    "all_files_byte_equal": true,
+    "position_rotation_scale_tolerance": 0.000001,
+    "invalid_examples_rejected": 34,
+    "drop_sequence_corrected_before_review": true,
+    "tutorial_scene_sources": 33,
+    "tutorial_checks": "floor_projection_and_spawn_only"
+  },
+  "validation": {
+    "channels": 102,
+    "collider_indices": 84,
+    "display_rotation": 64,
+    "edges": 60,
+    "events": 70,
+    "files": 27,
+    "fits": 1024,
+    "fits_allowed": 164,
+    "keys": 1887,
+    "max_norm_error": 4.093894045986701e-8,
+    "max_trs_difference": 8.462232866585662e-8,
+    "preview_rotation": 22,
+    "rejected": [
+      "wrongOwner",
+      "leftHook",
+      "catalog",
+      "controller",
+      "action",
+      "asset",
+      "modelTracks",
+      "samples",
+      "norm",
+      "scale",
+      "maps",
+      "trigger",
+      "indices",
+      "hull",
+      "box",
+      "socket",
+      "profile",
+      "levels",
+      "rgba",
+      "effect",
+      "sound",
+      "length",
+      "finite",
+      "pcm",
+      "hotbar",
+      "card",
+      "clock",
+      "rotation",
+      "state",
+      "spawn",
+      "capacity",
+      "salvage",
+      "dropOrder",
+      "spend"
+    ],
+    "render_indices": 132,
+    "samples": 3672,
+    "sdk_refs": 29,
+    "source_links": 18,
+    "spawn_blocked": 2,
+    "states": 5,
+    "total_bytes": 985843,
+    "tutorial": 7
+  },
+  "local_tools": {
+    "audit.py": "a0f4aba06b5800d3c91077616116289beb4aef06f7c5c5b6da30b63fb0642a3c",
+    "build.py": "b0ec53606d31f09109b59390036a9b0edc40497c3a357cde6d6ecbc73768b053",
+    "cases.py": "c821dcb90211d8ad7275b1eac8845f96972fd22c1ea163c9ab68a18c3d0122e4",
+    "run.ps1": "e759c83c833723dcc7cffd9c1c6a4affb5d2386e2592db6bbb01a7cabde5b16d"
+  },
+  "fileset_count": 4,
+  "local_files": {
+    "arms/1928_Equip.json": {
+      "bytes": 61310,
+      "sha256": "d719675ae404f38e8c409706fe46cab2433c394cd5ecd5378f3dae24ff229526"
+    },
+    "arms/1928_Use.json": {
+      "bytes": 119225,
+      "sha256": "e555eab0d7e540f926bc890101e82d88bc31be9ff4afa1b304e60430e17554a5"
+    },
+    "arms/keys_Equip.json": {
+      "bytes": 80736,
+      "sha256": "48953f2cdc8c2fdab68e5365e87595f6c56ce471fd649a039b362649b8d73f42"
+    },
+    "arms/keys_Use.json": {
+      "bytes": 177153,
+      "sha256": "aec53ac40a2f11d96e4ab5bd61a33a9b8885a971be1ddc9c6f80536d97d9fe3f"
+    },
+    "audio/audio.json": {
+      "bytes": 4363,
+      "sha256": "c0a43651419bea5756e9bdb27ff4656bf15f981af9bce526aa8252def9c59e51"
+    },
+    "audio/destroy.pcm": {
+      "bytes": 267264,
+      "sha256": "f0288bf1ff1b0b9806cf8890e4b22f021b8006a1ce0c18ce934e2f398e0e03d2"
+    },
+    "audio/placement.pcm": {
+      "bytes": 96768,
+      "sha256": "c63c61c6672d03249404281fd864fed121ac74af8a04483c0c1beb15ca91b9f3"
+    },
+    "bundle/clips/-5317249769959084187.json": {
+      "bytes": 74,
+      "sha256": "10f66b9122d426afd88ceff6845f0d93c64517647e78ed6ab24cdcdbdb9103ad"
+    },
+    "bundle/clips/7070271064718041127.json": {
+      "bytes": 76,
+      "sha256": "df8923bb43ddde356d171226a5ea242dbf02b6579e355e29fe0892d6b9613b88"
+    },
+    "bundle/held.json": {
+      "bytes": 2465,
+      "sha256": "998d54cb5b6c5a81461bae572cfbeac2ff840993525b2f487ca09c0ff3be00e5"
+    },
+    "bundle/levels.bin": {
+      "bytes": 5524,
+      "sha256": "3871f9f9cac68b1b675b5f204e8c6564d9266f31eb4beb514fc91d375ecf12e8"
+    },
+    "bundle/manifest.json": {
+      "bytes": 2596,
+      "sha256": "806c89bcbae38b40b5891b3b7cd9e970f20fc6cc41d65c62e779c8147f4fe837"
+    },
+    "bundle/meshes/17969619dfd70ce47b1ed03bb1d4efd0.json": {
+      "bytes": 3882,
+      "sha256": "57ad536297eeca5412b2efd90bb732ba61c73ae03893adb85aa911a4f7412e8a"
+    },
+    "bundle/models/58f3bde8c6a29ad44a39c9c1a7b4a6a3.json": {
+      "bytes": 698,
+      "sha256": "18f423e407e231ef58280e1209e1801494d4f0480465635224dea2cba0238270"
+    },
+    "bundle/textures/e5eb403c7b7df8b4d9c41c3141717252.rgba": {
+      "bytes": 16384,
+      "sha256": "a8adff4cd882842f1f3be5b2e41541cb83f5b638a68452494018fadc1511f142"
+    },
+    "cases.json": {
+      "bytes": 42738,
+      "sha256": "e95862c03e5dea8bd1ac27b8f03143ce0da40fad84a057251d6875d6db263cfa"
+    },
+    "catalog.json": {
+      "bytes": 820,
+      "sha256": "4873bd84bb495b88265b1f4c919a4159d42d6de06847495895dd4fd41d041a89"
+    },
+    "interface.json": {
+      "bytes": 8909,
+      "sha256": "d5ca4dfc0a2b2d7b7d9086fc3d7d20c14b4bfc682e0396ed8546798f76c457e8"
+    },
+    "placement/02b7b9bbc55da714cadbb4c0ea191a4b.rgba": {
+      "bytes": 21844,
+      "sha256": "204e79065a345d8f787b1a448f60b8e0ef49ae148a4490a5f2909a68e33b254b"
+    },
+    "placement/24f4abc8ac5a6a74e843ee979d77a326.rgba": {
+      "bytes": 21844,
+      "sha256": "a22cab563471fd8ec027d07aea0132c9fe57c405b449e01e273fb95030ad267f"
+    },
+    "placement/bindings.json": {
+      "bytes": 1305,
+      "sha256": "d64497d5b6bbce9a399e710ae06336e84aa907caf4c585bc4d01042956e70479"
+    },
+    "placement/collider.json": {
+      "bytes": 2806,
+      "sha256": "14fac527bc9b0d243d338e03eb3b1b5740315b511b1eb6b97bdc0a7e5dac91b7"
+    },
+    "placement/glass.rgba": {
+      "bytes": 4096,
+      "sha256": "3b5026e673175ba0984bc2e23b370a241c4ea2db20a4dd175606612ee7ca2c3d"
+    },
+    "placement/model.json": {
+      "bytes": 1481,
+      "sha256": "320c1333469bc5a245724855932231ba902bd49f86c7cf0ae766d5d4911ee981"
+    },
+    "placement/surface.json": {
+      "bytes": 3665,
+      "sha256": "407c56fd3b93ee7941f04efc1d2f09ade419bd997be5bb039f82e71cc16380c7"
+    },
+    "sources.json": {
+      "bytes": 34592,
+      "sha256": "f6772292126a23f8900ad01b5ffff767726da696dc1af83094909194d57f9eba"
+    },
+    "tutorial.json": {
+      "bytes": 3225,
+      "sha256": "1f6ce9d90d34432a376bf418a2130192a351eb9afd6769d86d1ebd0944032e42"
+    }
+  }
+}

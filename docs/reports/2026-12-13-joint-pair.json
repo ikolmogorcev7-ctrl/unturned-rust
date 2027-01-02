@@ -1,0 +1,369 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "Synchronized local rotations in a world preview",
+  "base": "222deb819a8e22386c3817c41fd452069be97871cc3b2fc42042c4e8b75d9247",
+  "source_commit": "a0926ad0e1be9d5e5e42c14b3a4ed8153dae156379f31e6326d74685f8925df0",
+  "source_tree": "b0befcaa0841eafa720380f649149032ab0fb737844d9e13e4e65f113cd3c202",
+  "contract": "docs/contracts/CHARACTER_WORLD_PREVIEW_V1.md",
+  "fixture": {
+    "generator": "tools/qa/pose_fixture.py --linked",
+    "bytes": 2124,
+    "sha256": "4132263579aba79da14b95d2e454b7217f0a9f49763b26c8b10e8967b4dca51e",
+    "generation": "0d84c0ba3c8034208b653d7bcc0695c34421ecf0d47a6a30679c61987f829e44",
+    "nodes": [
+      0,
+      1,
+      2
+    ],
+    "pivot": [
+      0,
+      1,
+      0
+    ],
+    "child_pivot": [
+      0.5,
+      1,
+      0
+    ],
+    "parent": "1,y,40,6",
+    "child": "2,z,50,12",
+    "mesh_vertices": [
+      9,
+      8
+    ]
+  },
+  "local": {
+    "fmt": true,
+    "clippy_all_targets_deny_warnings": true,
+    "workspace": {
+      "passed": 1482,
+      "unique_names": 1336,
+      "failed": 0,
+      "ignored": 61
+    },
+    "focused_bridge_tests": 21,
+    "focused_cli_passed": 11,
+    "focused_cli_ignored": 1,
+    "client_release": true,
+    "workspace_release": true,
+    "ownership_tests": 824
+  },
+  "cpu_checks": [
+    "Two noncommuting rotations with an offset child and weighted vertices. Both track orders agree on local and world matrices and both meshes.",
+    "Two different periods. A change to only the second angle advances the shared revision. Duplicate samples reuse it.",
+    "At a late vertex failure on skin 1, both inputs and both outputs keep their previous bits, revision and sample. Rejection repeated twice and then a valid pose was published.",
+    "Half-tick sampling at u64::MAX and tick 15 agrees for the 8 and 16 tick periods. Nonfinite fraction rejected. One track keeps its flat schema."
+  ],
+  "gpu": [
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        512,
+        384
+      ],
+      "frames": [
+        {
+          "case": "mid",
+          "ticks": 6,
+          "revision": 7,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 6,
+          "ordinal": 0,
+          "axis": "y",
+          "angle_degrees": 40,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "09ddeac26838fbcd1caffd1cde83afb411e58dd8e8ac08843b6a8914a17d67b9",
+          "predicted_pixels": 4664,
+          "observed_tint_pixels": 4664,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 25,
+          "child_axis": "z"
+        },
+        {
+          "case": "reverse",
+          "ticks": 6,
+          "revision": 7,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 6,
+          "ordinal": 0,
+          "axis": "y",
+          "angle_degrees": 40,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "09ddeac26838fbcd1caffd1cde83afb411e58dd8e8ac08843b6a8914a17d67b9",
+          "predicted_pixels": 4664,
+          "observed_tint_pixels": 4664,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 25,
+          "child_axis": "z"
+        },
+        {
+          "case": "alt",
+          "ticks": 6,
+          "revision": 7,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 6,
+          "ordinal": 1,
+          "axis": "y",
+          "angle_degrees": 40,
+          "vertices": 8,
+          "triangles": 4,
+          "png_sha256": "624e38c210c8752c5245afe73356c71dc2d0eabedd94037ba14d9f1b2814180f",
+          "predicted_pixels": 4478,
+          "observed_tint_pixels": 4478,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 25,
+          "child_axis": "z"
+        },
+        {
+          "case": "offset",
+          "ticks": 12,
+          "revision": 13,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 12,
+          "ordinal": 0,
+          "axis": "y",
+          "angle_degrees": 0,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "360c53fe04cbca6c852391b84212fcab244c2d2ac3c0bce7b85f0bf2b0687ac8",
+          "predicted_pixels": 5719,
+          "observed_tint_pixels": 5720,
+          "extra_edge_pixels": 1,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.002190515881328136,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 50,
+          "child_axis": "z"
+        },
+        {
+          "case": "cycle",
+          "ticks": 24,
+          "revision": 25,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 24,
+          "ordinal": 0,
+          "axis": "y",
+          "angle_degrees": 0,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "09ccff85d5b5fed245a58d81b231e5fe088fa25f45ee36253348f8b781924374",
+          "predicted_pixels": 5739,
+          "observed_tint_pixels": 5739,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 0,
+          "child_axis": "z"
+        }
+      ],
+      "box_bytes": 736,
+      "single_box_bytes": 736,
+      "previous_single_box_bytes": 560,
+      "identical_if_reordered": true,
+      "identical_to_static_after_cycle": true,
+      "identical_single_png_and_world_checksum_to_previous": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "cleanup_losses": 0,
+      "rejected_despite_matching_angle_and_axis": [
+        [
+          "frozen parent",
+          "silhouette mismatch at (299,146), 1.34195 px from edge"
+        ],
+        [
+          "frozen child",
+          "silhouette mismatch at (289,149), 10.53502 px from edge"
+        ],
+        [
+          "reversed child",
+          "silhouette mismatch at (289,149), 14.58998 px from edge"
+        ],
+        [
+          "wrong parent axis",
+          "silhouette mismatch at (289,149), 16.34988 px from edge"
+        ]
+      ],
+      "positive_cli": 1,
+      "negative_cli": 4
+    },
+    {
+      "gpu": "SwiftShader Device (Subzero)",
+      "extent": [
+        512,
+        384
+      ],
+      "frames": [
+        {
+          "case": "mid",
+          "ticks": 6,
+          "revision": 7,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 6,
+          "ordinal": 0,
+          "axis": "y",
+          "angle_degrees": 40,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "654c0d8c737e9c61a59ee35efe3ba392b06bfb158de4111cb516c604d6d7adf5",
+          "predicted_pixels": 4664,
+          "observed_tint_pixels": 4662,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 2,
+          "max_edge_distance_px": 0.0040589620139694456,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 25,
+          "child_axis": "z"
+        },
+        {
+          "case": "reverse",
+          "ticks": 6,
+          "revision": 7,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 6,
+          "ordinal": 0,
+          "axis": "y",
+          "angle_degrees": 40,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "654c0d8c737e9c61a59ee35efe3ba392b06bfb158de4111cb516c604d6d7adf5",
+          "predicted_pixels": 4664,
+          "observed_tint_pixels": 4662,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 2,
+          "max_edge_distance_px": 0.0040589620139694456,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 25,
+          "child_axis": "z"
+        },
+        {
+          "case": "alt",
+          "ticks": 6,
+          "revision": 7,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 6,
+          "ordinal": 1,
+          "axis": "y",
+          "angle_degrees": 40,
+          "vertices": 8,
+          "triangles": 4,
+          "png_sha256": "18545b124b7d0b5b6a9f6c7d78368f6f0f5755956cd9843db28b3448c2145ebb",
+          "predicted_pixels": 4478,
+          "observed_tint_pixels": 4478,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 25,
+          "child_axis": "z"
+        },
+        {
+          "case": "offset",
+          "ticks": 12,
+          "revision": 13,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 12,
+          "ordinal": 0,
+          "axis": "y",
+          "angle_degrees": 0,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "7dd9d79c317afdd3bc046e1c40f5b749912d5b79dcca85ef61d06918d26c3aea",
+          "predicted_pixels": 5719,
+          "observed_tint_pixels": 5721,
+          "extra_edge_pixels": 3,
+          "missing_edge_pixels": 1,
+          "max_edge_distance_px": 0.028693958405670385,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 50,
+          "child_axis": "z"
+        },
+        {
+          "case": "cycle",
+          "ticks": 24,
+          "revision": 25,
+          "reused": 0,
+          "index_uploads": 1,
+          "position_uploads": 24,
+          "ordinal": 0,
+          "axis": "y",
+          "angle_degrees": 0,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "015433ac31b3282644403260d3ac21a578892af10e7b7adf27db8cd398c7b438",
+          "predicted_pixels": 5739,
+          "observed_tint_pixels": 5739,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1,
+          "child_angle_degrees": 0,
+          "child_axis": "z"
+        }
+      ],
+      "box_bytes": 736,
+      "single_box_bytes": 736,
+      "previous_single_box_bytes": 560,
+      "identical_if_reordered": true,
+      "identical_to_static_after_cycle": true,
+      "identical_single_png_and_world_checksum_to_previous": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "cleanup_losses": 0,
+      "rejected_despite_matching_angle_and_axis": [
+        [
+          "frozen parent",
+          "silhouette mismatch at (299,146), 1.34195 px from edge"
+        ],
+        [
+          "frozen child",
+          "silhouette mismatch at (289,149), 10.53502 px from edge"
+        ],
+        [
+          "reversed child",
+          "silhouette mismatch at (289,149), 14.58998 px from edge"
+        ],
+        [
+          "wrong parent axis",
+          "silhouette mismatch at (289,149), 16.34988 px from edge"
+        ]
+      ],
+      "positive_cli": 1,
+      "negative_cli": 4
+    }
+  ],
+  "previous_oracle": {
+    "quarter_turn_point_cases": 102,
+    "cli_accepts": 10,
+    "cli_rejects": 2,
+    "depth_cases": 8
+  },
+  "conditions": "Authored polygons, fixed observer, one scripted movement tick, 512x384, recreation halfway, sync and validation. Compare each device to itself. For each pose compare a separate scalar projection and require all deviations within one pixel of a boundary.",
+  "cost": "One fixed 736-byte box for either animated path on this build. Per-track logical curve keys take 48 bytes. Storage for the existing prepared geometry and runtime is separate. A changed pair uses one CPU deformation with fixed stack scratch. Position uploads remain per submission.",
+  "limits": [
+    "No third-party character data or clips. Two local native tracks and a fixed test camera. Two meshes evaluated, one shown at a time.",
+    "Independent scalar and PNG checks, no live Unity comparison. The world probe aborts on a rejected sample before publishing a PNG.",
+    "No FPS, total process memory or target hardware estimate. No change to the installed desktop build."
+  ]
+}

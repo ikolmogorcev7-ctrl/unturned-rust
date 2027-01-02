@@ -1,0 +1,176 @@
+{
+  "task": "GPU-061",
+  "base": "9d27bda966877b5aff1ca30e27d77c43b4de6a0276650109e184323671988fa1",
+  "source_sha256_lf": {
+    "crates/client/src/character_capture/item_particles.rs": "6825d09dc10a03a2d8960db444dc448e0b812b90e0f732b4074c34e3665d80e1",
+    "crates/client/src/character_capture/item_particles/tests.rs": "aabb4bdb3f322dfdc59949e2d2832e5bd5ef37dcff4d3bcda8d74f901c05a1d3",
+    "crates/client/src/character_capture/item_particles/profile.rs": "f31b9acf749d54dd1313c47f7e191cb1dcb6992eddb3e1a60562bda3c2b23be3",
+    "crates/client/tests/item_particles.rs": "29ce728af321d9606e54bf4f7217e3db9da21d42bceb8547697020eb9c145f1c"
+  },
+  "inputs": {
+    "steam.json": {
+      "bytes": 8088,
+      "sha256": "e85a14b25e8e75913cade300d2d8c24e43fcc71c2f0e56cc1131c1d1161fd48d"
+    },
+    "steam.rgba": {
+      "bytes": 256,
+      "sha256": "671a399da31e15c34dd16be08e02eec0d0099703116a76cf9a5dfea5979e575b"
+    },
+    "samples.json": {
+      "bytes": 40253,
+      "sha256": "9e7e47c22bc1b1072ce9fc900d35349821ab9d9cb6f391ca3cc79971616bbdb0"
+    },
+    "states.json": {
+      "bytes": 45269,
+      "sha256": "17a3449e5e5fb82a48d604da0f60039d84b8ab1a21ccae4fcadf6a7c6503589d"
+    },
+    "coverage.json": {
+      "bytes": 142958,
+      "sha256": "bd7203f19599ca7b47f0cae6ebe8f2a8eceb5844ae698c5a8192135cbbaea546"
+    }
+  },
+  "held_sha256": "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+  "sources_sdk_files": 18,
+  "tests": {
+    "fmt": true,
+    "clippy_deny_warnings": true,
+    "builtin": 6,
+    "local": 3,
+    "runs": [
+      "normal",
+      "inventory"
+    ],
+    "separate_release_probe": 1,
+    "resigned_mutations": 25,
+    "definitions": 171,
+    "emitters": 6,
+    "active_definitions": 3,
+    "eligibility": 357,
+    "eligible": 255,
+    "lod": 150,
+    "lifetime": 38,
+    "max_abs_curve_motion_velocity": 7.01243152434472e-09,
+    "curve_tolerance": 2e-07,
+    "hz": [
+      30,
+      60,
+      144
+    ],
+    "endpoints": 84,
+    "elapsed_pause_and_half_speed": true
+  },
+  "pose": {
+    "controls": 60,
+    "measurements_1931": {
+      "600": {
+        "scale": [
+          0.46046492,
+          0.16280605,
+          0.4604649
+        ],
+        "center_hook_m": [
+          -0.00019578432,
+          -0.13837902,
+          -0.0886453
+        ]
+      },
+      "608": {
+        "scale": [
+          0.001000002,
+          0.0009999983,
+          0.001000002
+        ],
+        "center_hook_m": [
+          -0.00034532903,
+          -0.3316928,
+          -0.15406613
+        ]
+      },
+      "609": {
+        "scale": [
+          -0.0015636773,
+          0.00024837436,
+          -0.0015636777
+        ],
+        "center_hook_m": [
+          -0.0007731008,
+          -0.38176733,
+          -0.10838249
+        ]
+      },
+      "610": {
+        "scale": [
+          0.001000002,
+          0.0009999983,
+          0.001000002
+        ],
+        "center_hook_m": [
+          -0.0012008897,
+          -0.43181926,
+          -0.06274488
+        ]
+      }
+    },
+    "peak_m": 5.9604645e-08,
+    "tolerance_m": 2e-06,
+    "max_scale": 0,
+    "scale_tolerance": 1e-07,
+    "x_zero_ticks": [
+      608.10909298319,
+      609.4880040498373
+    ],
+    "zero_count": 6,
+    "zero_max_error_ticks": 1.1368683772161603e-13,
+    "zero_tolerance_ticks": 1e-06,
+    "extra_use_ticks_per_model": 669,
+    "negative_integer_ticks": [
+      609
+    ],
+    "independent_polynomial_error": {
+      "controls": 5.551115123125783e-17,
+      "center_m": 8.803721640582296e-17,
+      "scale": 0.0
+    }
+  },
+  "cpu_bytes_x64": {
+    "bank": 1446,
+    "one_instance": 1368,
+    "output": 440,
+    "full_one": 3254
+  },
+  "limits": {
+    "profile_bytes": 131072,
+    "max_retained_bank": 131072,
+    "models": 64,
+    "rgba": 16384,
+    "particles": 10,
+    "max_step_s": 10
+  },
+  "local_release": {
+    "rounds": 9,
+    "frames_each": 120000,
+    "hz": 60,
+    "seed": 12345,
+    "prewarm_seconds": 5,
+    "advance": {
+      "mean_live": 2.967,
+      "median_ns": 37.74,
+      "min_ns": 35.82,
+      "max_ns": 44.19
+    },
+    "advance_collect": {
+      "mean_live": 2.967,
+      "median_ns": 123.47,
+      "min_ns": 115.81,
+      "max_ns": 124.65
+    }
+  },
+  "not_run": [
+    "game",
+    "local GPU",
+    "audio",
+    "visible frame",
+    "runtime integration",
+    "Unity RNG and integrator parity"
+  ]
+}

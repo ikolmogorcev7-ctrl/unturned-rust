@@ -1,0 +1,569 @@
+{
+  "task": "GPU-047",
+  "base": "94e53032c07be5472823cfdb3eaea6612557b3a0f07ba19d0e490a3acd20787f",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "date": "2026-12-18",
+  "headAndCI": "Commit and PR checks are external to these files. See the draft PR for this task.",
+  "scope": "Default Normal and Tutorial. Local fresh player, no skills or mods. Exceptional inputs explicitly marked. No generated gameplay result.",
+  "sourceSha256": {
+    "SDK": {
+      "Assets/Runtime/Assembly-CSharp/Framework/Devkit/DeadzoneVolume.cs": "3d22bfea7b5dee22660ece666b09fad6e8650339b2887f3f7a45d73eca143fcd",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemClothingAsset.cs": "4ca6033482b11b484cff377cc934f6f234d463afc366c7f00e8bfa21fa1805b2",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/LevelAsset.cs": "6b0e68612ac73018ef09af698eb9336c43e76d2ba9d91ae657a2ce47e22c5f93",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ObjectAsset.cs": "a0855db09c8a2781b943ed83f9c7660bc59659ae232d4fbfd74f2f9ca1e4edcc",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Level/ELevelType.cs": "3d404c6c09dc38b590f274131a3d9fa2ee48ed46483d31db7bc8c87f370f81f9",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Level/Level.cs": "d4976d570fa62cf88ec92c5b4d4c5f14fa78b5f3b4f84043ffbe18a2041234cc",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Level/LevelInfo.cs": "9775be85884474e437c4d452f405d9c3b03ad63ad109ea533e36dec11ec8e992",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Level/LevelLighting.cs": "543d3d216464cd00c70af3809d23df5ef48856b6dbd98356061034c51111d889",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Level/OxygenVolumeManager.cs": "900bee8f13b5f4c84e3c3452faa59988089bd9691ff279d0fe4c9024837d290c",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Managers/OxygenManager.cs": "ef88d5530c4af4e7f08ebd4a4d755cfdf9d84abd5be8a1b7ae53906a11307c7d",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Managers/TemperatureManager.cs": "cf40baf62cb8c2586ad9c3c9b5bd46abdfc74a143c4ffd273ce1029290d46483",
+      "Assets/Runtime/Assembly-CSharp/Unturned/ModHooks/FallDamageOverride.cs": "b0c2ab216321b9198fe4df9eb97897e33e132a6b2830dc719e990d6196f3161f",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/Player.cs": "adcfaf200549e424d436375833a59af335b76256ae8d48d32978db757c64f1a2",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerClothing.cs": "b0666f657353e341c19b70132e1cd591da80ccd3b34fbdd6654640b2458e12ff",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerInput.cs": "cadb49bd594e08405cca67ca5714e01a0b7292c60aeacfd8a153c3d6b4ed0511",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLife.cs": "f6dba26156e651aa7e2c0b95c6f473e1d9df1792c3d15f0ef60d6d50bf20c884",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs": "4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerStance.cs": "9e79e5b1bab70c8397f495daa18d0945ec7dfd510cd8d065ae332db979ad2bd6",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Provider/Provider.cs": "8abcdc04020898a74bf3300e9e155e2b965c0b92407a1d7365612a1ca68e102f",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Settings/PlayConfigData.cs": "c5e6a7961c465faa289dc9ca0cb01e09b56c04e86985e32a09146d62bc72369f",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Sleek/SleekProgress.cs": "d1cd34ceca84ef673ed7f038f1eb041f972c41b9c96c219808a43d85fd9b12b9",
+      "Assets/Runtime/Assembly-CSharp/Unturned/UI/Menu/Play/MenuPlaySingleplayerUI.cs": "a87b3eb5183134ab9752e75d9d6ddd20b2284c7b199c9f10949f81e79499ec0b",
+      "Assets/Runtime/Assembly-CSharp/Unturned/UI/Menu/Play/MenuPlayUI.cs": "b4833ba35fb55c34e058e3d5eb2956d0359069f2a2b0fe78bf77afbd4c110fa1",
+      "Assets/Runtime/Assembly-CSharp/Unturned/UI/Player/PlayerLifeUI.cs": "387d3a410c83bde0c811dbb8f713feced46b55550d082a22ae14e8b5df182bcc",
+      "Assets/Runtime/UnityEx/MathfEx.cs": "f740f7a8c343aaa10a1e2dbca24e32a5cfcf617078b95d6598c700aeaf8ced19",
+      "ProjectSettings/TimeManager.asset": "80f41649412954e86ea1cd85ac62ce4755eaee19f3ba36170097c934dacb8e12"
+    },
+    "Rust": {
+      "crates/client/src/dashboard/details.rs": "0b3bf51ba96da5986a0d5e835a2c3f9dd5392731ce1df86c663c500909d401fe",
+      "crates/client/src/main.rs": "b1ff04aa4b7eb88a52dea64cdaae72ae400e40f202457ce318dbbc30928e1eb2",
+      "crates/engine/src/lib.rs": "76eea2d518741ce3bbe5f842e45ed1dc6455317920ab5496c03e0d834092c91e",
+      "crates/engine/src/player.rs": "7f1b22bd00ce70f632056c4765abd68e4d768048cbc46ed77f8115c0892c4c5d",
+      "crates/engine/src/stance.rs": "8b94a24b378d8bf493aabc6cefcf3804746f592ee0b26bd9fa2476b54a2dd563"
+    }
+  },
+  "gameSha256": {
+    "Maps/Tutorial/Level.dat": "ac539000826536603327b9fe43d94f2de8befad88fce4edcc6cf6415600cdcae",
+    "Maps/Tutorial/Config.json": "56eab34b67730e0fbb5ecd07e504a7bef57a844cedfa4205a52382c4e815e315",
+    "Bundles/Assets/Levels/Tutorial.asset": "b721e50738af61422800e96a4b7e96ada26a05d05b94cac11306c78b70eea855",
+    "Bundles/Objects/Large/Buildings/Tutorial_0/Tutorial_0.dat": "46de93e8fe8398f4008658672237c635508ed969bb0b1495b0ed36f14fd0314f",
+    "Bundles/Objects/Medium/Rubble/DL_Garbage/DL_Garbage.dat": "b0f9ae82a3640a437ffcba59bb4b9b481d9c00893437f3c8a071c591009d0962",
+    "Bundles/Items/shirts/tee_black/Tee_Black.dat": "969deffce53f9f2698f454a4d33097da194fd8d0b434cd32103be0eb9bbaba4a",
+    "Bundles/Items/pants/trouser_pants/Trouser_Pants.dat": "ef75b6816378d80516b758c36302e1d2a983d55a00e4878cde89629592d297ed",
+    "Bundles/Items/vests/vest_spec_ops/Vest_Spec_Ops.dat": "b542f916657e480e0b6862d2afa1f0f9c00a97f0cce25da08d4f18d022c18038",
+    "Bundles/Items/backpacks/dufflebag_orange/Dufflebag_Orange.dat": "83051ffc9cac6b13149edd55a64a3288d132da8e52b09137ff815015a5479e19"
+  },
+  "exportSha256": {"objects/large/buildings/tutorial_0/Object.prefab": "43a9d5e1e41759e1061c5c76901480f979aab8dce244e2f55d4ab949ce3e5189"},
+  "sourceMethod": "SDK and Rust Git bytes at pinned commits, checked against local files. Installed Game and C keys from CONTENT_SOURCES use raw bytes.",
+  "tutorial": {
+    "levelVersion": 2,
+    "levelTypeOffset": 10,
+    "levelType": 0,
+    "survival": true,
+    "assetGuidMatches": true,
+    "playerOverrides": false,
+    "customFallThreshold": false,
+    "buildingHasScriptInExport": false,
+    "clothesWithFallFields": 0,
+    "clothesChecked": 4
+  },
+  "anchors": {
+    "PlayerInput": [878, 879, 1542, 1574, 1582, 1590, 1645, 1719, 1908],
+    "PlayerLife": [
+      566,
+      908,
+      961,
+      980,
+      1171,
+      1797,
+      1806,
+      1895,
+      1921,
+      1930,
+      1937,
+      1948,
+      1953,
+      1962,
+      1975,
+      1984,
+      1997,
+      2005,
+      2007,
+      2020,
+      2030,
+      2042,
+      2050,
+      2082,
+      2085,
+      2100,
+      2208,
+      2250,
+      2278,
+      2308,
+      2314,
+      2396,
+      2399,
+      2403,
+      2417,
+      2427,
+      2435,
+      2450,
+      2454,
+      2459,
+      2468
+    ],
+    "PlayerMovement": [1176, 1177, 1277, 1310, 1313, 1343, 1347, 1349, 1354, 1408, 1932],
+    "PlayerStance": [572, 703],
+    "PlayerLifeUI": [517, 524, 530, 536, 541, 547, 876],
+    "Provider": [2110, 2117, 2130, 4632],
+    "LevelInfo": [100, 191, 195, 200],
+    "lib": [27],
+    "player": [544, 711],
+    "main": [981]
+  },
+  "coverage": {"links": 120, "sourceAssertions": 82, "cases": 49, "snapshots": 108, "contacts": 26, "temperature": 23, "actionCombinations": 768},
+  "method": {
+    "steps": "Reset initial each case. Merge case.initial, missing clocks zero. Run every n inclusive in order. Compare post-state subset only. No variable inputs between calls. Timers record the last n, not remaining time. No simulation of death after terminal hp=0.",
+    "inputs": "air is resolved breathability. gear means effective apparatus. snow in steps affects food only. sampleInput enables stance + jump gates after life with held = sprint request, moving = stored movement, allows = equipment, upright = resolved stance eligible, grounded and jumpOn default true. No world transitions inferred.",
+    "timers": "starve dehydrate uncleaned infect bloodLoss bleedStart fracture regen tire rest breath suffocate correspond to PlayerLife lastStarve lastDehydrate lastUncleaned lastInfect lastBleed lastBleeding lastBroken lastRegenerate lastTire lastRest lastBreath lastSuffocate. wrap tire assumes uint32 modulo.",
+    "contacts": "Each [vy, overrides, [rounded request, surviving HP, new bleed, fracture request]]. Start hp=100 pre=false post=true threshold=0 (fallback 22), gravity=mult=1. objectAllows/hurt/breakable true. cancel=surface veto, protect=fracture immunity, safe=damage veto, grace=respawn guard, all false. Synthetic branch inputs. No rounding ties tested.",
+    "temperature": "Each [n, overrides, status, requested HP loss]. Snow and temperature enabled. No heat source, previous warmth/cover, swimming, shelter, fireproof outfit or clothing groups by default. Freeze and burn clocks start at 0. warm/covered are historical ticks, warmth is remaining count before decrement.",
+    "inputGrid": "Compare stance eligibility (held, moving, allows, upright, intact legs, nonempty stamina) and accepted jump (grounded, upright, jumpOn, intact legs, stamina >=10). Time n=1 means no stamina timer can fire. Compare stamina cost too.",
+    "freeFall": "Zero initial vy, no contact, f32 updates at 0.08s. Absolute tolerance 1e-5 m/s vs -21.1896 and -23.544 after 9 and 10 steps. All discrete outputs exact.",
+    "clock": "Host ticks numbered from 1. Integer accumulator +50 with threshold 60. Select fixed calls 1,5,9,... Compare floor crossings to accumulator. SHA-256 of comma-separated decimal host ticks with final LF.",
+    "deadzone": "Independent protected and unprotected examples. Outside last at n=0, first accumulation at n=3. f32 increments at rate * 0.08, multiplier 1, subtract whole part."
+  },
+  "model": {
+    "defaults": {
+      "Health_Default": 100,
+      "Health_Regen_Min_Food": 90,
+      "Health_Regen_Min_Water": 90,
+      "Health_Regen_Ticks": 60,
+      "Food_Damage_Ticks": 15,
+      "Water_Damage_Ticks": 20,
+      "Virus_Default": 100,
+      "Virus_Infect": 50,
+      "Virus_Use_Ticks": 125,
+      "Virus_Damage_Ticks": 25,
+      "Leg_Regen_Ticks": 750,
+      "Bleed_Damage_Ticks": 10,
+      "Bleed_Regen_Ticks": 750,
+      "Food_Default": 100,
+      "Water_Default": 100,
+      "Food_Use_Ticks": 300,
+      "Water_Use_Ticks": 270
+    },
+    "initial": {
+      "hp": 100,
+      "food": 100,
+      "water": 100,
+      "virus": 100,
+      "stamina": 100,
+      "oxygen": 100,
+      "bleed": false,
+      "broken": false,
+      "sprint": false,
+      "air": 1,
+      "asphyxia": false
+    },
+    "steps": [
+      {
+        "case": "fresh",
+        "initial": {},
+        "runInclusive": [0, 301],
+        "expect": {
+          "0": {
+            "hp": 100,
+            "food": 100,
+            "water": 100,
+            "virus": 100,
+            "stamina": 100,
+            "oxygen": 100,
+            "bleed": false,
+            "broken": false,
+            "sprint": false,
+            "air": 1,
+            "asphyxia": false
+          },
+          "270": {"food": 100, "water": 100},
+          "271": {"food": 100, "water": 99},
+          "300": {"food": 100, "water": 99},
+          "301": {"food": 99, "water": 99}
+        }
+      },
+      {
+        "case": "water depletion before starvation",
+        "initial": {},
+        "runInclusive": [0, 27121],
+        "expect": {"27099": {"water": 1, "food": 10}, "27100": {"water": 0, "hp": 100}, "27120": {"hp": 100}, "27121": {"hp": 99}}
+      },
+      {
+        "case": "food last unit",
+        "initial": {"food": 1},
+        "runInclusive": [0, 317],
+        "expect": {"300": {"food": 1}, "301": {"food": 0, "hp": 100}, "316": {"hp": 100}, "317": {"hp": 99}}
+      },
+      {
+        "case": "snow food",
+        "initial": {"snow": true},
+        "runInclusive": [0, 151],
+        "expect": {"150": {"food": 100}, "151": {"food": 99, "water": 100}}
+      },
+      {
+        "case": "snow entered late",
+        "initial": {"snow": true},
+        "runInclusive": [190, 190],
+        "expect": {"190": {"food": 99, "starve": 190}}
+      },
+      {
+        "case": "non survival",
+        "initial": {"survival": false, "virus": 5},
+        "runInclusive": [0, 301],
+        "expect": {"301": {"food": 100, "water": 100, "virus": 5}}
+      },
+      {
+        "case": "four losses",
+        "initial": {"food": 0, "water": 0, "virus": 0, "bleed": true},
+        "runInclusive": [26, 26],
+        "expect": {"26": {"hp": 96}}
+      },
+      {
+        "case": "starve blocked but timer committed",
+        "initial": {"safe": true, "food": 0},
+        "runInclusive": [16, 16],
+        "expect": {"16": {"hp": 100, "starve": 16}}
+      },
+      {"case": "immunity 50", "initial": {"virus": 50}, "runInclusive": [0, 252], "expect": {"252": {"virus": 50}}},
+      {
+        "case": "immunity 49",
+        "initial": {"virus": 49},
+        "runInclusive": [0, 252],
+        "expect": {"125": {"virus": 49}, "126": {"virus": 48}, "251": {"virus": 48}, "252": {"virus": 47}}
+      },
+      {
+        "case": "different infection timer",
+        "initial": {"virus": 1, "food": 90},
+        "runInclusive": [125, 127],
+        "expect": {"126": {"virus": 0, "hp": 100}, "127": {"hp": 99}}
+      },
+      {
+        "case": "infection damage can heal",
+        "initial": {"virus": 0},
+        "runInclusive": [61, 61],
+        "expect": {"61": {"hp": 100, "infect": 61, "regen": 61}}
+      },
+      {
+        "case": "regenerate",
+        "initial": {"food": 91, "water": 91, "hp": 98},
+        "runInclusive": [0, 122],
+        "expect": {"60": {"hp": 98}, "61": {"hp": 99}, "121": {"hp": 99}, "122": {"hp": 100}}
+      },
+      {"case": "food 90", "initial": {"food": 90, "hp": 98}, "runInclusive": [0, 122], "expect": {"122": {"hp": 98}}},
+      {"case": "water 90", "initial": {"water": 90, "hp": 98}, "runInclusive": [0, 122], "expect": {"122": {"hp": 98}}},
+      {
+        "case": "food before regen",
+        "initial": {"hp": 99, "food": 91},
+        "runInclusive": [301, 301],
+        "expect": {"301": {"hp": 99, "food": 90}}
+      },
+      {
+        "case": "water before regen",
+        "initial": {"hp": 99, "water": 91},
+        "runInclusive": [271, 271],
+        "expect": {"271": {"hp": 99, "water": 90}}
+      },
+      {"case": "late eligibility", "initial": {"hp": 95}, "runInclusive": [152, 152], "expect": {"152": {"hp": 96, "regen": 152}}},
+      {
+        "case": "bleeding and fracture",
+        "initial": {"bleed": true, "broken": true},
+        "runInclusive": [0, 752],
+        "expect": {
+          "10": {"hp": 100},
+          "11": {"hp": 99},
+          "747": {"hp": 33},
+          "748": {"hp": 32},
+          "750": {"hp": 32, "bleed": true, "broken": true},
+          "751": {"hp": 32, "bleed": false, "broken": false},
+          "752": {"hp": 33}
+        }
+      },
+      {
+        "case": "bleeding refreshed at 100",
+        "initial": {"bleed": true, "bleedStart": 100, "bloodLoss": 100},
+        "runInclusive": [101, 111],
+        "expect": {"110": {"hp": 100}, "111": {"hp": 99}}
+      },
+      {
+        "case": "sprint phase",
+        "initial": {"sprint": true, "sampleInput": true, "moving": true, "held": true},
+        "runInclusive": [0, 200],
+        "expect": {
+          "1": {"stamina": 100},
+          "2": {"stamina": 99},
+          "198": {"stamina": 1},
+          "199": {"stamina": 1},
+          "200": {"stamina": 0, "sprint": false}
+        }
+      },
+      {
+        "case": "released last charge",
+        "initial": {"stamina": 5, "sprint": true, "sampleInput": true},
+        "runInclusive": [60, 60],
+        "expect": {"60": {"stamina": 4, "sprint": false, "tire": 60}}
+      },
+      {
+        "case": "engage after pause",
+        "initial": {"sampleInput": true, "moving": true, "held": true},
+        "runInclusive": [60, 61],
+        "expect": {"60": {"stamina": 100, "sprint": true}, "61": {"stamina": 99}}
+      },
+      {
+        "case": "rest",
+        "initial": {"stamina": 98, "tire": 10},
+        "runInclusive": [10, 45],
+        "expect": {"42": {"stamina": 98}, "43": {"stamina": 99}, "44": {"stamina": 99}, "45": {"stamina": 100}}
+      },
+      {
+        "case": "separate rest clock",
+        "initial": {"stamina": 97, "rest": 32},
+        "runInclusive": [33, 34],
+        "expect": {"33": {"stamina": 97}, "34": {"stamina": 98}}
+      },
+      {
+        "case": "rest resumes held sprint",
+        "initial": {"stamina": 0, "sampleInput": true, "held": true, "moving": true},
+        "runInclusive": [32, 34],
+        "expect": {"32": {"sprint": false}, "33": {"stamina": 1, "sprint": true}, "34": {"stamina": 0, "sprint": false}}
+      },
+      {
+        "case": "jump at ten",
+        "initial": {"stamina": 10, "sampleInput": true, "jump": true},
+        "runInclusive": [2, 2],
+        "expect": {"2": {"stamina": 0, "jumped": true, "tire": 2}}
+      },
+      {
+        "case": "sprint first blocks jump",
+        "initial": {"stamina": 10, "sprint": true, "sampleInput": true, "jump": true, "held": true, "moving": true},
+        "runInclusive": [2, 2],
+        "expect": {"2": {"stamina": 9, "jumped": false}}
+      },
+      {
+        "case": "same frame two costs",
+        "initial": {"stamina": 11, "sprint": true, "sampleInput": true, "jump": true, "held": true, "moving": true},
+        "runInclusive": [2, 2],
+        "expect": {"2": {"stamina": 0, "jumped": true, "sprint": true}}
+      },
+      {
+        "case": "rest unlocks jump",
+        "initial": {"stamina": 9, "sampleInput": true, "jump": true},
+        "runInclusive": [33, 33],
+        "expect": {"33": {"stamina": 0, "jumped": true, "rest": 33, "tire": 33}}
+      },
+      {
+        "case": "broken restores stamina",
+        "initial": {"stamina": 25, "sampleInput": true, "broken": true, "held": true, "moving": true, "jump": true},
+        "runInclusive": [33, 33],
+        "expect": {"33": {"stamina": 26, "jumped": false, "sprint": false}}
+      },
+      {
+        "case": "fracture clears before input",
+        "initial": {"sampleInput": true, "broken": true, "held": true, "moving": true, "jump": true},
+        "runInclusive": [750, 751],
+        "expect": {"750": {"jumped": false, "sprint": false}, "751": {"jumped": true, "sprint": true, "stamina": 90}}
+      },
+      {
+        "case": "wrap tire",
+        "initial": {"sprint": true, "tire": 4294967295},
+        "runInclusive": [0, 1],
+        "expect": {"0": {"stamina": 100}, "1": {"stamina": 99}}
+      },
+      {
+        "case": "underwater",
+        "initial": {"air": -1},
+        "runInclusive": [0, 211],
+        "expect": {
+          "0": {"asphyxia": true},
+          "1": {"oxygen": 100},
+          "2": {"oxygen": 99},
+          "199": {"oxygen": 1},
+          "200": {"oxygen": 0, "hp": 100},
+          "210": {"hp": 100},
+          "211": {"hp": 90}
+        }
+      },
+      {
+        "case": "fresh air",
+        "initial": {"air": 1, "oxygen": 96},
+        "runInclusive": [0, 4],
+        "expect": {"1": {"oxygen": 96}, "2": {"oxygen": 97}, "4": {"oxygen": 98}}
+      },
+      {
+        "case": "half air",
+        "initial": {"air": 0.5, "oxygen": 96},
+        "runInclusive": [0, 7],
+        "expect": {"6": {"oxygen": 96}, "7": {"oxygen": 97}}
+      },
+      {
+        "case": "zero air retains flag",
+        "initial": {"air": 0, "oxygen": 60, "asphyxia": true},
+        "runInclusive": [0, 40],
+        "expect": {"40": {"oxygen": 60, "asphyxia": true}}
+      },
+      {
+        "case": "gear",
+        "initial": {"air": -1, "gear": true},
+        "runInclusive": [0, 11],
+        "expect": {"10": {"oxygen": 100}, "11": {"oxygen": 99}}
+      },
+      {"case": "late dive", "initial": {"air": -1}, "runInclusive": [80, 80], "expect": {"80": {"oxygen": 99}}},
+      {
+        "case": "breath bypass",
+        "initial": {"air": -1, "oxygen": 0, "safe": true, "grace": true},
+        "runInclusive": [11, 11],
+        "expect": {"11": {"hp": 90}}
+      },
+      {
+        "case": "heal before breath",
+        "initial": {"air": -1, "oxygen": 0, "hp": 99},
+        "runInclusive": [61, 61],
+        "expect": {"61": {"hp": 90, "regen": 61}}
+      },
+      {
+        "case": "legacy height y=35",
+        "initial": {"air": 0.931640625, "oxygen": 99},
+        "runInclusive": [0, 3],
+        "expect": {"2": {"oxygen": 99}, "3": {"oxygen": 100}}
+      },
+      {
+        "case": "after collision -23",
+        "initial": {"hp": 77, "bleed": true, "broken": true},
+        "runInclusive": [1, 752],
+        "expect": {
+          "10": {"hp": 77},
+          "11": {"hp": 76},
+          "748": {"hp": 9},
+          "750": {"bleed": true, "broken": true},
+          "751": {"hp": 9, "bleed": false, "broken": false},
+          "752": {"hp": 10}
+        }
+      },
+      {
+        "case": "lethal bleed before expiry",
+        "initial": {"hp": 68, "bleed": true, "broken": true},
+        "runInclusive": [1, 748],
+        "expect": {"737": {"hp": 1}, "747": {"hp": 1}, "748": {"hp": 0}}
+      },
+      {
+        "case": "second injury at 100 already hurt",
+        "initial": {"hp": 60, "bleed": true, "broken": true, "bleedStart": 100, "bloodLoss": 100, "fracture": 100},
+        "runInclusive": [101, 111],
+        "expect": {"110": {"hp": 60}, "111": {"hp": 59}}
+      },
+      {
+        "case": "immediate oxygen loss on stale clock",
+        "initial": {"oxygen": 100, "air": -1},
+        "runInclusive": [55, 55],
+        "expect": {"55": {"oxygen": 99}}
+      },
+      {
+        "case": "late bleeding recovery",
+        "initial": {"bleed": true, "broken": true, "bleedStart": 100, "bloodLoss": 848, "fracture": 100, "hp": 20},
+        "runInclusive": [849, 851],
+        "expect": {"850": {"bleed": true, "broken": true, "hp": 20}, "851": {"bleed": false, "broken": false, "hp": 20}}
+      },
+      {
+        "case": "oxygen zero flag false",
+        "initial": {"air": 0, "oxygen": 55},
+        "runInclusive": [28, 28],
+        "expect": {"28": {"oxygen": 55, "asphyxia": false}}
+      },
+      {
+        "case": "underwater with less air loss",
+        "initial": {"air": -0.5},
+        "runInclusive": [6, 7],
+        "expect": {"6": {"oxygen": 100}, "7": {"oxygen": 99}}
+      }
+    ],
+    "contacts": [
+      [-22, {}, [0, 100, false, false]],
+      [-21.999998092651367, {}, [0, 100, false, false]],
+      [-22.000001907348633, {}, [22, 78, true, true]],
+      [23, {}, [0, 100, false, false]],
+      [-23, {}, [23, 77, true, true]],
+      [-23, {"pre": true}, [0, 100, false, false]],
+      [-23, {"post": false}, [0, 100, false, false]],
+      [-23, {"gravity": 0.67}, [0, 100, false, false]],
+      [-23, {"gravity": 0.6701}, [23, 77, true, true]],
+      [-23, {"cancel": true}, [0, 100, false, false]],
+      [-23, {"objectAllows": false}, [0, 100, false, false]],
+      [-23, {"threshold": 0.01}, [23, 77, true, true]],
+      [-23, {"threshold": 23}, [0, 100, false, false]],
+      [-19, {"threshold": 18}, [19, 81, false, true]],
+      [-20, {"threshold": 18}, [20, 80, true, true]],
+      [-24, {"mult": 0.5}, [12, 88, false, true]],
+      [-24, {"protect": true}, [24, 76, true, false]],
+      [-24, {"breakable": false}, [24, 76, true, false]],
+      [-24, {"hurt": false}, [0, 100, false, true]],
+      [-24, {"safe": true}, [24, 100, false, true]],
+      [-24, {"grace": true}, [24, 100, false, true]],
+      [-24, {"hp": 24}, [24, 0, false, true]],
+      [-99.6, {}, [100, 0, false, true]],
+      [-112, {}, [101, 0, false, true]],
+      [-23.544, {}, [24, 76, true, true]],
+      [-21.1896, {}, [0, 100, false, false]]
+    ],
+    "temperature": [
+      [10, {"zone": "acid"}, "acid", 0],
+      [11, {"zone": "acid", "fireproof": true}, "acid", 10],
+      [11, {"zone": "fire"}, "fire", 10],
+      [21, {"zone": "acid", "burn": 11}, "acid", 0],
+      [22, {"zone": "acid", "burn": 11}, "acid", 10],
+      [11, {"zone": "fire", "fireproof": true, "snow": false}, "none", 0],
+      [11, {"enabled": false}, "none", 0],
+      [77, {"warmth": 2}, "warm", 0],
+      [77, {"warmth": 1}, "freeze", 4],
+      [77, {"shelter": true}, "covered", 0],
+      [251, {"warm": 1}, "cold", 0],
+      [252, {"warm": 1, "covered": 251}, "cold", 0],
+      [301, {"covered": 251}, "cold", 0],
+      [302, {"covered": 251}, "freeze", 4],
+      [451, {"covered": 251, "layers": 3}, "cold", 0],
+      [452, {"covered": 251, "layers": 3}, "freeze", 1],
+      [75, {}, "freeze", 0],
+      [76, {}, "freeze", 4],
+      [25, {"swim": true}, "freeze", 0],
+      [26, {"swim": true, "warm": 1, "shelter": true}, "freeze", 8],
+      [26, {"swim": true, "layers": 3}, "freeze", 2],
+      [50, {"swim": true, "freeze": 25}, "freeze", 0],
+      [51, {"swim": true, "freeze": 25, "layers": 1}, "freeze", 6]
+    ],
+    "inputGrid": {
+      "values": [0, 1, 9, 10, 11, 100],
+      "bits": "held moving allows broken grounded upright jumpOn",
+      "tick": 1,
+      "jump": true,
+      "count": 768
+    },
+    "clock": {
+      "standaloneHostHz": 60,
+      "seconds": 10,
+      "firstFrames": [2, 6, 11, 16, 21, 26],
+      "calls": 125,
+      "scheduleSha256": "f1e9a264a1ad904cb7a09c2a32b4a1581fd5673ccfbd2319a4a2b277c39578d3"
+    },
+    "deadzone": {
+      "lastOutside": 0,
+      "lastN": 67,
+      "unprotectedRate": 6.25,
+      "firstRadiationTicks": [4, 6, 8],
+      "protectedFilterRate": 0.4,
+      "filterLossTicks": [34, 65]
+    }
+  },
+  "notRun": [
+    "Games and original screenshot capture",
+    "SDK or Rust execution and local Cargo builds",
+    "GPU and audio",
+    "Live collision geometry, every map instance, actual saves, multiplayer and private settings"
+  ]
+}

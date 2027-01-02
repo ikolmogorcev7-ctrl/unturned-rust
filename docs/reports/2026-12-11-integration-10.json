@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "INT-010",
+  "source_commit": "59415a2e85e5749a39f4168ba8bd6bf16de4c67fe2f36f3bfa77de3ff20c7218",
+  "source_tree": "978303f9ebb3738ed4ffba38dd336fee84a83d91466cc9fdf7c1003105db5eb3",
+  "root_base": "5d3e42ccc89d9b4d25561406e37e936a2e3aa6397598239ebb36af5b59d75665",
+  "tested_candidate": "f43e2455d426abba31af56ba2cf993971bfd0159ac181b6ec037971a7ee1bd2f",
+  "actual_tree_equals_tested_candidate": true,
+  "pure_merged_commit": "2223367e8462c84380b49479740e5411330fa4af107e38a0c4c47c1b7d21319e",
+  "pure_merged_tree": "5af425d72a7a9eb06601da9ec13525cad6562605c5de607e45d2da88d3304898",
+  "lead_correction": "Original opt-in guard explicitly accepts Agent1 OR Agent2; no source/assertion/data changes, same tested patch applied after merge.",
+  "content": {
+    "task": "CONTENT-010",
+    "PR": 21,
+    "head": "3d3ffab82f4932da7a31c2e5d7db3879f937e9c36cbf21633757a6c38c278db0",
+    "merge": "2223367e8462c84380b49479740e5411330fa4af107e38a0c4c47c1b7d21319e",
+    "worker_CI": 48717880173,
+    "ready_CI": 48729487552,
+    "both_CI": "4/4 success",
+    "independent_review": "No P1/P2; all78 logical class137 fields verified against pinned source TypeTree; source/prefix/tail/Transform+owner+parent+children and C008/C009 projections reviewed.",
+    "scope_files": 11,
+    "new_unique_tests": 30,
+    "original_root_test_seconds": 60.23,
+    "fresh_reports": [
+      {
+        "path": "D:/UnturnedRust/agents/agent-1/outputs/int010-character-root-v1.json",
+        "bytes": 390961,
+        "sha256": "7450b1d5f2ff90d26cb3bb1666090906e6e9abf28ff1da0c38933dde14777762"
+      },
+      {
+        "path": "D:/UnturnedRust/agents/agent-1/outputs/int010-character-root-v2.json",
+        "bytes": 390961,
+        "sha256": "7450b1d5f2ff90d26cb3bb1666090906e6e9abf28ff1da0c38933dde14777762"
+      }
+    ],
+    "source_unchanged": true,
+    "C008_C009_byte_compatibility_and_exact_mesh_pins_retained": true,
+    "renderers": [
+      3516,
+      3506
+    ],
+    "object_bytes_each": 392,
+    "prefix_bytes_each": 352,
+    "tail_bytes_each": 40,
+    "root_pointer": {
+      "file_id": 0,
+      "path_id": 2805,
+      "class_id": 4,
+      "node": 9
+    },
+    "name_after_exact_join": "Spine; not a lookup/fallback rule; hips siblings are valid",
+    "layout_old_type_hash": "3b77c18ac0a8bce8b69803db72f96b7f",
+    "layout_fingerprint": "ef0ba43a89c6fdd29eedd01ea76992cbae1f4a1d5688c2d1faf72008128cb401",
+    "generation": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+    "boundaries": "Pinned source layout/two resident renderers; rootBone metadata proof does not establish bind/default pose, native renderer frame or animation evaluation."
+  },
+  "graphics": {
+    "task": "GPU-011",
+    "PR": 20,
+    "head": "2570e490d63dbd1185533ad4c3087a37e57db4c0a0fca3513577c70c6f4cc31c",
+    "merge": "b1c65f33691ea3c19a2423e7d808d4de66c09293f369bbdf857873537ff2eea9",
+    "worker_CI": 48719128124,
+    "ready_CI": 48729484541,
+    "both_CI": "4/4 success",
+    "criterion_frozen_before_GPU_commit": "097009459588c07c4ac177e4f05a3858c43fc5be8246d21ca84c6ded02b40c15",
+    "independent_review": "No P1/P2; Vulkan allocation/synchronization/lifecycle and independent f64 oracle/readback reviewed; accepted compute arithmetic preserved.",
+    "scope_files": 18,
+    "new_unique_CPU_tests": 7,
+    "new_CPU_invocations": 14,
+    "root_GPU_test_functions": 2,
+    "root_GPU_seconds": 2.32,
+    "root_GPU_head": "f43e2455d426abba31af56ba2cf993971bfd0159ac181b6ec037971a7ee1bd2f",
+    "device": {
+      "aggregate_raw_readback_bytes_including_repeats": 1474560,
+      "aggregate_raw_readback_limit": 4194304,
+      "blend_enabled": false,
+      "cull_enabled": false,
+      "depth_enabled": false,
+      "device_api": "1.4.357",
+      "device_api_version": 4211045,
+      "device_id": 11524,
+      "device_lost_during_cleanup": false,
+      "device_name": "NVIDIA GeForce RTX 5060 Ti",
+      "device_type": "DISCRETE_GPU",
+      "diagnostic_passes_per_render": 4,
+      "driver_version_raw": 2605318144,
+      "fence_timeout_ns": 60000000000,
+      "format": "R32G32B32A32_SFLOAT",
+      "host_input_coherent": true,
+      "host_output_coherent": true,
+      "host_read_after": "color->transfer and transfer->host barriers + fence completion + invalidate when noncoherent",
+      "minimum_sub_pixel_precision_bits": 8,
+      "naga_adjust_coordinate_space": "default; one shader clip-Y flip",
+      "noncoherent_atom_size": 64,
+      "noncoherent_path_executed": false,
+      "noncoherent_support": "whole-allocation map/flush/invalidate with offset0 and VK_WHOLE_SIZE",
+      "nvidia_driver_version": "621.40.0.0",
+      "optional_device_features_enabled": false,
+      "queue_family": 0,
+      "queue_flags": "GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING",
+      "renders_completed": 12,
+      "sample_count": 1,
+      "shader_float16_enabled": false,
+      "sub_pixel_precision_bits": 8,
+      "synchronization_validation": true,
+      "validation_errors": 0,
+      "validation_layer": "VK_LAYER_KHRONOS_validation",
+      "validation_messages": [],
+      "validation_required": true,
+      "validation_warnings": 0,
+      "vendor_id": 4318,
+      "viewport_height": "positive"
+    },
+    "source_hashes": {
+      "compiler": "naga27.0.3 Options::default, PUSH_CONSTANT capability; once clipY flip, positive viewport",
+      "compute_spirv_sha256": "44af03f19f0346bfec97e934b64ba2723a49130da99c9944a9fb9bddb659851a",
+      "compute_wrapper_utf8_lf_sha256": "5472751b824f771f8cfff609d12cd2d8bedb485de9ee5a06306ba6c0ed47fd94",
+      "cpu_oracle_utf8_lf_sha256": "efc2bd78eb067e72a628f205d7dd1c4c23e77ae6ddb94059c2229a7d2da7d04d",
+      "fixtures_source_utf8_lf_sha256": "0d1bde32e268aa17b34a8c493e8e8e10e142d688de2054061fae71c8d3fac689",
+      "fragment_spirv_sha256": "640a6690f9a825deaad6f5ea3eb5c668bb45635df81dd9a5ffcca0c68f6426f3",
+      "frozen_cpu_utf8_lf_sha256": "d51e04545a31881768d05c282fa868873663bce1d9d8e8ac7ec997a7304f80c3",
+      "glam": "0.30.10, perspective_rh * look_at_rh, NativeWorld, depth0..1",
+      "kernel_utf8_lf_sha256": "d217820d67f0e4c4a58337a291f45dc2d39002dc819e48a2f6bcc7dfe4c1ea95",
+      "raster_utf8_lf_sha256": "3e710121db77608d2c83e279445089d2f54d7801756295916350aab2eb687421",
+      "unity_brdf_sha256": "abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054",
+      "vertex_spirv_sha256": "88a9367cd9814c04010bc9a08ac2f68edde97d34c3c78e97c3ab9f9b4f69cf8e"
+    },
+    "fixtures": 6,
+    "interior_samples": 923,
+    "clear_pixels": 8764,
+    "numeric_components": 11076,
+    "exact_checks": 143916,
+    "math_failures": 0,
+    "fault_injections_verified": true,
+    "read_only_recorded_actual_verifier": "PASS against frozen CPU JSON",
+    "hardware_max_absolute_error": 0.00011484696265851024,
+    "hardware_max_criterion_fraction": 0.10781095315823833,
+    "software_recorded_max_absolute_error": 0.000011148996808429956,
+    "software_recorded_max_criterion_fraction": 0.003819356504607202,
+    "root_compute_batches": [
+      1,
+      28,
+      64
+    ],
+    "artifacts": [
+      {
+        "path": "D:/UnturnedRust/agents/agent-1/outputs/int010-brdf-compute.json",
+        "bytes": 232060,
+        "sha256": "a1d6b5fd53a412e3ee07bcc06aaeaa3e088bd2b08ab8f05919f9490e0373cf8c"
+      },
+      {
+        "path": "D:/UnturnedRust/agents/agent-1/outputs/int010-brdf-raster.json",
+        "bytes": 19590,
+        "sha256": "6d5ef0fc5bad22e5b089fa752b97c72c2d62f4f587c16accaf24dfd5c575fd72"
+      },
+      {
+        "path": "D:/UnturnedRust/agents/agent-1/outputs/int010-brdf-raster-actual.json",
+        "bytes": 3082161,
+        "sha256": "5a037830ae5ee02123e4ce0a96d8512ba2eade551af86151a8d29f58bb6f3869"
+      }
+    ],
+    "boundaries": "Test-only controlled BRDF1 raster/compute; software trace reviewed and CI software Vulkan passes. No original runtime shader/golden/performance claim; physical noncoherent memory path NOT_RUN."
+  },
+  "combined_checks": {
+    "fmt": "PASS",
+    "clippy": "PASS;37.31s",
+    "ordinary_invocations": 952,
+    "unique_names": 848,
+    "reused_module_invocations": 104,
+    "new_unique_tests": 37,
+    "new_invocations": 44,
+    "assets_no_default": "149 PASS;12.99s",
+    "release": "PASS;2m50s",
+    "ownership_policy_before_rotation": "52 cases PASS",
+    "exact_worker_scope": "11content +18renderer files PASS",
+    "exact_source_CI": {
+      "run": 48732207228,
+      "event": "push",
+      "conclusion": "success",
+      "Windows": "success",
+      "Ubuntu_Vulkan": "success",
+      "MSRV1_88": "success",
+      "ownership_job": "skipped on push; exact worker ready runs and local scopes PASS"
+    },
+    "new_local_legacy_full_GPU_and_original_gameplay_performance_rerun": false
+  },
+  "cargo_lock": {
+    "path": "D:/UnturnedRust/repo/Cargo.lock",
+    "bytes": 75375,
+    "sha256": "c3ba97224e331f775d94719b1a4b32a3ebad5d820c70473ea90d7c5fbb0e4d12"
+  },
+  "preserved": {
+    "original_scene": {
+      "path": "D:\\UnturnedRust\\cache\\tutorial-surface-fixes-v1.native-scene.json",
+      "bytes": 38789304,
+      "sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+    },
+    "bank": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\movement.native-audio.bank",
+      "bytes": 29183175,
+      "sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf"
+    },
+    "collision": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\collision.native-surfaces.json",
+      "bytes": 61954,
+      "sha256": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367"
+    },
+    "effective": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\effective.native-surfaces.json",
+      "bytes": 26770,
+      "sha256": "5ed7e40cfa6ace1d836d669a910d3ac6bef5d6cbf5ce58b50db1836f5d827259"
+    },
+    "terrain": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\terrain.native-surfaces.json",
+      "bytes": 528764,
+      "sha256": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0"
+    },
+    "SDK_license": {
+      "path": "D:\\UnturnedRust\\repo\\LICENSE.txt",
+      "bytes": 6568,
+      "sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8"
+    },
+    "third_party_notices": {
+      "path": "D:\\UnturnedRust\\repo\\THIRDPARTYNOTICES.txt",
+      "bytes": 32179,
+      "sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb"
+    },
+    "published_client": {
+      "path": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e\\native-client.exe",
+      "bytes": 2710528,
+      "sha256": "e5aa7f901c05cd51048a59a348be5f304e248eadf45769d87e2868a5c5d0e2c4"
+    },
+    "published_launcher": {
+      "path": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e\\native-launcher.exe",
+      "bytes": 758272,
+      "sha256": "a63f429a7a6bdfee1b13435d98d59212781f023973c8e078d3256e9b02347d8c"
+    },
+    "published_entrypoint": {
+      "path": "D:\\UnturnedRust\\play-tutorial.cmd",
+      "bytes": 842,
+      "sha256": "b209fb6c9b14ef92359b702622550399cd0474fa23d0a528d3531859afbbc402"
+    }
+  },
+  "next": {
+    "content": "CONTENT-011 ordinary legacy TRS key capture and exact owner-relative path joins",
+    "graphics": "GPU-012 controlled position skinning interop",
+    "lead": "CHAR-RIG-001B explicit source/generation/pose adapter; do not infer bind pose from default TRS"
+  },
+  "publication": "No runtime Desktop promotion for offline/test-only changes; terrain-grid-262d75e entrypoint/content/audio verified unchanged.",
+  "raw_original_assets_in_Git": false
+}

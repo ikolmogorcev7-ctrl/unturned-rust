@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "DATA-001B",
+  "implementation_commit": "9ded7c16ddca5c17eb9c9a481c79bfa71b9ed092a24c5f03ecc2468dc8a80dde",
+  "tree": "783fee998cdeb9606d1b482ee9956ee031e11d51f93316e381728c7d294eb18c",
+  "contract": {
+    "module": "native_assets::cache::materials",
+    "format": "native-material-scene",
+    "format_schema": 1,
+    "legacy_scene_schema": 2,
+    "legacy_policy": "explicit reimport requirement; no reconstruction from baked RGB",
+    "validated_entrypoints": [
+      "scene::MaterialScene::new",
+      "scene::MaterialScene::from_json",
+      "scene::MaterialScene::to_canonical_json"
+    ],
+    "scope": "structurally validated offline companion; source adapter and production renderer are not connected",
+    "raw_and_effective_states_separate": true,
+    "missing_null_pending_undecoded_semantics_separate": true,
+    "decoded_row_order": "top-first",
+    "uv_orientation": "explicit keep or V-reflect after authored slot scale/offset",
+    "geometry_transformed_by_contract": false,
+    "primitive_draw_order_preserved": true,
+    "evidence_verified_against_source_bytes": false,
+    "gpu_readiness_implied": false
+  },
+  "budgets": {
+    "json_bytes": 67108864,
+    "records_per_kind": 4096,
+    "texture_uses": 65536,
+    "total_vertices": 220000,
+    "total_indices": 660000,
+    "retained_geometry_bytes": 67108864,
+    "decoded_rgba_bytes": 33554432,
+    "geometry_and_rgba_capacity_policy": "compact to exact lengths before aggregate retained-payload check",
+    "absolute_process_peak_memory_guaranteed": false
+  },
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "release_workspace": "pass",
+    "workspace_test_invocations": 341,
+    "repeated_module_tests": 19,
+    "new_tests": 32,
+    "total_material_tests": 44,
+    "no_default_assets_library_tests": 85,
+    "ownership_policy_cases": 21,
+    "local_gpu_repeated": false,
+    "local_gpu_reason": "no renderer/runtime changes; inherited Vulkan CI fixtures checked separately"
+  },
+  "regressions": [
+    "three 1536x1536 RGBA buffers roundtrip under identical retained byte budget",
+    "three 65537-vertex primitives with all authored channels roundtrip under aggregate geometry budget",
+    "raw named _ZWrite val0 cannot overwrite authored scalar1 or resolve pending effective state",
+    "typed registry conflicts and missing materials/shaders/textures/UV channels rejected",
+    "legacy schema2 rejected as authored shading with reimport diagnostic"
+  ],
+  "review": {
+    "independent_static_review": "pass after fixes; no remaining blockers",
+    "identified_and_fixed": [
+      "RGBA retained-capacity growth on JSON reload",
+      "geometry retained-capacity growth on JSON reload",
+      "missing explicit post-slot-transform UV orientation"
+    ],
+    "clippy_fix": "box rare confirmed-template evidence; unchanged JSON"
+  },
+  "ci": {
+    "run_id": 48496011038,
+    "event": "push",
+    "head_sha": "9ded7c16ddca5c17eb9c9a481c79bfa71b9ed092a24c5f03ecc2468dc8a80dde",
+    "status": "success",
+    "jobs": [
+      {
+        "id": 148978369055,
+        "name": "Rust / MSRV 1.88",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 148978369419,
+        "name": "Rust / ubuntu-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 148978369557,
+        "name": "Rust / windows-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 148978370914,
+        "name": "Task and path ownership",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ],
+    "ownership_skip_reason": "PR-only job; local policy regressions passed"
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_log_sha256": {
+    "data-001b-tests.log": "523d6cd1043b8092fe4851b680b45e9b57c3100e7ffa9341bff9eba2ec6b624c",
+    "data-001b-no-default.log": "459ffa35eebb380345a87d47848fed46369bd4eb7b6010b422117a77ec803ede",
+    "data-001b-clippy.log": "96bfc0ca7a2dbce1cd5b4dbee5756b336369a1fd59cc75674650cee17e5ea922",
+    "data-001b-release.log": "67f435f8f8a6fa5cc8e23dfe9051938e68ef75b8fc6f5b150040a2fac2897b0e"
+  },
+  "preserved": {
+    "cargo_lock_sha256": "33450e4550a2beb17edb7fa1f05cfd2d93ad3637c7364de586aa745eaae41021",
+    "license_sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_notices_sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "published_client_sha256": "4fba6ae34c2800a6d4c3e8cf0ac936694e876ef42bddfc254bc6adad4ea9617c",
+    "published_scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "published_release": "D:\\UnturnedRust\\releases\\int-001-1bc11ca",
+    "new_dependencies": false,
+    "main_merged": false,
+    "raw_original_payload_committed": false
+  },
+  "remaining": [
+    "source material/mesh adapter requires CONTENT-003 result",
+    "GPU-004 calibration and later confirmed source shader/pass integration remain",
+    "UnityStandard includes and original runtime golden remain unavailable",
+    "null/default texture substitution is pending; no raw enum or property-name inference",
+    "full game and weak-PC 60FPS target remain unverified"
+  ]
+}

@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "TERRAIN-QA-001A",
+  "source_commit": "262d75e0ea6263c33809ded0d1fcd2d0d05972022a254218eca82c6a5ea8a1d5",
+  "source_tree": "428f8f454e58d11978973c5b237c40eb3ce63bbbecdcab9d81323fc73230b559",
+  "implementation": {
+    "canonical_coordinate": "f32(f64(origin) + f64(index) * f64(spacing))",
+    "witness": {
+      "delta_m": 0.000244140625,
+      "previous_f32": 3255.7998046875,
+      "origin": 2999.7,
+      "index": 197,
+      "canonical": 3255.800048828125,
+      "spacing": 1.3
+    },
+    "cache_schema": 2,
+    "serialized_fields_changed": false,
+    "old_fractional_prefix": "Explicit reimport error if vertices differ from canonical grid",
+    "current_Tutorial_grid_bytes_unchanged": true,
+    "full_validation": "Once before prefix emission; bounded dimensions/extent/heights and vertex budget",
+    "vertex_accessor": "O(1), no allocation; checked indices/finite coordinate/sample",
+    "append": "Fallible, pre-reserved bounded prefix; empty geometry precondition",
+    "fixed_tick_or_player_solver_changes": false,
+    "visual_texture_physical_surface_audio_changes": false,
+    "independent_review": "No remaining P1/P2; geometry consistency distinguished from Unity and visual parity"
+  },
+  "source_audit": {
+    "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "original_spacing_m": 4,
+    "original_tile_dimensions": [
+      257,
+      257
+    ],
+    "native_patch_dimensions": [
+      65,
+      65
+    ],
+    "native_patch_extent_m": [
+      256,
+      256
+    ],
+    "coarsened_original_grid": false,
+    "original_heightmap_files": 4,
+    "bytes_each": 132098,
+    "raw_edge_comparisons": 1028,
+    "cached_heights": 4225,
+    "source_sample_references": 4356,
+    "render_prefix_vertices": 24576,
+    "sample_or_seam_mismatches": 0,
+    "source_fingerprints_before_after": "4/4 exact",
+    "shader_report": "docs/reports/2026-12-11-landscape-source.md",
+    "confirmed": "Material GUID to custom shader; raw control UV; height/Fade blend differs from baked preview",
+    "not_confirmed": [
+      "Installed/runtime effective shader variant and sampler/mip/wrap state",
+      "Unity TerrainCollider between-sample interpolation/normal parity",
+      "Matching original screenshot/camera visual parity",
+      "Cause of reported material seams"
+    ],
+    "physical_surface_lookup": "Discrete dominant source layer remains separate from visual blending"
+  },
+  "checks": {
+    "fmt": "pass",
+    "clippy": "workspace/all-targets/locked/-D warnings; pass48.51s",
+    "ordinary_invocations": 846,
+    "unique_names": 752,
+    "reused_module_invocations": 94,
+    "new_ordinary_tests": 7,
+    "no_default_asset_lib": "149 passed",
+    "original_no_default_opt_in": "1 passed;1.92s test body; source hashes checked before/after",
+    "release_workspace": "pass;2m01s",
+    "performance_profile": false,
+    "full_GPU_suite_repeated": false
+  },
+  "gpu_startup": {
+    "frames": 3,
+    "dimensions": [
+      640,
+      360
+    ],
+    "validation_enabled": true,
+    "validation_errors": 0,
+    "motion_sound_errors": 0,
+    "audio_contact_errors": 0,
+    "audio_bank_clips": 366,
+    "audio_startup_error": null,
+    "surface_override": null,
+    "frozen_png": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-frozen.png",
+      "bytes": 86011,
+      "sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9"
+    },
+    "byte_identical_to_C4_baseline": true,
+    "scope": "Three-frame startup/frozen check on real Vulkan; no new gameplay sound or FPS conclusion",
+    "exclusive_GPU_lock": true
+  },
+  "published": {
+    "release": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e",
+    "client": {
+      "path": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e\\native-client.exe",
+      "bytes": 2710528,
+      "sha256": "e5aa7f901c05cd51048a59a348be5f304e248eadf45769d87e2868a5c5d0e2c4"
+    },
+    "launcher": {
+      "path": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e\\native-launcher.exe",
+      "bytes": 758272,
+      "sha256": "a63f429a7a6bdfee1b13435d98d59212781f023973c8e078d3256e9b02347d8c"
+    },
+    "entrypoint": {
+      "path": "D:\\UnturnedRust\\play-tutorial.cmd",
+      "bytes": 842,
+      "sha256": "b209fb6c9b14ef92359b702622550399cd0474fa23d0a528d3531859afbbc402"
+    },
+    "previous_entrypoint": {
+      "path": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e\\play-tutorial.previous.cmd",
+      "bytes": 844,
+      "sha256": "37a4ca42f954ea1857501246a142e48de192fd47524c238543966719512a5d7e"
+    },
+    "build_manifest": {
+      "path": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e\\BUILD.json",
+      "bytes": 1184,
+      "sha256": "1d422151793589a72e59be24847f89d4171ba5d870bc7280edc659b29baf654e"
+    },
+    "entry_frames": 3,
+    "entry_present_mode": "IMMEDIATE",
+    "entry_audio_clips": 366,
+    "entry_audio_startup_error": null,
+    "entry_motion_errors": 0,
+    "entry_contact_errors": 0,
+    "entry_validation_enabled": false,
+    "entry_scope": "Normal launcher/script startup with --frames3; unchanged bank/companions; no movement playback claim",
+    "previous_release_unchanged": true,
+    "Desktop_C_stub_written": false,
+    "original_data_copied_into_git": false,
+    "SDK_notices_copied_unchanged": true
+  },
+  "CI": {
+    "exact_source_commit": "262d75e0ea6263c33809ded0d1fcd2d0d05972022a254218eca82c6a5ea8a1d5",
+    "run_id": 48692604641,
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48692604641",
+    "conclusion": "4/4 success: task/path ownership, Windows, Ubuntu24.04/Vulkan, MSRV1.88"
+  },
+  "preserved": {
+    "original_scene": {
+      "path": "D:\\UnturnedRust\\cache\\tutorial-surface-fixes-v1.native-scene.json",
+      "bytes": 38789304,
+      "sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+    },
+    "bank": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\movement.native-audio.bank",
+      "bytes": 29183175,
+      "sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf"
+    },
+    "collision": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\collision.native-surfaces.json",
+      "bytes": 61954,
+      "sha256": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367"
+    },
+    "effective": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\effective.native-surfaces.json",
+      "bytes": 26770,
+      "sha256": "5ed7e40cfa6ace1d836d669a910d3ac6bef5d6cbf5ce58b50db1836f5d827259"
+    },
+    "terrain": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\terrain.native-surfaces.json",
+      "bytes": 528764,
+      "sha256": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0"
+    },
+    "cargo_lock": {
+      "path": "D:\\UnturnedRust\\repo\\Cargo.lock",
+      "bytes": 75366,
+      "sha256": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840"
+    },
+    "SDK_license": {
+      "path": "D:\\UnturnedRust\\repo\\LICENSE.txt",
+      "bytes": 6568,
+      "sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8"
+    },
+    "third_party_notices": {
+      "path": "D:\\UnturnedRust\\repo\\THIRDPARTYNOTICES.txt",
+      "bytes": 32179,
+      "sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-clippy.log",
+      "bytes": 218,
+      "sha256": "1b7b63a7b3a98303f68634c3ffd6d941029368effc31abe6df8156235559a282"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-tests.log",
+      "bytes": 96459,
+      "sha256": "f951298bbd3bc6dad7ac9d08f7ce412f6581ebbef8af0fdd93fcc7f149bcfd10"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-no-default.log",
+      "bytes": 15757,
+      "sha256": "a9c39142b162479ddf117292ac38d3571cc181e2ebbbf8fb683caaa3a6c52281"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-original.log",
+      "bytes": 646,
+      "sha256": "fd3a56ac59306980dce6054328746aab2f6253ed11a991eb35e5414190176b14"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-release.log",
+      "bytes": 208,
+      "sha256": "6c0a0c2dae793d290a1f3a2f49adfbbd32ea80feb9a7eda18b7c92491c1cfdb5"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-startup.json",
+      "bytes": 5197,
+      "sha256": "3e8d9a625a74b19a1158d35b6f26c36e5ad8179edc4d1a3d48f00088cf01dfca"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-startup.log",
+      "bytes": 5365,
+      "sha256": "0550748075dd75e273f8af5b3a6aa969b5381a88ae13f7af437b63efebbb5cef"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-entry.json",
+      "bytes": 5279,
+      "sha256": "713f9f62f1f79b35916de9f6956cf036dc9bd2640f0921eb150281738f651cb7"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\terrainqa001-entry.log",
+      "bytes": 5281,
+      "sha256": "5a12005bf9c1ea0e9829aac0a636219379504cc5750d0619e6a47fa82898bb9f"
+    }
+  ],
+  "coordination": "External CONTENT009/GPU010 in progress; their worktrees/scopes not changed; main and PR1 draft unchanged",
+  "next": "Obtain matching runtime landscape variant/sampler evidence and original pose before visual blending changes; review external tasks when ready"
+}

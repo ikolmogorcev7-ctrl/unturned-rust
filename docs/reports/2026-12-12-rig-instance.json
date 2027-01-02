@@ -1,0 +1,170 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "task": "CHAR-RIG001B2A",
+  "status": "ACCEPTED_NATIVE_SUBSTAGE_B2A",
+  "source_commit": "109f2513895f8e1c5124485f23f18d413986ad5c4c79124899b44fb3ba0c800a",
+  "source_tree": "f3c5d746229b7c1214eb02b8ad52668b69fc31efb5eb696ea7f63ded63824df1",
+  "base": "5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25",
+  "problem": "Pose and renderer palettes individually publish transactionally; sequential updates can still expose a mixed frame after a later palette failure.",
+  "result": "Native RigInstance evaluates a private pending pose and all ordered palettes with explicit caller renderer frames, then publishes one complete state. Borrowed readonly frame views pair each palette with its matching world matrix.",
+  "existing_math_unchanged": true,
+  "source_geometry_and_renderer_paths_unchanged": true,
+  "dependency_versions_unchanged": true,
+  "bounds": {
+    "nodes": 4096,
+    "renderers": 16,
+    "palette_entries_per_renderer": 256,
+    "max_explicit_matrix_payload_bytes": 2099200,
+    "original_30_node_32_palette_2_renderer_hypothetical_payload_bytes": 16128,
+    "payload_scope": "Both outer states plus existing inner transactional arrays and explicit renderer frames; shared immutable topology/binds, Vec/Arc metadata, allocator and RSS excluded",
+    "original_hypothetical_scope": "Count-based illustration only; no original instance built or evaluated in this stage"
+  },
+  "updates": {
+    "per_update_result_vectors_allocated": false,
+    "state_publish": "Single whole-state swap after all success",
+    "revision": "Checked instance-local u64 successful-publication ordinal; not global instance/source/reload identity",
+    "source_generation_admission": "Future source adapter; not minted or inferred by native wrapper",
+    "binding_identity": "Every supplied binding shares exact Skeleton Arc; PreparedSkin Binding Arc guards unchanged; deliberate shared binding across instances remains supported"
+  },
+  "checks": {
+    "task": "CHAR-RIG001B2A",
+    "ordinary_passes": 1058.0,
+    "unique_names": 946,
+    "reused_names": 112,
+    "new_unique_tests": 10,
+    "policy_cases": 117
+  },
+  "targeted_tests": {
+    "new_integration": 8,
+    "new_private": 2,
+    "existing_rig_math": 20,
+    "independent_hand_coordinates": true,
+    "late_palette_failure_full_snapshot_rollback": true,
+    "pose_overflow": true,
+    "first_failure_unavailable": true,
+    "count_bounds_arc_guards": true,
+    "reload_binding_guard": true,
+    "independent_instances_bit_repeats": true,
+    "revision_exhaustion": true,
+    "own_buffer_addresses_lengths_capacities_stable_96_updates": true
+  },
+  "timings": {
+    "clippy_compiler_seconds": 40.14,
+    "release_compiler": "2m07s",
+    "workspace_compile": "3m28s",
+    "wall_seconds": {
+      "integration": 11.85,
+      "private": 3.69,
+      "rig_math": 2.05,
+      "fmt": 1.41,
+      "clippy": 40.33,
+      "workspace": 245.87,
+      "release": 128.39
+    },
+    "timing_scope": "Observed verification runtimes, not frame/throughput benchmark; other workers may build independently"
+  },
+  "independent_review": "Read-only implementation/contract and final integration/private tests review: no concrete P1/P2. Hand expected values independently recomputed; late-failure fixture first palette proved finite before final overflow.",
+  "ci": {
+    "status": "SUCCESS",
+    "event": "push",
+    "head": "109f2513895f8e1c5124485f23f18d413986ad5c4c79124899b44fb3ba0c800a",
+    "run": 48797127375,
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48797127375",
+    "result": "Windows, Ubuntu/software Vulkan, MSRV1.88 SUCCESS; ownership skipped on push;117 local policy regressions PASS"
+  },
+  "source_files": [
+    {
+      "path": "crates/engine/src/rig.rs",
+      "bytes": 7924,
+      "sha256": "39f5d8d8ff5f1b30f1c3bf09685d87cee27fcfd53b9349f40ce4c943d78d3303"
+    },
+    {
+      "path": "crates/engine/src/rig/instance.rs",
+      "bytes": 5350,
+      "sha256": "aadad3cff5eac55cb9ddcaf875109ec79482161e2a670cc022949a55d242a2dc"
+    },
+    {
+      "path": "crates/engine/src/rig/instance/tests.rs",
+      "bytes": 3595,
+      "sha256": "55bc7c6d2099b7f2ba9378fff8cf1e4e4cbfe8320b4e5ac52d4de478463cdc4e"
+    },
+    {
+      "path": "crates/engine/tests/rig_instance.rs",
+      "bytes": 16542,
+      "sha256": "89d8ada803afdb113d97a7acb2a3fdcd9ba84415035323ba85b04fcd92c1377e"
+    },
+    {
+      "path": "docs/contracts/RIG_INSTANCE_V1.md",
+      "bytes": 3720,
+      "sha256": "032cd918020d621835cf1acc72178f7bc7572c16c637660797cf10263607acd7"
+    }
+  ],
+  "logs": [
+    {
+      "check": "integration",
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-instance-integration.log",
+      "bytes": 1019,
+      "sha256": "135c83002cb2af538b73d745ed97cd4ba099fb45facc65e201c76be1a57c562a",
+      "result": "PASS"
+    },
+    {
+      "check": "private",
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-instance-private.log",
+      "bytes": 585,
+      "sha256": "78d31a20c944d09d45651f8cbb0502c57f0fbfbccb4f8dada1d416cdcedaa3ba",
+      "result": "PASS"
+    },
+    {
+      "check": "rig-math",
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-instance-rig-math.log",
+      "bytes": 1926,
+      "sha256": "88802aac06b01bcf46e80efd40eeb45bb282036ceb91bdccc4c67b81a9689b21",
+      "result": "PASS"
+    },
+    {
+      "check": "fmt",
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-instance-fmt.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "result": "PASS"
+    },
+    {
+      "check": "clippy",
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-instance-clippy.log",
+      "bytes": 290,
+      "sha256": "1f67dd6a89a3ee0ded71d66c1910784101948f36a9caac801db98ca72d71d9f5",
+      "result": "PASS"
+    },
+    {
+      "check": "workspace",
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-instance-workspace.log",
+      "bytes": 124383,
+      "sha256": "633490e844245f2c9b6139e16254829f9ebf5a40ec99a19b7af0b42c31f7ab6a",
+      "result": "PASS"
+    },
+    {
+      "check": "release",
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-instance-release.log",
+      "bytes": 280,
+      "sha256": "364eba3fd38d6a834a4b8bd24084b5b380a236e77eaa68eb8d449b786c472b3e",
+      "result": "PASS"
+    },
+    {
+      "check": "policy",
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-instance-policy.log",
+      "bytes": 40,
+      "sha256": "3faabd2cd569b7882d46d6f47b0f2958744d4028a4212824b371c5a7f5611558",
+      "result": "PASS"
+    }
+  ],
+  "not_run_or_not_claimed": [
+    "No new original asset decoding or geometry admission",
+    "No original bind/default/clip/frame/LOD/procedural semantics or animation evaluation",
+    "No new hardware GPU/gameplay/audio/visual/performance run; unchanged GPU kernels will remain CI regressions",
+    "No normal/tangent deformation or production client draw connection",
+    "No global instance IDs, reload manager, source hash admission or atomic deformed vertex outputs",
+    "No desktop/client/cache/audio publication; previously published terrain-grid-262d75e retained"
+  ],
+  "next": "Accept CONTENT012 geometry and GPU013 draw independently, then source identity/frame/geometry bridge; B2 overall remains open."
+}

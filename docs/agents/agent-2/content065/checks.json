@@ -1,0 +1,131 @@
+{
+  "task": "CONTENT-065",
+  "branch": "codex/agent-2-content",
+  "base": "3f2b6190938174166f8b0c42c9e98bf408ebd9c8af34dcf707d33f9a3952284a",
+  "previous_head": "cc6d6665e5b9cad89f4cabe5faf1b90c8608ae8b4ccf66580eed0cf07667924c",
+  "environment_probe": "pass",
+  "checks": {
+    "sourceFiles": 40,
+    "sdkAnchors": 294,
+    "methods": 22,
+    "ilAnchors": 177,
+    "definitions": 9,
+    "cases": 135,
+    "safetyProjections": 4,
+    "flaskMatrix": 16,
+    "rejected": 75,
+    "outcomes": {
+      "move": 16,
+      "self": 1,
+      "swap": 44,
+      "busy-denied": 6,
+      "self-blocked": 2,
+      "empty-anchor": 4,
+      "forward-no-fit": 5,
+      "larger-than-page": 1,
+      "reverse-no-fit": 1,
+      "integrity-guard": 1,
+      "nearby-blocked": 2,
+      "take": 4,
+      "nearby-stale": 1,
+      "nearby-noop": 1,
+      "drop": 2,
+      "invalid-slot": 6,
+      "equip-source": 3,
+      "no-room": 1,
+      "ignore-slot-key": 2,
+      "unbind": 2,
+      "blur-cancel": 1,
+      "no-explicit-stop": 1,
+      "slot-swap": 6,
+      "slot-busy-denied": 1,
+      "slot-no-fit": 3,
+      "toggle-off": 2,
+      "toggle-denied": 2,
+      "return-slot-denied": 2,
+      "missing-origin": 4,
+      "stale-identity-guard": 3,
+      "identical-request": 1,
+      "same-jar": 1,
+      "invalid-page": 1,
+      "server-slot-denied": 1,
+      "server-no-fit": 1
+    },
+    "offline_expectations": 131,
+    "geometry": {
+      "5x3": {
+        "orderedLayouts": 5678,
+        "requestedTurns": 22712,
+        "current": 15692,
+        "reverseBlocked": 3360,
+        "turned": 160,
+        "forwardBlocked": 3500
+      },
+      "7x4": {
+        "orderedLayouts": 25980,
+        "requestedTurns": 103920,
+        "current": 74052,
+        "reverseBlocked": 13160,
+        "turned": 1560,
+        "forwardBlocked": 15148
+      },
+      "8x7": {
+        "orderedLayouts": 131120,
+        "requestedTurns": 524480,
+        "current": 409260,
+        "reverseBlocked": 45640,
+        "turned": 11544,
+        "forwardBlocked": 57988,
+        "guard": 48
+      }
+    },
+    "requested_turns_total": 651112,
+    "old_board_pass_final_pair_overlap": 48,
+    "storage_limits": [
+      {
+        "entries": 199,
+        "drag": "move",
+        "swap": "swap"
+      },
+      {
+        "entries": 200,
+        "drag": "page-count-limit",
+        "swap": "swap"
+      }
+    ],
+    "byte_identical_builds": 3,
+    "recomputed_byte_comparison": "pass"
+  },
+  "local_set": {
+    "cases.json": {
+      "bytes": 171013,
+      "sha256": "262665ad4ef78da9ff65b09bcdd4cf5339c5835fbd6ce50ee2701e51210b7b04"
+    },
+    "sources.json": {
+      "bytes": 17657,
+      "sha256": "9fecac70f1a37d47562adb27289ba939690b57d02c28363cf7d13b4dc261de52"
+    },
+    "verification.json": {
+      "bytes": 3728,
+      "sha256": "d395b76cd914f5a039535838ddf392cae4d3bc3ade94e03987d5cbb4027cd832"
+    },
+    "guide.json": {
+      "bytes": 3387,
+      "sha256": "d15f64ae2f17f37c2bcea4d082d1525cfc9158f30025d718052af44ccad16f60"
+    },
+    "sha256.json": {
+      "bytes": 430,
+      "sha256": "25f2b3c2d1449e4cfd40d61259b89a7ff5558fb8733aa13d3d776918dae1cbb3"
+    },
+    "total_bytes": 196215
+  },
+  "limits": {
+    "live_game": false,
+    "gpu": false,
+    "audio_playback": false,
+    "client_changes": false,
+    "source_assets_published": false,
+    "network_timing_measured": false,
+    "defensive_projections_are_sdk_refusals": false
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "fixture_pack": "gpu002-synthetic-reference-v1",
+  "scope": "CPU mathematical references and proposed policies; not DATA-001 DTO or original runtime parity",
+  "provenance": "Authored synthetic constants only; no original mesh, texture or shader payload",
+  "srgb_decode": [
+    {"encoded_rgba8": [0, 128, 255, 128], "expected_linear_rgba": [0.0, 0.21586050011389926, 1.0, 0.5019607843137255]},
+    {"encoded_rgba8": [10, 11, 64, 64], "expected_linear_rgba": [0.003035269835488375, 0.003346535763899161, 0.05126945837404324, 0.25098039215686274]}
+  ],
+  "linear_encode": [
+    {"linear_rgb": [0.0, 0.5, 1.0], "expected_srgb": [0.0, 0.7353569830524495, 1.0], "expected_rgb8": [0, 188, 255]},
+    {"linear_rgb": [0.0031308, 0.003, 0.25], "expected_srgb": [0.040449936, 0.03876, 0.5370987304831942], "expected_rgb8": [10, 10, 137]}
+  ],
+  "uv_transform": [
+    {"uv": [0.25, 0.75], "scale": [2.0, 0.5], "offset": [0.1, -0.2], "reflect_v_once": false, "expected": [0.6, 0.175]},
+    {"uv": [0.25, 0.75], "scale": [2.0, 0.5], "offset": [0.1, -0.2], "reflect_v_once": true, "expected": [0.6, 0.825]},
+    {"uv": [0.8, 0.2], "scale": [0.5, -1.0], "offset": [-0.1, 0.3], "reflect_v_once": true, "expected": [0.3, 0.9]}
+  ],
+  "tangent_frame": {
+    "linear_transform_columns": [[2.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, -1.0]],
+    "normal": [0.7071067811865476, 0.7071067811865476, 0.0],
+    "tangent": [0.7071067811865476, -0.7071067811865476, 0.0],
+    "tangent_sign": 1.0,
+    "expected_normal": [0.4472135954999579, 0.8944271909999159, 0.0],
+    "expected_tangent": [0.8944271909999159, -0.4472135954999579, 0.0],
+    "expected_sign": -1.0,
+    "expected_bitangent": [0.0, 0.0, 1.0]
+  },
+  "state_resolution": [
+    {"id": "bound-value-wins", "binding": {"name": "_ZWrite", "val": 0}, "properties": [{"name": "_ZWrite", "value": 1}], "allowed_values": [0, 1], "expected_status": "resolved", "expected_value": 1},
+    {"id": "missing-binding-does-not-use-val", "binding": {"name": "_ZWrite", "val": 1}, "properties": [], "allowed_values": [0, 1], "expected_status": "pending"},
+    {"id": "fixed-unnamed-state", "binding": {"name": "", "val": 4}, "properties": [], "allowed_values": [0, 1, 2, 3, 4, 5, 6, 7, 8], "expected_status": "resolved", "expected_value": 4},
+    {"id": "duplicate-binding", "binding": {"name": "_Cull", "val": 0}, "properties": [{"name": "_Cull", "value": 1}, {"name": "_Cull", "value": 2}], "allowed_values": [0, 1, 2], "expected_status": "pending"},
+    {"id": "fractional-state", "binding": {"name": "_ZWrite", "val": 0}, "properties": [{"name": "_ZWrite", "value": 0.5}], "allowed_values": [0, 1], "expected_status": "pending"},
+    {"id": "out-of-domain-state", "binding": {"name": "_ZWrite", "val": 0}, "properties": [{"name": "_ZWrite", "value": 2}], "allowed_values": [0, 1], "expected_status": "pending"}
+  ],
+  "linear_blend": [
+    {"id": "straight-separate-alpha", "source": [1.0, 0.2, 0.0, 0.5], "destination": [0.2, 0.4, 0.6, 1.0], "rgb_factors": ["src_alpha", "one_minus_src_alpha"], "alpha_factors": ["one", "one_minus_src_alpha"], "expected": [0.6, 0.3, 0.3, 1.0]},
+    {"id": "same-alpha-factors-are-different", "source": [1.0, 0.2, 0.0, 0.5], "destination": [0.2, 0.4, 0.6, 1.0], "rgb_factors": ["src_alpha", "one_minus_src_alpha"], "alpha_factors": ["src_alpha", "one_minus_src_alpha"], "expected": [0.6, 0.3, 0.3, 0.75]},
+    {"id": "premultiplied-control", "source": [0.5, 0.1, 0.0, 0.5], "destination": [0.2, 0.4, 0.6, 1.0], "rgb_factors": ["one", "one_minus_src_alpha"], "alpha_factors": ["one", "one_minus_src_alpha"], "expected": [0.6, 0.3, 0.3, 1.0]}
+  ],
+  "cutout_reference_policy": "Discard only when alpha < cutoff; proposed calibration policy, not proof of original shader variants",
+  "cutout": [
+    {"alpha": 0.4999, "cutoff": 0.5, "expected_kept": false},
+    {"alpha": 0.5, "cutoff": 0.5, "expected_kept": true},
+    {"alpha": 0.5001, "cutoff": 0.5, "expected_kept": true}
+  ],
+  "render_mode_alpha": [
+    {"mode": "opaque", "alpha": 0.0, "cutoff": 0.5, "expected_kept": true},
+    {"mode": "opaque", "alpha": 0.1, "cutoff": 0.5, "expected_kept": true},
+    {"mode": "cutout", "alpha": 0.25, "cutoff": 0.5, "expected_kept": false},
+    {"mode": "cutout", "alpha": 0.5, "cutoff": 0.5, "expected_kept": true},
+    {"mode": "transparent", "alpha": 0.25, "cutoff": 0.5, "expected_kept": true, "expected_alpha_for_blend": 0.25},
+    {"mode": "transparent", "alpha": 0.75, "cutoff": 0.5, "expected_kept": true, "expected_alpha_for_blend": 0.75}
+  ],
+  "lighting_scope": "NdotL calibration only; not original Unity Standard BRDF or original lighting golden",
+  "diffuse_calibration": [
+    {"normal": [0.0, 0.0, 1.0], "to_light": [0.0, 0.0, 1.0], "albedo_linear": [0.5, 0.25, 0.125], "light_linear": [0.8, 0.6, 0.4], "expected_linear": [0.4, 0.15, 0.05]},
+    {"normal": [0.0, 0.0, 1.0], "to_light": [0.0, 0.0, -1.0], "albedo_linear": [0.5, 0.25, 0.125], "light_linear": [0.8, 0.6, 0.4], "expected_linear": [0.0, 0.0, 0.0]}
+  ],
+  "missing_data": [
+    {"case": "explicit-null-texture", "input": {"texture": null}, "expected": "requires-template-default", "check": "Do not conflate an explicit null with an unresolved reference"},
+    {"case": "unresolved-texture-reference", "input": {"texture_reference": "synthetic/missing"}, "expected": "unresolved-reference", "check": "Do not silently substitute white or a template default"},
+    {"case": "missing-authored-normal", "input": {"normal": null}, "expected": "reimport-or-pending", "check": "A face-normal preview is not an authored-normal parity result"},
+    {"case": "missing-tangent", "input": {"tangent": null}, "expected": "normal-mapped-slice-pending", "check": "No guessed normal-map basis without a documented generation policy"},
+    {"case": "unknown-texture-semantic", "input": {"slot": "synthetic/unknown"}, "expected": "semantic-pending", "check": "Do not infer packing or color space from an unverified slot name"},
+    {"case": "singular-transform", "input": {"scale": [1.0, 0.0, 1.0]}, "expected": "invalid-frame", "check": "Inverse transpose and tangent frame must reject this transform"},
+    {"case": "zero-normal", "input": {"normal": [0.0, 0.0, 0.0]}, "expected": "invalid-frame", "check": "Do not normalize a zero vector into a valid frame"}
+  ]
+}
